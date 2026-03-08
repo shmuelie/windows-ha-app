@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        platform: [x64, arm64]
+        configuration: [Debug, Release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore
+        run: dotnet restore src\HAWindows\HAWindows.csproj
+
+      - name: Build
+        run: msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=${{ matrix.configuration }} -p:AppxPackageSigningEnabled=false -verbosity:minimal
+
+      - name: Upload MSIX artifact
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HAWindows-${{ matrix.platform }}-${{ matrix.configuration }}
+          path: src\HAWindows\bin\${{ matrix.platform }}\${{ matrix.configuration }}\**\*.msix
+          if-no-files-found: ignore
