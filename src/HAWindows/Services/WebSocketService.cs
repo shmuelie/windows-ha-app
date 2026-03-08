@@ -17,6 +17,8 @@ public sealed class WebSocketService : IDisposable
     private int _messageId;
     private bool _authenticated;
     private Task? _receiveTask;
+    private NotificationService? _notificationService;
+    private bool _notificationSubscribed;
 
     public event Action<JsonElement>? NotificationReceived;
     public event Action<bool>? ConnectionStateChanged;
@@ -32,6 +34,9 @@ public sealed class WebSocketService : IDisposable
     public async Task ConnectAsync()
     {
         if (string.IsNullOrEmpty(_settings.Data.ServerUrl)) return;
+
+        // Disconnect any existing connection first
+        await DisconnectAsync();
 
         _cts = new CancellationTokenSource();
         _ws = new ClientWebSocket();
@@ -104,13 +109,16 @@ public sealed class WebSocketService : IDisposable
                 case "auth_ok":
                     _authenticated = true;
                     ConnectionStateChanged?.Invoke(true);
+                    // Re-subscribe to notifications after (re)connect
+                    await ResubscribeNotificationsAsync();
                     break;
 
                 case "auth_invalid":
                     _authenticated = false;
                     ConnectionStateChanged?.Invoke(false);
-                    // Try refreshing the token
+                    // Refresh the token and retry authentication
                     await _tokenService.RefreshAccessTokenAsync();
+                    await AuthenticateAsync();
                     break;
 
                 case "event":
@@ -122,7 +130,6 @@ public sealed class WebSocketService : IDisposable
                     break;
 
                 case "result":
-                    // Handle result responses if needed
                     break;
             }
         }
@@ -146,20 +153,9 @@ public sealed class WebSocketService : IDisposable
         await SendRawAsync(authMsg);
     }
 
-    private bool _notificationSubscribed;
-
-    public async Task SubscribeToNotificationsAsync(NotificationService notificationService)
+    private async Task ResubscribeNotificationsAsync()
     {
-        if (!IsConnected || string.IsNullOrEmpty(_settings.Data.WebhookId)) return;
-
-        if (!_notificationSubscribed)
-        {
-            NotificationReceived += (eventData) =>
-            {
-                notificationService.ShowNotification(eventData);
-            };
-            _notificationSubscribed = true;
-        }
+        if (string.IsNullOrEmpty(_settings.Data.WebhookId)) return;
 
         var id = Interlocked.Increment(ref _messageId);
         var subscribeMsg = JsonSerializer.Serialize(new
@@ -171,6 +167,25 @@ public sealed class WebSocketService : IDisposable
         });
 
         await SendRawAsync(subscribeMsg);
+    }
+
+    public async Task SubscribeToNotificationsAsync(NotificationService notificationService)
+    {
+        _notificationService = notificationService;
+
+        if (!_notificationSubscribed)
+        {
+            NotificationReceived += (eventData) =>
+            {
+                _notificationService?.ShowNotification(eventData);
+            };
+            _notificationSubscribed = true;
+        }
+
+        if (IsConnected)
+        {
+            await ResubscribeNotificationsAsync();
+        }
     }
 
     public async Task ConfirmNotificationAsync(string confirmId)
@@ -206,6 +221,9 @@ public sealed class WebSocketService : IDisposable
             try
             {
                 _ws?.Dispose();
+                _ws = null;
+                _cts?.Dispose();
+                _cts = null;
                 await ConnectAsync();
             }
             catch { }
@@ -214,7 +232,8 @@ public sealed class WebSocketService : IDisposable
 
     public async Task DisconnectAsync()
     {
-        _cts?.Cancel();
+        var cts = _cts;
+        cts?.Cancel();
         if (_ws?.State == WebSocketState.Open)
         {
             try
@@ -225,6 +244,8 @@ public sealed class WebSocketService : IDisposable
         }
         _ws?.Dispose();
         _ws = null;
+        cts?.Dispose();
+        _cts = null;
     }
 
     public void Dispose()

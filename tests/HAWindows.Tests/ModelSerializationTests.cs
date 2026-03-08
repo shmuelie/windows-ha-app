@@ -142,6 +142,8 @@ public class ModelSerializationTests
         Assert.Equal("mdi:battery", root.GetProperty("icon").GetString());
         Assert.Equal("battery", root.GetProperty("device_class").GetString());
         Assert.Equal("%", root.GetProperty("unit_of_measurement").GetString());
+        Assert.Equal("measurement", root.GetProperty("state_class").GetString());
+        Assert.Equal("diagnostic", root.GetProperty("entity_category").GetString());
     }
 
     [Fact]
@@ -160,8 +162,12 @@ public class ModelSerializationTests
         var root = doc.RootElement;
 
         Assert.False(root.TryGetProperty("icon", out _));
-        Assert.False(root.TryGetProperty("deviceClass", out _));
-        Assert.False(root.TryGetProperty("unitOfMeasurement", out _));
+        Assert.False(root.TryGetProperty("device_class", out _));
+        Assert.False(root.TryGetProperty("unit_of_measurement", out _));
+        Assert.False(root.TryGetProperty("state_class", out _));
+        Assert.False(root.TryGetProperty("entity_category", out _));
+        Assert.False(root.TryGetProperty("attributes", out _));
+        Assert.False(root.TryGetProperty("disabled", out _));
     }
 
     [Fact]
@@ -317,5 +323,57 @@ public class ModelSerializationTests
         Assert.True(results["battery_state"].IsDisabled);
         Assert.False(results["cpu_usage"].Success);
         Assert.Equal("not_registered", results["cpu_usage"].Error!.Code);
+    }
+
+    [Fact]
+    public void FireEventData_Serializes_CorrectFormat()
+    {
+        var data = new FireEventData
+        {
+            EventType = "my_custom_event",
+            EventData = new Dictionary<string, object>
+            {
+                ["something"] = 50,
+            },
+        };
+
+        var json = JsonSerializer.Serialize(data);
+        var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+
+        Assert.Equal("my_custom_event", root.GetProperty("event_type").GetString());
+        Assert.Equal(50, root.GetProperty("event_data").GetProperty("something").GetInt32());
+    }
+
+    [Fact]
+    public void RegistrationRequest_Serializes_AllFields()
+    {
+        var request = new RegistrationRequest
+        {
+            DeviceId = "dev123",
+            AppId = "ha_windows",
+            AppName = "HA Windows",
+            AppVersion = "1.0.0",
+            DeviceName = "TestPC",
+            Manufacturer = "TestMfg",
+            Model = "TestModel",
+            OsName = "Windows",
+            OsVersion = "10.0.22621",
+            SupportsEncryption = false,
+            AppData = new Dictionary<string, object>
+            {
+                ["push_websocket_channel"] = true,
+            },
+        };
+
+        var json = JsonSerializer.Serialize(request);
+        var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+
+        Assert.Equal("1.0.0", root.GetProperty("app_version").GetString());
+        Assert.Equal("TestModel", root.GetProperty("model").GetString());
+        Assert.Equal("10.0.22621", root.GetProperty("os_version").GetString());
+        Assert.Equal("TestMfg", root.GetProperty("manufacturer").GetString());
+        Assert.True(root.GetProperty("app_data").GetProperty("push_websocket_channel").GetBoolean());
     }
 }

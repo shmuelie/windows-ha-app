@@ -71,13 +71,19 @@ public sealed partial class SetupPage : Page
         }
     }
 
+    private bool _authHandlerAttached;
+
     private async Task ShowAuthWebViewAsync(string serverUrl)
     {
         ServerPanel.Visibility = Visibility.Collapsed;
         AuthPanel.Visibility = Visibility.Visible;
 
         await AuthWebView.EnsureCoreWebView2Async();
-        AuthWebView.CoreWebView2.NavigationStarting += OnNavigationStarting;
+        if (!_authHandlerAttached)
+        {
+            AuthWebView.CoreWebView2.NavigationStarting += OnNavigationStarting;
+            _authHandlerAttached = true;
+        }
 
         var clientId = Uri.EscapeDataString(TokenService.ClientId);
         var redirectUri = Uri.EscapeDataString($"{TokenService.ClientId}/auth/callback");

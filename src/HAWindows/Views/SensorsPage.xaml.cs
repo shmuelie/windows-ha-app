@@ -20,6 +20,7 @@ public partial class SensorViewModel : ObservableObject
 public sealed partial class SensorsPage : Page
 {
     private readonly List<SensorViewModel> _sensorViewModels = new();
+    private bool _loading = true;
 
     public SensorsPage()
     {
@@ -54,10 +55,12 @@ public sealed partial class SensorsPage : Page
         }
 
         SensorList.ItemsSource = _sensorViewModels;
+        _loading = false;
     }
 
     private async void SensorToggle_Toggled(object sender, RoutedEventArgs e)
     {
+        if (_loading) return;
         if (sender is ToggleSwitch toggle && toggle.Tag is string uniqueId)
         {
             await App.Current.SensorManager.SetSensorEnabledAsync(uniqueId, toggle.IsOn);

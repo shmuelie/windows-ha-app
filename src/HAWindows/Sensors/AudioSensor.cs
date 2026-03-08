@@ -45,12 +45,10 @@ public sealed class AudioVolumeSensor : ISensor
 
     public Task<object> GetStateAsync()
     {
-        // Volume requires COM interop with IAudioEndpointVolume.
-        // Use a WMI/PowerShell fallback approach.
         try
         {
             var volume = GetSystemVolume();
-            return Task.FromResult<object>(volume);
+            return Task.FromResult<object>(volume >= 0 ? volume : "unknown");
         }
         catch
         {

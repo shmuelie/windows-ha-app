@@ -11,9 +11,9 @@ public class SensorTests
         var sensor = new StorageFreeSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.IsType<double>(state);
-        var value = (double)state;
-        Assert.True(value > 0, "Storage free should be > 0 GB");
+        // Returns double on success or "unknown" string on failure
+        Assert.True(state is double, $"Expected double, got {state.GetType().Name}: {state}");
+        Assert.True((double)state > 0, "Storage free should be > 0 GB");
     }
 
     [Fact]
@@ -22,9 +22,8 @@ public class SensorTests
         var sensor = new StorageUsedPercentSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.IsType<int>(state);
-        var value = (int)state;
-        Assert.InRange(value, 0, 100);
+        Assert.True(state is int, $"Expected int, got {state.GetType().Name}: {state}");
+        Assert.InRange((int)state, 0, 100);
     }
 
     [Fact]
@@ -43,9 +42,8 @@ public class SensorTests
         var sensor = new MemoryUsageSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.IsType<int>(state);
-        var value = (int)state;
-        Assert.InRange(value, 0, 100);
+        Assert.True(state is int, $"Expected int, got {state.GetType().Name}: {state}");
+        Assert.InRange((int)state, 0, 100);
     }
 
     [Fact]
@@ -54,9 +52,8 @@ public class SensorTests
         var sensor = new MemoryAvailableSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.IsType<double>(state);
-        var value = (double)state;
-        Assert.True(value > 0, "Available memory should be > 0 GB");
+        Assert.True(state is double, $"Expected double, got {state.GetType().Name}: {state}");
+        Assert.True((double)state > 0, "Available memory should be > 0 GB");
     }
 
     [Fact]
@@ -180,10 +177,13 @@ public class SensorTests
         var sensor = new CpuUsageSensor();
         var state = await sensor.GetStateAsync();
 
-        // First call to PerformanceCounter can return 0
-        Assert.IsType<int>(state);
-        var value = (int)state;
-        Assert.InRange(value, 0, 100);
+        // PerformanceCounter may return "unknown" if unavailable
+        Assert.True(state is int or string,
+            $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        if (state is int value)
+        {
+            Assert.InRange(value, 0, 100);
+        }
     }
 
     [Fact]

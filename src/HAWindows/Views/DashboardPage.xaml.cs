@@ -24,7 +24,6 @@ public sealed partial class DashboardPage : Page
 
     private void Page_Unloaded(object sender, RoutedEventArgs e)
     {
-        // Don't close/dispose the WebView - keep it for quick re-navigation
     }
 
     private async Task InitializeWebViewAsync()
@@ -54,7 +53,6 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
-        // Inject native app connection script
         _ = DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(GetInjectionScript());
     }
 
@@ -64,11 +62,9 @@ public sealed partial class DashboardPage : Page
         var serverUrl = appSettings.Data.ServerUrl;
         if (string.IsNullOrEmpty(serverUrl)) return;
 
-        // Get a fresh token for authentication
         var token = await App.Current.TokenService.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token))
         {
-            // Token refresh failed, go back to setup
             if (App.Current.MainWindow is MainWindow mainWindow)
             {
                 mainWindow.NavigateToSetup();
@@ -76,10 +72,7 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        // Navigate to HA frontend with auth token
-        // The HA frontend accepts auth via the externalAuth API
-        var url = serverUrl;
-        DashboardWebView.CoreWebView2.Navigate(url);
+        DashboardWebView.CoreWebView2.Navigate(serverUrl);
     }
 
     private void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
@@ -89,7 +82,6 @@ public sealed partial class DashboardPage : Page
         if (args.IsSuccess)
         {
             UpdateConnectionStatus("Connected");
-            // Inject external auth
             _ = InjectExternalAuthAsync();
         }
         else
@@ -98,35 +90,30 @@ public sealed partial class DashboardPage : Page
         }
     }
 
+    private static string EscapeJsString(string value)
+    {
+        return value
+            .Replace("\\", "\\\\")
+            .Replace("'", "\\'")
+            .Replace("\n", "\\n")
+            .Replace("\r", "\\r");
+    }
+
     private async Task InjectExternalAuthAsync()
     {
         var token = await App.Current.TokenService.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token)) return;
 
-        // Set external auth on the HA frontend
+        var escapedToken = EscapeJsString(token);
+        var escapedUrl = EscapeJsString(App.Current.Settings.Data.ServerUrl ?? "");
+
         var script = $@"
-            if (window.hassConnection) {{
-                // Already connected
-            }} else {{
-                window.externalApp = {{
-                    getExternalAuth: function(options) {{
-                        return JSON.stringify({{
-                            access_token: '{token}',
-                            expires_in: 1800
-                        }});
-                    }},
-                    externalBus: function(msg) {{
-                        window.chrome.webview.postMessage(JSON.stringify(msg));
-                    }}
-                }};
+            if (!window.hassConnection) {{
+                localStorage.setItem('hassUrl', '{escapedUrl}');
 
-                // Provide hassUrl for external auth
-                localStorage.setItem('hassUrl', '{App.Current.Settings.Data.ServerUrl}');
-
-                // Trigger auth callback if HA frontend is waiting
                 if (window._externalAuthResolve) {{
                     window._externalAuthResolve({{
-                        access_token: '{token}',
+                        access_token: '{escapedToken}',
                         expires_in: 1800
                     }});
                 }}
@@ -140,9 +127,30 @@ public sealed partial class DashboardPage : Page
         catch { }
     }
 
+    private async Task ProvideExternalAuthAsync()
+    {
+        var token = await App.Current.TokenService.GetAccessTokenAsync();
+        if (string.IsNullOrEmpty(token)) return;
+
+        var escapedToken = EscapeJsString(token);
+        var script = $@"
+            if (window._externalAuthResolve) {{
+                window._externalAuthResolve({{
+                    access_token: '{escapedToken}',
+                    expires_in: 1800
+                }});
+            }}
+        ";
+
+        try
+        {
+            await DashboardWebView.CoreWebView2.ExecuteScriptAsync(script);
+        }
+        catch { }
+    }
+
     private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // Open links in the same WebView
         args.Handled = true;
         DashboardWebView.CoreWebView2.Navigate(args.Uri);
     }
@@ -154,13 +162,25 @@ public sealed partial class DashboardPage : Page
             var message = args.TryGetWebMessageAsString();
             if (string.IsNullOrEmpty(message)) return;
 
-            var doc = System.Text.Json.JsonDocument.Parse(message);
+            using var doc = System.Text.Json.JsonDocument.Parse(message);
             var type = doc.RootElement.GetProperty("type").GetString();
 
             switch (type)
             {
+                case "externalAuth":
+                    // HA frontend requesting a fresh token (initial or refresh)
+                    await ProvideExternalAuthAsync();
+                    break;
+
+                case "revokeExternalAuth":
+                    await App.Current.TokenService.RevokeAsync();
+                    if (App.Current.MainWindow is MainWindow mw)
+                    {
+                        mw.DispatcherQueue.TryEnqueue(mw.NavigateToSetup);
+                    }
+                    break;
+
                 case "config/get":
-                    // Return external auth config
                     await DashboardWebView.CoreWebView2.ExecuteScriptAsync($@"
                         window.externalBus({{
                             id: {doc.RootElement.GetProperty("id")},
@@ -176,7 +196,6 @@ public sealed partial class DashboardPage : Page
                     break;
 
                 case "config_screen/show":
-                    // Navigate to settings
                     DispatcherQueue.TryEnqueue(() =>
                     {
                         if (App.Current.MainWindow is MainWindow mainWindow)
@@ -184,10 +203,6 @@ public sealed partial class DashboardPage : Page
                             mainWindow.NavigateToSetup();
                         }
                     });
-                    break;
-
-                case "externalBus":
-                    // Handle external bus messages from HA frontend
                     break;
             }
         }
@@ -197,7 +212,6 @@ public sealed partial class DashboardPage : Page
     private string GetInjectionScript()
     {
         return @"
-            // External auth provider for Home Assistant frontend
             window.externalApp = {
                 getExternalAuth: function(options) {
                     return new Promise(function(resolve, reject) {
