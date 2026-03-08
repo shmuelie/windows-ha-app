@@ -97,8 +97,14 @@ public sealed class SensorManager
         var interval = TimeSpan.FromSeconds(
             Math.Max(15, _settings.Data.SensorUpdateIntervalSeconds));
 
-        _updateTimer = new Timer(async _ => await UpdateAllSensorsAsync(),
-            null, TimeSpan.FromSeconds(5), interval);
+        _updateTimer = new Timer(async _ =>
+        {
+            try { await UpdateAllSensorsAsync(); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Sensor update timer error: {ex.Message}");
+            }
+        }, null, TimeSpan.FromSeconds(5), interval);
     }
 
     public void StopPeriodicUpdates()

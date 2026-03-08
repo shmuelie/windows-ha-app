@@ -59,7 +59,7 @@ public sealed class WebhookService
         {
             try
             {
-                var response = await _api.PostRawAsync(_activeWebhookUrl, json);
+                using var response = await _api.PostRawAsync(_activeWebhookUrl, json);
                 if (response.IsSuccessStatusCode)
                     return await response.Content.ReadAsStringAsync();
 
@@ -77,7 +77,7 @@ public sealed class WebhookService
         {
             try
             {
-                var response = await _api.PostRawAsync(url, json);
+                using var response = await _api.PostRawAsync(url, json);
                 if (response.IsSuccessStatusCode)
                 {
                     _activeWebhookUrl = url;

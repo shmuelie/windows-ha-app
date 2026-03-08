@@ -1,4 +1,3 @@
-using Microsoft.UI.Windowing;
 using Windows.Devices.Display;
 using Windows.Graphics.Display;
 

@@ -91,7 +91,7 @@ public sealed class WebSocketService : IDisposable
     {
         try
         {
-            var doc = JsonDocument.Parse(message);
+            using var doc = JsonDocument.Parse(message);
             var root = doc.RootElement;
             var type = root.GetProperty("type").GetString();
 
@@ -116,7 +116,8 @@ public sealed class WebSocketService : IDisposable
                 case "event":
                     if (root.TryGetProperty("event", out var eventData))
                     {
-                        NotificationReceived?.Invoke(eventData);
+                        // Clone so it survives JsonDocument disposal
+                        NotificationReceived?.Invoke(eventData.Clone());
                     }
                     break;
 
@@ -145,14 +146,20 @@ public sealed class WebSocketService : IDisposable
         await SendRawAsync(authMsg);
     }
 
+    private bool _notificationSubscribed;
+
     public async Task SubscribeToNotificationsAsync(NotificationService notificationService)
     {
         if (!IsConnected || string.IsNullOrEmpty(_settings.Data.WebhookId)) return;
 
-        NotificationReceived += (eventData) =>
+        if (!_notificationSubscribed)
         {
-            notificationService.ShowNotification(eventData);
-        };
+            NotificationReceived += (eventData) =>
+            {
+                notificationService.ShowNotification(eventData);
+            };
+            _notificationSubscribed = true;
+        }
 
         var id = Interlocked.Increment(ref _messageId);
         var subscribeMsg = JsonSerializer.Serialize(new

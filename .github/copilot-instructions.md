@@ -12,7 +12,18 @@ dotnet restore src\HAWindows\HAWindows.csproj
 dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64
 ```
 
-No test suite or linter is configured.
+## Test
+
+```powershell
+# Build and run all tests (41 tests across 4 suites)
+msbuild tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 -restore
+dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build
+
+# Run a single test
+dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build --filter "FullyQualifiedName~TokenResponse_Deserializes"
+```
+
+The test project compiles shared source files (Models, Sensors, SettingsService) directly instead of referencing the WinUI project, since the Windows App SDK module initializer prevents running tests outside a packaged app context.
 
 ## Architecture
 

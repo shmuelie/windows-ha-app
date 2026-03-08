@@ -93,8 +93,9 @@ public sealed partial class SensorsPage : Page
         foreach (var vm in _sensorViewModels)
         {
             vm.IsEnabled = true;
-            await App.Current.SensorManager.SetSensorEnabledAsync(vm.UniqueId, true);
+            App.Current.Settings.Data.EnabledSensors[vm.UniqueId] = true;
         }
+        await App.Current.Settings.SaveAsync();
     }
 
     private async void DisableAllButton_Click(object sender, RoutedEventArgs e)
@@ -102,7 +103,8 @@ public sealed partial class SensorsPage : Page
         foreach (var vm in _sensorViewModels)
         {
             vm.IsEnabled = false;
-            await App.Current.SensorManager.SetSensorEnabledAsync(vm.UniqueId, false);
+            App.Current.Settings.Data.EnabledSensors[vm.UniqueId] = false;
         }
+        await App.Current.Settings.SaveAsync();
     }
 }

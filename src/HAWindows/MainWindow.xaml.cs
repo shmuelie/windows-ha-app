@@ -146,13 +146,16 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
-    private void ExitApp()
+    private async void ExitApp()
     {
         _isExiting = true;
         TrayIcon.Dispose();
         App.Current.SensorManager?.StopPeriodicUpdates();
-        App.Current.WebSocket?.DisconnectAsync().ConfigureAwait(false);
         App.Current.Location?.StopTracking();
+        if (App.Current.WebSocket is { } ws)
+        {
+            try { await ws.DisconnectAsync(); } catch { }
+        }
         Close();
     }
 

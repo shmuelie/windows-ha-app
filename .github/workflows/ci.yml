@@ -28,10 +28,14 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Restore
-        run: dotnet restore src\HAWindows\HAWindows.csproj
+        run: dotnet restore HAWindows.sln
 
       - name: Build
-        run: msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=${{ matrix.configuration }} -p:AppxPackageSigningEnabled=false -verbosity:minimal
+        run: msbuild HAWindows.sln -p:Platform=${{ matrix.platform }} -p:Configuration=${{ matrix.configuration }} -p:AppxPackageSigningEnabled=false -verbosity:minimal
+
+      - name: Test
+        if: matrix.configuration == 'Debug'
+        run: dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=${{ matrix.platform }} --no-build --verbosity normal
 
       - name: Upload MSIX artifact
         if: matrix.configuration == 'Release'

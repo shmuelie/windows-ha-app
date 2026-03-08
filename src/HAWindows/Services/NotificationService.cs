@@ -9,8 +9,6 @@ namespace HAWindows.Services;
 /// </summary>
 public sealed class NotificationService
 {
-    private readonly WebSocketService? _webSocket;
-
     public NotificationService()
     {
         // Register for notification activation

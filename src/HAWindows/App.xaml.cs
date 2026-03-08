@@ -6,7 +6,7 @@ namespace HAWindows;
 
 public partial class App : Application
 {
-    public static App Current => (App)Application.Current;
+    public static new App Current => (App)Application.Current;
     public MainWindow? MainWindow { get; private set; }
 
     // Services (simple service locator for this app)
@@ -33,7 +33,7 @@ public partial class App : Application
         if (!mainInstance.IsCurrent)
         {
             await mainInstance.RedirectActivationToAsync(activationArgs);
-            System.Diagnostics.Process.GetCurrentProcess().Kill();
+            Environment.Exit(0);
             return;
         }
         mainInstance.Activated += OnAppInstanceActivated;

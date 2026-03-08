@@ -62,13 +62,33 @@ public sealed class AudioVolumeSensor : ISensor
     {
         try
         {
-            // Use Audio Session API via COM interop
             var deviceEnumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-            deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var device);
-            device.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out var endpointVolume);
-            var audioEndpoint = (IAudioEndpointVolume)endpointVolume;
-            audioEndpoint.GetMasterVolumeLevelScalar(out float level);
-            return (int)(level * 100);
+            try
+            {
+                deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var device);
+                try
+                {
+                    device.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out var endpointVolume);
+                    try
+                    {
+                        var audioEndpoint = (IAudioEndpointVolume)endpointVolume;
+                        audioEndpoint.GetMasterVolumeLevelScalar(out float level);
+                        return (int)(level * 100);
+                    }
+                    finally
+                    {
+                        System.Runtime.InteropServices.Marshal.ReleaseComObject(endpointVolume);
+                    }
+                }
+                finally
+                {
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(device);
+                }
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(deviceEnumerator);
+            }
         }
         catch
         {
