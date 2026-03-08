@@ -90,6 +90,12 @@ public sealed partial class MainWindow : Window
         _ = StartBackgroundServicesAsync();
     }
 
+    public void NavigateToSettings()
+    {
+        ContentFrame.Navigate(typeof(SettingsPage));
+        NavView.SelectedItem = NavView.SettingsItem;
+    }
+
     private void NavigateTo(string tag)
     {
         BringToFront();

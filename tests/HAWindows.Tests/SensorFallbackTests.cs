@@ -110,11 +110,9 @@ public class SensorFallbackTests
     public void PercentageSensors_HavePercentUnit()
     {
         var sensors = CreateAllSensors()
-            .Where(s => s.UniqueId.Contains("usage") ||
-                        s.UniqueId.Contains("used_percent") ||
-                        s.UniqueId == "wifi_signal" ||
-                        s.UniqueId == "audio_volume");
+            .Where(s => s.UnitOfMeasurement == "%");
 
+        Assert.True(sensors.Count() >= 5, "Expected at least 5 sensors with % unit");
         foreach (var sensor in sensors)
         {
             Assert.Equal("%", sensor.UnitOfMeasurement);
@@ -163,14 +161,15 @@ public class SensorFallbackTests
     }
 
     [Fact]
-    public async Task AudioVolumeSensor_ReturnsIntIncludingNegative()
+    public async Task AudioVolumeSensor_ReturnsIntOrUnknown()
     {
         var sensor = new AudioVolumeSensor();
         var state = await sensor.GetStateAsync();
 
-        // Returns int (0-100) or "unknown", or -1 on COM failure
         Assert.True(state is int or string,
             $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        if (state is int v)
+            Assert.InRange(v, 0, 100);
     }
 
     [Fact]
@@ -193,6 +192,38 @@ public class SensorFallbackTests
         // Should be "WxH" format or "unknown"
         Assert.True(value == "unknown" || value.Contains('x'),
             $"Expected 'WxH' format or 'unknown', got '{value}'");
+    }
+
+    [Fact]
+    public void AllSensors_EntityCategory_IsDiagnostic()
+    {
+        var sensors = CreateAllSensors();
+
+        foreach (var sensor in sensors)
+        {
+            Assert.Equal("diagnostic", sensor.EntityCategory);
+        }
+    }
+
+    [Fact]
+    public async Task ISensor_GetRegistrationAsync_IncludesAttributes()
+    {
+        ISensor sensor = new MemoryUsageSensor();
+        var reg = await sensor.GetRegistrationAsync();
+
+        Assert.NotNull(reg.Attributes);
+        Assert.True(reg.Attributes!.ContainsKey("total_gb"));
+        Assert.True(reg.Attributes.ContainsKey("available_gb"));
+    }
+
+    [Fact]
+    public async Task ISensor_GetUpdateAsync_IncludesAttributes()
+    {
+        ISensor sensor = new MemoryUsageSensor();
+        var update = await sensor.GetUpdateAsync();
+
+        Assert.NotNull(update.Attributes);
+        Assert.True(update.Attributes!.ContainsKey("total_gb"));
     }
 
     private static ISensor[] CreateAllSensors() =>

@@ -150,7 +150,7 @@ public sealed partial class SettingsPage : Page
 
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
-            App.Current.SensorManager.StopPeriodicUpdates();
+            App.Current.SensorManager.Reset();
             App.Current.Location.StopTracking();
             await App.Current.WebSocket.DisconnectAsync();
             await App.Current.TokenService.RevokeAsync();

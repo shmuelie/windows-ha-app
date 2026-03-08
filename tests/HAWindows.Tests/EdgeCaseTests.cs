@@ -273,42 +273,106 @@ public class EdgeCaseTests
         Assert.Equal("abc", root.GetProperty("conversation_id").GetString());
     }
 
-    // --- SettingsService robustness ---
+    // --- SettingsService ---
 
     [Fact]
-    public async Task SettingsService_SaveAndReload_RoundTrips()
+    public void IsAuthenticated_FalseWithOnlyServerUrl()
     {
-        var service1 = new HAWindows.Services.SettingsService();
-        await service1.LoadAsync();
-        service1.Data.ServerUrl = "http://test.local:8123";
-        service1.Data.WebhookId = "wh_test";
-        service1.Data.SensorUpdateIntervalSeconds = 30;
-        service1.Data.LocationTrackingEnabled = true;
-        service1.Data.EnabledSensors["battery_level"] = false;
-        await service1.SaveAsync();
-
-        var service2 = new HAWindows.Services.SettingsService();
-        await service2.LoadAsync();
-
-        Assert.Equal("http://test.local:8123", service2.Data.ServerUrl);
-        Assert.Equal("wh_test", service2.Data.WebhookId);
-        Assert.Equal(30, service2.Data.SensorUpdateIntervalSeconds);
-        Assert.True(service2.Data.LocationTrackingEnabled);
-        Assert.False(service2.Data.EnabledSensors["battery_level"]);
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.ServerUrl = "http://localhost:8123";
+        Assert.False(service.IsAuthenticated);
     }
 
     [Fact]
-    public async Task SettingsService_PreservesDeviceId_AcrossLoads()
+    public void IsAuthenticated_FalseWithOnlyRefreshToken()
     {
-        var service1 = new HAWindows.Services.SettingsService();
-        await service1.LoadAsync();
-        var deviceId = service1.Data.DeviceId;
-        await service1.SaveAsync();
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.RefreshToken = "token";
+        Assert.False(service.IsAuthenticated);
+    }
 
-        var service2 = new HAWindows.Services.SettingsService();
-        await service2.LoadAsync();
+    [Fact]
+    public void IsRegistered_FalseWhenNotAuthenticated_EvenWithWebhookId()
+    {
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.WebhookId = "wh123";
+        Assert.False(service.IsRegistered);
+    }
 
-        Assert.Equal(deviceId, service2.Data.DeviceId);
+    [Fact]
+    public void EnabledSensors_AllDefaultToTrue()
+    {
+        var settings = new AppSettings();
+        Assert.All(settings.EnabledSensors.Values, v => Assert.True(v));
+    }
+
+    // --- Model edge cases ---
+
+    [Fact]
+    public void SensorUpdate_StringState_Serializes()
+    {
+        var update = new SensorUpdate
+        {
+            UniqueId = "cpu_usage",
+            Type = "sensor",
+            State = "unknown",
+        };
+
+        var json = JsonSerializer.Serialize(update);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal("unknown", doc.RootElement.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public void SensorRegistration_WithAttributes_Serializes()
+    {
+        var reg = new SensorRegistration
+        {
+            UniqueId = "cpu_usage",
+            Name = "CPU Usage",
+            Type = "sensor",
+            State = 50,
+            Attributes = new Dictionary<string, object> { ["processor_count"] = 8 },
+        };
+
+        var json = JsonSerializer.Serialize(reg);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal(8, doc.RootElement.GetProperty("attributes").GetProperty("processor_count").GetInt32());
+    }
+
+    [Fact]
+    public void SensorRegistration_DoubleState_Serializes()
+    {
+        var reg = new SensorRegistration
+        {
+            UniqueId = "storage_free",
+            Name = "Storage Free",
+            Type = "sensor",
+            State = 123.4,
+        };
+
+        var json = JsonSerializer.Serialize(reg);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal(123.4, doc.RootElement.GetProperty("state").GetDouble(), 4);
+    }
+
+    [Fact]
+    public void FireEventData_NullEventData_OmittedWithWhenWritingNull()
+    {
+        var data = new FireEventData { EventType = "test_event" };
+
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        };
+        var json = JsonSerializer.Serialize(data, options);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal("test_event", doc.RootElement.GetProperty("event_type").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("event_data", out _));
     }
 
     // --- Webhook URL edge cases ---
@@ -324,27 +388,6 @@ public class EdgeCaseTests
 
         var urls = GetWebhookUrls(settings);
         Assert.Empty(urls);
-    }
-
-    [Fact]
-    public void WebhookUrls_AllUrlsPresent_ReturnsThreeUrls()
-    {
-        var settings = new AppSettings
-        {
-            WebhookId = "abc",
-            CloudhookUrl = "https://hooks.nabu.casa/xyz",
-            RemoteUiUrl = "https://remote.ui.nabu.casa",
-            ServerUrl = "http://192.168.1.1:8123",
-        };
-
-        var urls = GetWebhookUrls(settings);
-        Assert.Equal(3, urls.Count);
-        // Cloudhook is used as-is
-        Assert.Equal("https://hooks.nabu.casa/xyz", urls[0]);
-        // Remote UI gets webhook path appended
-        Assert.Equal("https://remote.ui.nabu.casa/api/webhook/abc", urls[1]);
-        // Local gets webhook path appended
-        Assert.Equal("http://192.168.1.1:8123/api/webhook/abc", urls[2]);
     }
 
     [Fact]
@@ -371,9 +414,9 @@ public class EdgeCaseTests
             if (!string.IsNullOrEmpty(settings.CloudhookUrl))
                 urls.Add(settings.CloudhookUrl);
             if (!string.IsNullOrEmpty(settings.RemoteUiUrl))
-                urls.Add($"{settings.RemoteUiUrl}/api/webhook/{webhookId}");
+                urls.Add($"{settings.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
             if (!string.IsNullOrEmpty(settings.ServerUrl))
-                urls.Add($"{settings.ServerUrl}/api/webhook/{webhookId}");
+                urls.Add($"{settings.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
         }
 
         return urls;

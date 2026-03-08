@@ -113,6 +113,13 @@ public sealed class SensorManager
         _updateTimer = null;
     }
 
+    public void Reset()
+    {
+        StopPeriodicUpdates();
+        _initialized = false;
+        _registeredSensors.Clear();
+    }
+
     public async Task UpdateAllSensorsAsync()
     {
         if (!_settings.IsRegistered) return;

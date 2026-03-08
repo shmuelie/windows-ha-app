@@ -37,10 +37,10 @@ public sealed class WebhookService
                 urls.Add(_settings.Data.CloudhookUrl);
 
             if (!string.IsNullOrEmpty(_settings.Data.RemoteUiUrl))
-                urls.Add($"{_settings.Data.RemoteUiUrl}/api/webhook/{webhookId}");
+                urls.Add($"{_settings.Data.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
 
             if (!string.IsNullOrEmpty(_settings.Data.ServerUrl))
-                urls.Add($"{_settings.Data.ServerUrl}/api/webhook/{webhookId}");
+                urls.Add($"{_settings.Data.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
         }
 
         return urls;

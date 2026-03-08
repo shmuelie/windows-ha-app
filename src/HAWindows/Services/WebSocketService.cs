@@ -216,17 +216,23 @@ public sealed class WebSocketService : IDisposable
     private async Task ReconnectAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(15));
-        if (_cts?.IsCancellationRequested == false)
+        if (_cts?.IsCancellationRequested != false) return;
+
+        try
         {
-            try
-            {
-                _ws?.Dispose();
-                _ws = null;
-                _cts?.Dispose();
-                _cts = null;
-                await ConnectAsync();
-            }
-            catch { }
+            _ws?.Dispose();
+            _ws = null;
+            _cts?.Dispose();
+            _cts = null;
+            await ConnectAsync();
+        }
+        catch { }
+
+        // If ConnectAsync failed (no ReceiveLoop running to schedule next retry),
+        // schedule another attempt. DisconnectAsync nulls _cts, stopping the chain.
+        if (!IsConnected && _cts?.IsCancellationRequested == false)
+        {
+            _ = ReconnectAsync();
         }
     }
 

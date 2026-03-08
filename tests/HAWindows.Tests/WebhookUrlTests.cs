@@ -70,7 +70,7 @@ public class WebhookUrlTests
     }
 
     [Fact]
-    public void WebhookUrls_TrailingSlash_ProducesValidUrl()
+    public void WebhookUrls_TrailingSlash_Normalized()
     {
         var settings = new AppSettings
         {
@@ -79,9 +79,8 @@ public class WebhookUrlTests
         };
 
         var urls = GetWebhookUrls(settings);
-        // With trailing slash, URL will have double slash — documenting current behavior
         Assert.Single(urls);
-        Assert.Equal("http://ha.local:8123//api/webhook/wh1", urls[0]);
+        Assert.Equal("http://ha.local:8123/api/webhook/wh1", urls[0]);
     }
 
     /// <summary>
@@ -99,10 +98,10 @@ public class WebhookUrlTests
                 urls.Add(settings.CloudhookUrl);
 
             if (!string.IsNullOrEmpty(settings.RemoteUiUrl))
-                urls.Add($"{settings.RemoteUiUrl}/api/webhook/{webhookId}");
+                urls.Add($"{settings.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
 
             if (!string.IsNullOrEmpty(settings.ServerUrl))
-                urls.Add($"{settings.ServerUrl}/api/webhook/{webhookId}");
+                urls.Add($"{settings.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
         }
 
         return urls;

@@ -200,7 +200,7 @@ public sealed partial class DashboardPage : Page
                     {
                         if (App.Current.MainWindow is MainWindow mainWindow)
                         {
-                            mainWindow.NavigateToSetup();
+                            mainWindow.NavigateToSettings();
                         }
                     });
                     break;
