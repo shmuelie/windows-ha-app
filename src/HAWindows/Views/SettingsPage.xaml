@@ -1,0 +1,141 @@
+<Page
+    x:Class="HAWindows.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <ScrollViewer Padding="24">
+        <StackPanel Spacing="8" MaxWidth="700" HorizontalAlignment="Left">
+
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
+
+            <!-- Connection -->
+            <TextBlock Text="Connection" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="12">
+
+                <TextBlock>
+                    <Run Text="Server: " FontWeight="SemiBold" />
+                    <Run x:Name="ServerUrlText" Text="Not connected" />
+                </TextBlock>
+
+                <TextBlock>
+                    <Run Text="Device Name: " FontWeight="SemiBold" />
+                    <Run x:Name="DeviceNameText" Text="Unknown" />
+                </TextBlock>
+
+                <TextBlock>
+                    <Run Text="Webhook ID: " FontWeight="SemiBold" />
+                    <Run x:Name="WebhookIdText" Text="Not registered" />
+                </TextBlock>
+
+                <Button Content="Disconnect and Reset" Click="DisconnectButton_Click" />
+            </StackPanel>
+
+            <!-- General -->
+            <TextBlock Text="General" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="12">
+
+                <ToggleSwitch
+                    x:Name="MinimizeToTrayToggle"
+                    Header="Minimize to System Tray"
+                    Toggled="MinimizeToTrayToggle_Toggled" />
+
+                <ToggleSwitch
+                    x:Name="StartMinimizedToggle"
+                    Header="Start Minimized"
+                    Toggled="StartMinimizedToggle_Toggled" />
+            </StackPanel>
+
+            <!-- Sensors -->
+            <TextBlock Text="Sensors" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="12">
+
+                <NumberBox
+                    x:Name="SensorIntervalBox"
+                    Header="Sensor Update Interval (seconds)"
+                    Minimum="15"
+                    Maximum="3600"
+                    SpinButtonPlacementMode="Inline"
+                    ValueChanged="SensorIntervalBox_ValueChanged" />
+
+                <Button Content="Manage Sensors →" Click="ManageSensorsButton_Click" />
+            </StackPanel>
+
+            <!-- Location -->
+            <TextBlock Text="Location" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="12">
+
+                <ToggleSwitch
+                    x:Name="LocationTrackingToggle"
+                    Header="Enable Location Tracking"
+                    Toggled="LocationTrackingToggle_Toggled" />
+
+                <TextBox
+                    x:Name="HomeWifiBox"
+                    Header="Home WiFi SSID (for local/remote URL switching)"
+                    PlaceholderText="MyHomeWiFi"
+                    TextChanged="HomeWifiBox_TextChanged" />
+
+                <Button Content="Send Location Now" Click="SendLocationButton_Click" />
+            </StackPanel>
+
+            <!-- Notifications -->
+            <TextBlock Text="Notifications" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="12">
+
+                <ToggleSwitch
+                    x:Name="NotificationsToggle"
+                    Header="Enable Push Notifications"
+                    Toggled="NotificationsToggle_Toggled" />
+
+                <Button Content="Test Notification" Click="TestNotificationButton_Click" />
+            </StackPanel>
+
+            <!-- About -->
+            <TextBlock Text="About" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+
+            <StackPanel
+                Padding="16"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                CornerRadius="8"
+                Spacing="8">
+
+                <TextBlock Text="HA Windows v1.0.0" />
+                <TextBlock Text="Home Assistant Companion for Windows" Opacity="0.7" />
+                <HyperlinkButton
+                    Content="GitHub Repository"
+                    NavigateUri="https://github.com/shmuelie/windows-ha-app" />
+            </StackPanel>
+
+            <Viewbox Height="24" /> <!-- spacer -->
+        </StackPanel>
+    </ScrollViewer>
+</Page>

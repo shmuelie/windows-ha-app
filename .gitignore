@@ -1,0 +1,33 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.vs/
+.vs/
+
+# MSIX
+AppPackages/
+BundleArtifacts/
+
+# NuGet
+*.nupkg
+packages/
+
+# IDE
+.idea/
+*.sln.DotSettings
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Build
+*.appx
+*.appxbundle
+*.msix
+*.msixbundle
+*.msixupload
+
+# Logs
+*.log

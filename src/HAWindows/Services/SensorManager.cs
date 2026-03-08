@@ -1,0 +1,167 @@
+using HAWindows.Models;
+using HAWindows.Sensors;
+
+namespace HAWindows.Services;
+
+/// <summary>
+/// Manages all device sensors: registration, periodic updates, and enable/disable state.
+/// </summary>
+public sealed class SensorManager
+{
+    private readonly WebhookService _webhook;
+    private readonly SettingsService _settings;
+    private readonly List<ISensor> _allSensors;
+    private Timer? _updateTimer;
+    private bool _initialized;
+    private readonly HashSet<string> _registeredSensors = new();
+
+    public IReadOnlyList<ISensor> AllSensors => _allSensors;
+
+    public SensorManager(WebhookService webhook, SettingsService settings)
+    {
+        _webhook = webhook;
+        _settings = settings;
+
+        _allSensors =
+        [
+            new BatteryLevelSensor(),
+            new BatteryStateSensor(),
+            new NetworkTypeSensor(),
+            new WifiSsidSensor(),
+            new WifiSignalSensor(),
+            new MemoryUsageSensor(),
+            new MemoryAvailableSensor(),
+            new CpuUsageSensor(),
+            new StorageFreeSensor(),
+            new StorageUsedPercentSensor(),
+            new DisplayCountSensor(),
+            new PrimaryDisplayResolutionSensor(),
+            new BluetoothStateSensor(),
+            new AudioOutputSensor(),
+            new AudioVolumeSensor(),
+        ];
+    }
+
+    public bool IsSensorEnabled(string uniqueId)
+    {
+        return _settings.Data.EnabledSensors.TryGetValue(uniqueId, out var enabled) && enabled;
+    }
+
+    public async Task SetSensorEnabledAsync(string uniqueId, bool enabled)
+    {
+        _settings.Data.EnabledSensors[uniqueId] = enabled;
+        await _settings.SaveAsync();
+
+        // Re-register sensor with new disabled state
+        var sensor = _allSensors.FirstOrDefault(s => s.UniqueId == uniqueId);
+        if (sensor != null)
+        {
+            try
+            {
+                var reg = await sensor.GetRegistrationAsync();
+                reg.Disabled = !enabled;
+                await _webhook.RegisterSensorAsync(reg);
+            }
+            catch { }
+        }
+    }
+
+    public async Task InitializeAsync()
+    {
+        if (_initialized || !_settings.IsRegistered) return;
+
+        // Register all enabled sensors
+        foreach (var sensor in _allSensors)
+        {
+            if (!IsSensorEnabled(sensor.UniqueId)) continue;
+
+            try
+            {
+                var registration = await sensor.GetRegistrationAsync();
+                await _webhook.RegisterSensorAsync(registration);
+                _registeredSensors.Add(sensor.UniqueId);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to register sensor {sensor.UniqueId}: {ex.Message}");
+            }
+        }
+
+        _initialized = true;
+    }
+
+    public void StartPeriodicUpdates()
+    {
+        StopPeriodicUpdates();
+
+        var interval = TimeSpan.FromSeconds(
+            Math.Max(15, _settings.Data.SensorUpdateIntervalSeconds));
+
+        _updateTimer = new Timer(async _ => await UpdateAllSensorsAsync(),
+            null, TimeSpan.FromSeconds(5), interval);
+    }
+
+    public void StopPeriodicUpdates()
+    {
+        _updateTimer?.Dispose();
+        _updateTimer = null;
+    }
+
+    public async Task UpdateAllSensorsAsync()
+    {
+        if (!_settings.IsRegistered) return;
+
+        var updates = new List<SensorUpdate>();
+
+        foreach (var sensor in _allSensors)
+        {
+            if (!IsSensorEnabled(sensor.UniqueId)) continue;
+
+            // Register sensor if not yet registered
+            if (!_registeredSensors.Contains(sensor.UniqueId))
+            {
+                try
+                {
+                    var reg = await sensor.GetRegistrationAsync();
+                    await _webhook.RegisterSensorAsync(reg);
+                    _registeredSensors.Add(sensor.UniqueId);
+                }
+                catch { continue; }
+            }
+
+            try
+            {
+                var update = await sensor.GetUpdateAsync();
+                updates.Add(update);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to read sensor {sensor.UniqueId}: {ex.Message}");
+            }
+        }
+
+        if (updates.Count > 0)
+        {
+            try
+            {
+                var results = await _webhook.UpdateSensorsAsync(updates);
+                if (results != null)
+                {
+                    foreach (var (uniqueId, result) in results)
+                    {
+                        if (result.IsDisabled == true)
+                        {
+                            // HA disabled this sensor - sync state
+                            _settings.Data.EnabledSensors[uniqueId] = false;
+                        }
+                    }
+                    await _settings.SaveAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Failed to update sensors: {ex.Message}");
+            }
+        }
+    }
+}

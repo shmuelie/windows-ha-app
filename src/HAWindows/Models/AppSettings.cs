@@ -1,0 +1,49 @@
+using System.Text.Json.Serialization;
+
+namespace HAWindows.Models;
+
+/// <summary>
+/// Persistent application settings stored locally.
+/// </summary>
+public sealed class AppSettings
+{
+    public string? ServerUrl { get; set; }
+    public string? AccessToken { get; set; }
+    public string? RefreshToken { get; set; }
+    public string? WebhookId { get; set; }
+    public string? WebhookSecret { get; set; }
+    public string? CloudhookUrl { get; set; }
+    public string? RemoteUiUrl { get; set; }
+    public string? DeviceId { get; set; }
+    public string? DeviceName { get; set; }
+
+    // Feature flags
+    public bool MinimizeToTray { get; set; } = true;
+    public bool StartMinimized { get; set; }
+    public bool LocationTrackingEnabled { get; set; }
+    public int SensorUpdateIntervalSeconds { get; set; } = 60;
+    public bool NotificationsEnabled { get; set; } = true;
+
+    // Sensor enable/disable map
+    public Dictionary<string, bool> EnabledSensors { get; set; } = new()
+    {
+        ["battery_level"] = true,
+        ["battery_state"] = true,
+        ["network_type"] = true,
+        ["wifi_ssid"] = true,
+        ["wifi_signal"] = true,
+        ["memory_usage"] = true,
+        ["memory_available"] = true,
+        ["cpu_usage"] = true,
+        ["storage_free"] = true,
+        ["storage_used_percent"] = true,
+        ["display_count"] = true,
+        ["primary_display_resolution"] = true,
+        ["bluetooth_state"] = true,
+        ["audio_output"] = true,
+        ["audio_volume"] = true,
+    };
+
+    // Home WiFi SSID for local/remote URL switching
+    public string? HomeWifiSsid { get; set; }
+}
