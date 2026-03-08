@@ -1,0 +1,85 @@
+# Copilot Instructions for HA Windows
+
+## Build
+
+```powershell
+# Restore + build (requires VS 2022 build tools for MSIX PRI generation)
+msbuild src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Debug -restore
+
+# dotnet CLI works for restore and code compilation but MSIX packaging
+# needs the VS MSBuild toolchain:
+dotnet restore src\HAWindows\HAWindows.csproj
+dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64
+```
+
+No test suite or linter is configured.
+
+## Architecture
+
+### Service Initialization Chain
+
+`App.xaml.cs` owns all services as properties (simple service locator — no DI container). Services are constructed in dependency order in `OnLaunched`:
+
+```
+SettingsService (standalone, loaded from disk)
+  └─► TokenService(Settings)
+       └─► HaApiService(Settings, TokenService)
+            └─► WebhookService(Settings, HaApi)
+                 ├─► RegistrationService(Settings, HaApi, Webhook)
+                 ├─► SensorManager(Webhook, Settings)
+                 └─► LocationService(Webhook, Settings)
+       └─► WebSocketService(Settings, TokenService)
+NotificationService (standalone)
+```
+
+Access services anywhere via `App.Current.<ServiceName>`.
+
+### Authentication & Registration Flow
+
+1. **SetupPage** — user enters HA server URL, validates via `GET /api/config`
+2. **OAuth2 in WebView2** — navigates to `/auth/authorize` with client_id `https://github.com/shmuelie/windows-ha-app`, intercepts redirect to extract auth code
+3. **TokenService.ExchangeCodeAsync** — `POST /auth/token` to get access + refresh tokens
+4. **RegistrationService.RegisterDeviceAsync** — `POST /api/mobile_app/registrations` with device metadata, receives `webhook_id` + optional `cloudhook_url`/`remote_ui_url`
+5. **DashboardPage** loads the HA frontend in WebView2 with external auth token injection
+
+Token refresh uses a `SemaphoreSlim(1,1)` to prevent concurrent refresh races, and caches expiry with a 30-second safety buffer.
+
+### Webhook URL Fallback
+
+`WebhookService.SendAsync` tries URLs in priority order: cached last-success URL → cloudhook → remote UI → local instance. A 410 response means the registration was deleted. Successful URLs are cached for subsequent calls.
+
+### Sensor System
+
+All sensors implement `ISensor` (in `Sensors/`). `SensorManager` holds a hardcoded list of all 15 sensor instances, registers enabled ones via `register_sensor` webhook on startup, then batch-updates via `update_sensor_states` on a timer (default 60s, minimum 15s). If HA responds with `is_disabled: true`, the manager syncs that state locally.
+
+To add a new sensor: create a class implementing `ISensor`, add it to the list in `SensorManager`'s constructor, and add a default entry in `AppSettings.EnabledSensors`.
+
+### WebSocket Notifications
+
+`WebSocketService` connects to `wss://{host}/api/websocket`, authenticates, then subscribes via `mobile_app/push_notification_channel`. Push events are forwarded to `NotificationService` which creates Windows toast notifications via `AppNotificationBuilder`. Auto-reconnects after 15s on disconnect.
+
+### Navigation
+
+`MainWindow` uses a WinUI `NavigationView` with a `Frame`. Pages: `SetupPage` (auth), `DashboardPage` (WebView2), `SensorsPage` (sensor management), `SettingsPage`. Initial page is `SetupPage` if not authenticated, otherwise `DashboardPage`.
+
+## Conventions
+
+- **JSON models**: All properties use `[JsonPropertyName("snake_case")]` to match the HA API. Serialization uses `JsonNamingPolicy.CamelCase` with `DefaultIgnoreCondition.WhenWritingNull`.
+- **Settings persistence**: JSON file at `%LocalAppData%\HAWindows\settings.json`. Modify `App.Current.Settings.Data.*` then call `await SaveAsync()`.
+- **Async**: Event handlers are `async void`; background tasks use `_ = SomeAsync()` (explicit discard). Cancellation via `CancellationTokenSource` on WebSocket/location services.
+- **Private fields**: `_camelCase`. Sensor properties are interface-driven (readonly getters).
+- **Windows APIs**: Sensors use a mix of WinRT APIs (`Battery`, `Radio`, `Geolocator`, `NetworkInformation`), P/Invoke (`GlobalMemoryStatusEx`), WMI (`Win32_Processor`, `Win32_ComputerSystem`), performance counters, and COM interop (`IAudioEndpointVolume`).
+- **XAML**: Card-style layouts with `CardBackgroundFillColorDefaultBrush`, `ToggleSwitch` for boolean settings, `ContentDialog` for confirmations (always set `XamlRoot = this.XamlRoot`).
+
+## Home Assistant API Reference
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| `/api/config` | GET | Connectivity check |
+| `/auth/authorize` | GET | OAuth2 authorization |
+| `/auth/token` | POST | Token exchange/refresh/revoke |
+| `/api/mobile_app/registrations` | POST | Device registration |
+| `/api/webhook/{id}` | POST | Sensor data, location, service calls (no auth needed) |
+| `/api/websocket` | WS | Push notifications, real-time events |
+
+Webhook message types: `register_sensor`, `update_sensor_states`, `update_location`, `update_registration`, `call_service`, `fire_event`, `get_config`, `get_zones`, `render_template`, `conversation_process`.
