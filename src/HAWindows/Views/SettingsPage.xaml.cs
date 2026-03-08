@@ -48,7 +48,7 @@ public sealed partial class SettingsPage : Page
 
     private async void SensorIntervalBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_loading) return;
+        if (_loading || double.IsNaN(args.NewValue)) return;
         App.Current.Settings.Data.SensorUpdateIntervalSeconds = (int)args.NewValue;
         await App.Current.Settings.SaveAsync();
 

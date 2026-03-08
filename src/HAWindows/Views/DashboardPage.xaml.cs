@@ -55,7 +55,7 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
         // Inject native app connection script
-        DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(GetInjectionScript());
+        _ = DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(GetInjectionScript());
     }
 
     private async Task NavigateToDashboardAsync()

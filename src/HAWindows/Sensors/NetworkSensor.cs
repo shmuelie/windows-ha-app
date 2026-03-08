@@ -104,7 +104,7 @@ public sealed class WifiSignalSensor : ISensor
             if (signal.HasValue)
             {
                 // Convert bars (0-5) to percentage
-                return Task.FromResult<object>((int)(signal.Value * 20));
+                return Task.FromResult<object>(Math.Clamp((int)(signal.Value * 20), 0, 100));
             }
         }
         return Task.FromResult<object>("unknown");

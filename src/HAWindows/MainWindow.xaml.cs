@@ -84,6 +84,9 @@ public sealed partial class MainWindow : Window
     {
         ContentFrame.Navigate(typeof(DashboardPage));
         NavView.SelectedItem = NavView.MenuItems[0];
+
+        // Stop any existing background services before restarting
+        App.Current.SensorManager?.StopPeriodicUpdates();
         _ = StartBackgroundServicesAsync();
     }
 
