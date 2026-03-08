@@ -50,7 +50,7 @@ public sealed class TokenService
                 ["client_id"] = ClientId,
             });
 
-            var response = await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
+            using var response = await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
             if (!response.IsSuccessStatusCode) return null;
 
             var json = await response.Content.ReadAsStringAsync();
@@ -83,7 +83,7 @@ public sealed class TokenService
             ["client_id"] = ClientId,
         });
 
-        var response = await client.PostAsync($"{serverUrl}/auth/token", content);
+        using var response = await client.PostAsync($"{serverUrl}/auth/token", content);
         if (!response.IsSuccessStatusCode) return null;
 
         var json = await response.Content.ReadAsStringAsync();
@@ -113,7 +113,7 @@ public sealed class TokenService
                 ["action"] = "revoke",
             });
 
-            await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
+            using var _ = await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
         }
         catch { }
 

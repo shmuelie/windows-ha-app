@@ -228,11 +228,14 @@ public sealed class WebSocketService : IDisposable
         }
         catch { }
 
-        // If ConnectAsync failed (no ReceiveLoop running to schedule next retry),
-        // schedule another attempt. DisconnectAsync nulls _cts, stopping the chain.
-        if (!IsConnected && _cts?.IsCancellationRequested == false)
+        // If ConnectAsync failed (ReceiveLoopAsync not started), schedule another retry.
+        // Don't retry if ReceiveLoopAsync is running — it handles its own reconnect chain.
+        if (_receiveTask == null || _receiveTask.IsCompleted)
         {
-            _ = ReconnectAsync();
+            if (_cts?.IsCancellationRequested == false)
+            {
+                _ = ReconnectAsync();
+            }
         }
     }
 

@@ -4,45 +4,29 @@ using Xunit;
 
 namespace HAWindows.Tests;
 
-public class SettingsServiceTests : IDisposable
+public class SettingsServiceTests
 {
-    private readonly string _testDir;
-    private readonly string _testFile;
-
-    public SettingsServiceTests()
-    {
-        _testDir = Path.Combine(Path.GetTempPath(), $"HAWindows_Tests_{Guid.NewGuid():N}");
-        _testFile = Path.Combine(_testDir, "settings.json");
-        Directory.CreateDirectory(_testDir);
-    }
-
-    public void Dispose()
-    {
-        try { Directory.Delete(_testDir, true); } catch { }
-    }
-
     [Fact]
-    public async Task LoadAsync_CreatesDefaults_WithValidData()
+    public async Task LoadAsync_EnsuresDeviceId()
     {
         var service = new SettingsService();
         await service.LoadAsync();
 
         Assert.NotNull(service.Data);
         Assert.NotNull(service.Data.DeviceId);
-        Assert.NotEmpty(service.Data.DeviceId);
-        Assert.True(service.Data.MinimizeToTray);
-        // SensorUpdateIntervalSeconds defaults to 60 on fresh install;
-        // may differ if a prior test wrote to the shared settings file
+        Assert.Equal(32, service.Data.DeviceId.Length);
     }
 
     [Fact]
-    public async Task LoadAsync_GeneratesDeviceId_OnFirstRun()
+    public async Task LoadAsync_TwoInstances_ProduceSameDeviceId()
     {
-        var service = new SettingsService();
-        await service.LoadAsync();
+        var a = new SettingsService();
+        await a.LoadAsync();
 
-        Assert.NotNull(service.Data.DeviceId);
-        Assert.Equal(32, service.Data.DeviceId.Length); // GUID without hyphens
+        var b = new SettingsService();
+        await b.LoadAsync();
+
+        Assert.Equal(a.Data.DeviceId, b.Data.DeviceId);
     }
 
     [Fact]

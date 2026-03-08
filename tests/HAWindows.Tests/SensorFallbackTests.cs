@@ -98,8 +98,10 @@ public class SensorFallbackTests
     public void BinarySensors_NoUnitOfMeasurement()
     {
         var sensors = CreateAllSensors()
-            .Where(s => s.SensorType == "binary_sensor");
+            .Where(s => s.SensorType == "binary_sensor")
+            .ToList();
 
+        Assert.NotEmpty(sensors);
         foreach (var sensor in sensors)
         {
             Assert.Null(sensor.UnitOfMeasurement);
@@ -110,13 +112,11 @@ public class SensorFallbackTests
     public void PercentageSensors_HavePercentUnit()
     {
         var sensors = CreateAllSensors()
-            .Where(s => s.UnitOfMeasurement == "%");
+            .Where(s => s.UnitOfMeasurement == "%")
+            .ToList();
 
-        Assert.True(sensors.Count() >= 5, "Expected at least 5 sensors with % unit");
-        foreach (var sensor in sensors)
-        {
-            Assert.Equal("%", sensor.UnitOfMeasurement);
-        }
+        // battery_level, memory_usage, storage_used_percent, cpu_usage, wifi_signal, audio_volume
+        Assert.True(sensors.Count >= 5, $"Expected at least 5 sensors with %% unit, got {sensors.Count}");
     }
 
     // --- Individual sensor state type verification ---
@@ -224,6 +224,35 @@ public class SensorFallbackTests
 
         Assert.NotNull(update.Attributes);
         Assert.True(update.Attributes!.ContainsKey("total_gb"));
+    }
+
+    [Fact]
+    public async Task AllSensors_GetRegistrationAsync_PropagatesAllProperties()
+    {
+        var sensors = CreateAllSensors();
+
+        foreach (ISensor sensor in sensors)
+        {
+            var reg = await sensor.GetRegistrationAsync();
+
+            Assert.Equal(sensor.Icon, reg.Icon);
+            Assert.Equal(sensor.DeviceClass, reg.DeviceClass);
+            Assert.Equal(sensor.UnitOfMeasurement, reg.UnitOfMeasurement);
+            Assert.Equal(sensor.StateClass, reg.StateClass);
+            Assert.Equal(sensor.EntityCategory, reg.EntityCategory);
+        }
+    }
+
+    [Fact]
+    public async Task AllSensors_GetUpdateAsync_PropagatesIcon()
+    {
+        var sensors = CreateAllSensors();
+
+        foreach (ISensor sensor in sensors)
+        {
+            var update = await sensor.GetUpdateAsync();
+            Assert.Equal(sensor.Icon, update.Icon);
+        }
     }
 
     private static ISensor[] CreateAllSensors() =>

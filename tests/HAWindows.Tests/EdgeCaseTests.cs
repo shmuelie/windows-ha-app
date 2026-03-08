@@ -246,10 +246,11 @@ public class EdgeCaseTests
         };
 
         var json = JsonSerializer.Serialize(data);
-        var doc = JsonDocument.Parse(json);
+        using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("script", doc.RootElement.GetProperty("domain").GetString());
         Assert.Equal("my_script", doc.RootElement.GetProperty("service").GetString());
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("service_data").ValueKind);
     }
 
     // --- ConversationProcessData ---
@@ -402,6 +403,147 @@ public class EdgeCaseTests
         var urls = GetWebhookUrls(settings);
         Assert.Single(urls);
         Assert.Contains("abc-def_123", urls[0]);
+    }
+
+    // --- Empty string boundary tests ---
+
+    [Fact]
+    public void IsAuthenticated_FalseWithEmptyServerUrl()
+    {
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.ServerUrl = "";
+        service.Data.RefreshToken = "token";
+        Assert.False(service.IsAuthenticated);
+    }
+
+    [Fact]
+    public void IsAuthenticated_FalseWithEmptyRefreshToken()
+    {
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.ServerUrl = "http://localhost:8123";
+        service.Data.RefreshToken = "";
+        Assert.False(service.IsAuthenticated);
+    }
+
+    [Fact]
+    public void IsRegistered_FalseWithEmptyWebhookId()
+    {
+        var service = new HAWindows.Services.SettingsService();
+        service.Data.ServerUrl = "http://localhost:8123";
+        service.Data.RefreshToken = "token";
+        service.Data.WebhookId = "";
+        Assert.False(service.IsRegistered);
+    }
+
+    // --- SensorUpdate null field omission ---
+
+    [Fact]
+    public void SensorUpdate_OmitsNullFields()
+    {
+        var update = new SensorUpdate
+        {
+            UniqueId = "test",
+            Type = "sensor",
+            State = 42,
+        };
+
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        };
+        var json = JsonSerializer.Serialize(update, options);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal("test", doc.RootElement.GetProperty("unique_id").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("icon", out _));
+        Assert.False(doc.RootElement.TryGetProperty("attributes", out _));
+    }
+
+    // --- AppSettings camelCase round-trip ---
+
+    [Fact]
+    public void AppSettings_CamelCaseRoundTrip_PreservesAllFields()
+    {
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+
+        var original = new AppSettings
+        {
+            ServerUrl = "http://ha.local:8123",
+            AccessToken = "at",
+            RefreshToken = "rt",
+            WebhookId = "wh1",
+            WebhookSecret = "sec",
+            CloudhookUrl = "https://hooks.nabu.casa/x",
+            RemoteUiUrl = "https://remote.nabu.casa",
+            DeviceId = "abcd1234abcd1234abcd1234abcd1234",
+            DeviceName = "TestPC",
+            MinimizeToTray = false,
+            StartMinimized = true,
+            LocationTrackingEnabled = true,
+            SensorUpdateIntervalSeconds = 120,
+            NotificationsEnabled = false,
+            HomeWifiSsid = "MyWiFi",
+        };
+
+        var json = JsonSerializer.Serialize(original, options);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json, options);
+
+        Assert.NotNull(restored);
+        Assert.Equal(original.ServerUrl, restored!.ServerUrl);
+        Assert.Equal(original.AccessToken, restored.AccessToken);
+        Assert.Equal(original.RefreshToken, restored.RefreshToken);
+        Assert.Equal(original.WebhookId, restored.WebhookId);
+        Assert.Equal(original.WebhookSecret, restored.WebhookSecret);
+        Assert.Equal(original.CloudhookUrl, restored.CloudhookUrl);
+        Assert.Equal(original.RemoteUiUrl, restored.RemoteUiUrl);
+        Assert.Equal(original.DeviceId, restored.DeviceId);
+        Assert.Equal(original.DeviceName, restored.DeviceName);
+        Assert.Equal(original.MinimizeToTray, restored.MinimizeToTray);
+        Assert.Equal(original.StartMinimized, restored.StartMinimized);
+        Assert.Equal(original.LocationTrackingEnabled, restored.LocationTrackingEnabled);
+        Assert.Equal(original.SensorUpdateIntervalSeconds, restored.SensorUpdateIntervalSeconds);
+        Assert.Equal(original.NotificationsEnabled, restored.NotificationsEnabled);
+        Assert.Equal(original.HomeWifiSsid, restored.HomeWifiSsid);
+    }
+
+    // --- RegistrationRequest defaults ---
+
+    [Fact]
+    public void RegistrationRequest_DefaultValues_SerializeCorrectly()
+    {
+        var request = new RegistrationRequest();
+        var json = JsonSerializer.Serialize(request);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+
+        Assert.Equal("ha_windows", root.GetProperty("app_id").GetString());
+        Assert.Equal("HA Windows", root.GetProperty("app_name").GetString());
+        Assert.Equal("1.0.0", root.GetProperty("app_version").GetString());
+        Assert.Equal("Windows", root.GetProperty("os_name").GetString());
+        Assert.False(root.GetProperty("supports_encryption").GetBoolean());
+    }
+
+    // --- ConversationProcessData null optionals ---
+
+    [Fact]
+    public void ConversationProcessData_NullOptionals_Omitted()
+    {
+        var data = new ConversationProcessData { Text = "hello" };
+
+        var options = new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        };
+        var json = JsonSerializer.Serialize(data, options);
+        using var doc = JsonDocument.Parse(json);
+
+        Assert.Equal("hello", doc.RootElement.GetProperty("text").GetString());
+        Assert.False(doc.RootElement.TryGetProperty("language", out _));
+        Assert.False(doc.RootElement.TryGetProperty("conversation_id", out _));
     }
 
     private static List<string> GetWebhookUrls(AppSettings settings)
