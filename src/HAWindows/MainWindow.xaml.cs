@@ -33,8 +33,6 @@ public sealed partial class MainWindow : Window
         _appWindow.Closing += OnClosing;
         _appWindow.SetIcon("Assets/trayicon.ico");
 
-        // Set minimum window size
-        var size = new Windows.Graphics.SizeInt32(400, 600);
         _appWindow.Resize(new Windows.Graphics.SizeInt32(1200, 800));
 
         // Navigate to appropriate page

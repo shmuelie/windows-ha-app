@@ -546,6 +546,55 @@ public class EdgeCaseTests
         Assert.False(doc.RootElement.TryGetProperty("conversation_id", out _));
     }
 
+    // --- AppSettings EnabledSensors round-trip ---
+
+    [Fact]
+    public void AppSettings_EnabledSensors_SurvivesCamelCaseRoundTrip()
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+
+        var original = new AppSettings();
+        original.EnabledSensors["battery_level"] = false;
+
+        var json = JsonSerializer.Serialize(original, options);
+        var restored = JsonSerializer.Deserialize<AppSettings>(json, options);
+
+        Assert.NotNull(restored);
+        Assert.Equal(original.EnabledSensors.Count, restored!.EnabledSensors.Count);
+        Assert.False(restored.EnabledSensors["battery_level"]);
+        Assert.True(restored.EnabledSensors["cpu_usage"]);
+        foreach (var key in original.EnabledSensors.Keys)
+            Assert.True(restored.EnabledSensors.ContainsKey(key), $"Key '{key}' lost in round-trip");
+    }
+
+    // --- Forward compatibility ---
+
+    [Fact]
+    public void SensorUpdateResult_UnknownJsonProperties_AreIgnored()
+    {
+        var json = """{ "success": true, "is_disabled": false, "some_future_field": 42 }""";
+
+        var result = JsonSerializer.Deserialize<SensorUpdateResult>(json);
+
+        Assert.NotNull(result);
+        Assert.True(result!.Success);
+        Assert.False(result.IsDisabled);
+    }
+
+    [Fact]
+    public void RegistrationResponse_UnknownJsonProperties_AreIgnored()
+    {
+        var json = """{ "webhook_id": "wh1", "new_ha_feature": "value" }""";
+
+        var result = JsonSerializer.Deserialize<RegistrationResponse>(json);
+
+        Assert.NotNull(result);
+        Assert.Equal("wh1", result!.WebhookId);
+    }
+
     private static List<string> GetWebhookUrls(AppSettings settings)
     {
         var urls = new List<string>();

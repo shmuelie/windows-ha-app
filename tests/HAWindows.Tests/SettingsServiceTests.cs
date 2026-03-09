@@ -62,17 +62,6 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void EnabledSensors_HasDefaults()
-    {
-        var settings = new AppSettings();
-
-        Assert.True(settings.EnabledSensors.ContainsKey("battery_level"));
-        Assert.True(settings.EnabledSensors.ContainsKey("cpu_usage"));
-        Assert.True(settings.EnabledSensors.ContainsKey("memory_usage"));
-        Assert.True(settings.EnabledSensors["battery_level"]);
-    }
-
-    [Fact]
     public void DefaultFeatureFlags_AreCorrect()
     {
         var settings = new AppSettings();
