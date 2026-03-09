@@ -81,8 +81,6 @@ public sealed class ScreenStateSensor : ISensor
     {
         try
         {
-            // Check if workstation is locked
-            var sessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
             var isLocked = IsWorkstationLocked();
             if (isLocked) return Task.FromResult<object>("locked");
             return Task.FromResult<object>("on");

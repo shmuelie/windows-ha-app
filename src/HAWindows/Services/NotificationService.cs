@@ -252,16 +252,7 @@ public sealed class NotificationService
 
             switch (command.ToLowerInvariant())
             {
-                case "command_volume_level":
-                    if (data.ValueKind != JsonValueKind.Undefined &&
-                        data.TryGetProperty("media_stream", out _) == false)
-                    {
-                        // Volume level as 0-100 from the command
-                    }
-                    break;
-
                 case "command_screen_on":
-                    // Wake the display
                     SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
                     break;
 
