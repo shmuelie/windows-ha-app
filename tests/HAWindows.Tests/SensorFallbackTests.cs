@@ -247,6 +247,108 @@ public class SensorFallbackTests
         Assert.IsType<string>(state);
     }
 
+    // --- New sensor state-type tests ---
+
+    [Fact]
+    public async Task ActiveWindowSensor_ReturnsStringState()
+    {
+        var sensor = new ActiveWindowSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.IsType<string>(state);
+    }
+
+    [Fact]
+    public async Task ScreenStateSensor_ReturnsKnownState()
+    {
+        var sensor = new ScreenStateSensor();
+        var state = await sensor.GetStateAsync();
+
+        var value = state.ToString();
+        Assert.Contains(value, new[] { "locked", "on", "unknown" });
+    }
+
+    [Fact]
+    public async Task PowerSourceSensor_ReturnsKnownState()
+    {
+        var sensor = new PowerSourceSensor();
+        var state = await sensor.GetStateAsync();
+
+        var value = state.ToString();
+        Assert.Contains(value, new[] { "ac", "battery", "unknown" });
+    }
+
+    [Fact]
+    public async Task UptimeSensor_ReturnsPositiveDouble()
+    {
+        var sensor = new UptimeSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.True(state is double, $"Expected double, got {state.GetType().Name}: {state}");
+        Assert.True((double)state >= 0, "Uptime should be >= 0 hours");
+    }
+
+    [Fact]
+    public async Task ProcessCountSensor_ReturnsPositiveInt()
+    {
+        var sensor = new ProcessCountSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.True(state is int, $"Expected int, got {state.GetType().Name}: {state}");
+        Assert.True((int)state > 0, "Process count should be > 0");
+    }
+
+    [Fact]
+    public async Task CurrentUserSensor_ReturnsNonEmptyString()
+    {
+        var sensor = new CurrentUserSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.IsType<string>(state);
+        Assert.False(string.IsNullOrEmpty((string)state));
+    }
+
+    [Fact]
+    public async Task CurrentUserSensor_HasDomainAndMachineAttributes()
+    {
+        var sensor = new CurrentUserSensor();
+        var attrs = await sensor.GetAttributesAsync();
+
+        Assert.NotNull(attrs);
+        Assert.True(attrs!.ContainsKey("domain"));
+        Assert.True(attrs.ContainsKey("machine_name"));
+    }
+
+    [Fact]
+    public async Task UptimeSensor_HasLastBootAttribute()
+    {
+        var sensor = new UptimeSensor();
+        var attrs = await sensor.GetAttributesAsync();
+
+        if (attrs != null)
+        {
+            Assert.True(attrs.ContainsKey("last_boot"));
+        }
+    }
+
+    [Fact]
+    public async Task MicrophoneInUseSensor_ReturnsBool()
+    {
+        var sensor = new MicrophoneInUseSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.IsType<bool>(state);
+    }
+
+    [Fact]
+    public async Task CameraInUseSensor_ReturnsBool()
+    {
+        var sensor = new CameraInUseSensor();
+        var state = await sensor.GetStateAsync();
+
+        Assert.IsType<bool>(state);
+    }
+
     private static ISensor[] CreateAllSensors() =>
     [
         new BatteryLevelSensor(),
@@ -270,5 +372,7 @@ public class SensorFallbackTests
         new UptimeSensor(),
         new ProcessCountSensor(),
         new CurrentUserSensor(),
+        new MicrophoneInUseSensor(),
+        new CameraInUseSensor(),
     ];
 }

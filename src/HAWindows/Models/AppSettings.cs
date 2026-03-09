@@ -48,6 +48,8 @@ public sealed class AppSettings
         ["uptime"] = true,
         ["process_count"] = true,
         ["current_user"] = true,
+        ["microphone_in_use"] = true,
+        ["camera_in_use"] = true,
     };
 
     // Home WiFi SSID for local/remote URL switching

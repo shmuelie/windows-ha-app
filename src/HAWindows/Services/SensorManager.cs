@@ -45,6 +45,8 @@ public sealed class SensorManager
             new UptimeSensor(),
             new ProcessCountSensor(),
             new CurrentUserSensor(),
+            new MicrophoneInUseSensor(),
+            new CameraInUseSensor(),
         ];
     }
 

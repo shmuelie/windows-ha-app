@@ -104,6 +104,8 @@ public class SensorTests
             new UptimeSensor(),
             new ProcessCountSensor(),
             new CurrentUserSensor(),
+            new MicrophoneInUseSensor(),
+            new CameraInUseSensor(),
         };
 
         var ids = sensors.Select(s => s.UniqueId).ToList();
@@ -136,6 +138,8 @@ public class SensorTests
             new UptimeSensor(),
             new ProcessCountSensor(),
             new CurrentUserSensor(),
+            new MicrophoneInUseSensor(),
+            new CameraInUseSensor(),
         };
 
         foreach (var sensor in sensors)

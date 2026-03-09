@@ -38,6 +38,8 @@ public class EdgeCaseTests
             new HAWindows.Sensors.UptimeSensor(),
             new HAWindows.Sensors.ProcessCountSensor(),
             new HAWindows.Sensors.CurrentUserSensor(),
+            new HAWindows.Sensors.MicrophoneInUseSensor(),
+            new HAWindows.Sensors.CameraInUseSensor(),
         };
 
         var sensorIds = allSensors.Select(s => s.UniqueId).ToHashSet();

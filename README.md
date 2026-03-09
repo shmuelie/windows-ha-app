@@ -12,7 +12,7 @@ Full Home Assistant frontend embedded via WebView2 with native OAuth2 authentica
 
 ### 📡 Device Sensors
 
-Reports 21 Windows device sensors to your HA instance, available for automations and dashboards:
+Reports 23 Windows device sensors to your HA instance, available for automations and dashboards:
 
 | Sensor | Details |
 |--------|---------|
@@ -28,6 +28,7 @@ Reports 21 Windows device sensors to your HA instance, available for automations
 | Screen State | On/locked detection |
 | Power Source | AC or battery |
 | System | Uptime (hours), last boot time, process count, current user |
+| Privacy | Microphone in use, camera in use (binary sensors) |
 
 Sensors are individually toggleable and update on a configurable interval (default 60s).
 
