@@ -54,7 +54,7 @@ public sealed class TokenService
             if (!response.IsSuccessStatusCode) return null;
 
             var json = await response.Content.ReadAsStringAsync();
-            var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(json);
+            var tokenResponse = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
             if (tokenResponse == null) return null;
 
             _settings.Data.AccessToken = tokenResponse.AccessToken;
@@ -87,7 +87,7 @@ public sealed class TokenService
         if (!response.IsSuccessStatusCode) return null;
 
         var json = await response.Content.ReadAsStringAsync();
-        var tokenResponse = JsonSerializer.Deserialize<TokenResponse>(json);
+        var tokenResponse = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
         if (tokenResponse == null) return null;
 
         _settings.Data.ServerUrl = serverUrl;

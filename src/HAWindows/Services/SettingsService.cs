@@ -15,13 +15,7 @@ public sealed class SettingsService
 
     private static readonly string SettingsFile = Path.Combine(SettingsFolder, "settings.json");
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
-    public AppSettings Data { get; private set; } = new();
+    public AppSettings Data{ get; private set; } = new();
 
     public async Task LoadAsync()
     {
@@ -30,7 +24,7 @@ public sealed class SettingsService
             if (File.Exists(SettingsFile))
             {
                 var json = await File.ReadAllTextAsync(SettingsFile);
-                Data = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+                Data = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings) ?? new AppSettings();
             }
         }
         catch
@@ -50,7 +44,7 @@ public sealed class SettingsService
         try
         {
             Directory.CreateDirectory(SettingsFolder);
-            var json = JsonSerializer.Serialize(Data, JsonOptions);
+            var json = JsonSerializer.Serialize(Data, SettingsJsonContext.Default.AppSettings);
             await File.WriteAllTextAsync(SettingsFile, json);
         }
         catch (Exception ex)

@@ -26,5 +26,6 @@
     <Compile Include="..\..\src\HAWindows\Models\*.cs" LinkBase="Shared\Models" />
     <Compile Include="..\..\src\HAWindows\Sensors\*.cs" LinkBase="Shared\Sensors" />
     <Compile Include="..\..\src\HAWindows\Services\SettingsService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Helpers\AppJsonContext.cs" LinkBase="Shared\Helpers" />
   </ItemGroup>
 </Project>

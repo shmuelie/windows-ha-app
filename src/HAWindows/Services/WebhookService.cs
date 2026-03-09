@@ -14,12 +14,6 @@ public sealed class WebhookService
     private readonly HaApiService _api;
     private string? _activeWebhookUrl;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-    };
-
     public WebhookService(SettingsService settings, HaApiService api)
     {
         _settings = settings;
@@ -52,7 +46,7 @@ public sealed class WebhookService
         if (webhookUrls.Count == 0) return null;
 
         var payload = new WebhookRequest { Type = type, Data = data };
-        var json = JsonSerializer.Serialize(payload, JsonOptions);
+        var json = JsonSerializer.Serialize(payload, AppJsonContext.Default.WebhookRequest);
 
         // Try cached URL first
         if (_activeWebhookUrl != null)
@@ -103,7 +97,7 @@ public sealed class WebhookService
 
         try
         {
-            return JsonSerializer.Deserialize<T>(responseJson, JsonOptions);
+            return JsonSerializer.Deserialize<T>(responseJson, AppJsonContext.Default.Options);
         }
         catch
         {
@@ -123,7 +117,7 @@ public sealed class WebhookService
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, SensorUpdateResult>>(responseJson, JsonOptions);
+            return JsonSerializer.Deserialize<Dictionary<string, SensorUpdateResult>>(responseJson, AppJsonContext.Default.Options);
         }
         catch
         {

@@ -144,11 +144,9 @@ public sealed class WebSocketService : IDisposable
         var token = await _tokenService.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token)) return;
 
-        var authMsg = JsonSerializer.Serialize(new
-        {
-            type = "auth",
-            access_token = token
-        });
+        var authMsg = JsonSerializer.Serialize(
+            new WebSocketAuthMessage { AccessToken = token },
+            AppJsonContext.Default.WebSocketAuthMessage);
 
         await SendRawAsync(authMsg);
     }
@@ -158,13 +156,13 @@ public sealed class WebSocketService : IDisposable
         if (string.IsNullOrEmpty(_settings.Data.WebhookId)) return;
 
         var id = Interlocked.Increment(ref _messageId);
-        var subscribeMsg = JsonSerializer.Serialize(new
-        {
-            id,
-            type = "mobile_app/push_notification_channel",
-            webhook_id = _settings.Data.WebhookId,
-            support_confirm = true
-        });
+        var subscribeMsg = JsonSerializer.Serialize(
+            new WebSocketSubscribeMessage
+            {
+                Id = id,
+                WebhookId = _settings.Data.WebhookId!,
+            },
+            AppJsonContext.Default.WebSocketSubscribeMessage);
 
         await SendRawAsync(subscribeMsg);
     }
@@ -193,13 +191,14 @@ public sealed class WebSocketService : IDisposable
         if (!IsConnected || string.IsNullOrEmpty(_settings.Data.WebhookId)) return;
 
         var id = Interlocked.Increment(ref _messageId);
-        var confirmMsg = JsonSerializer.Serialize(new
-        {
-            id,
-            type = "mobile_app/push_notification_confirm",
-            webhook_id = _settings.Data.WebhookId,
-            confirm_id = confirmId
-        });
+        var confirmMsg = JsonSerializer.Serialize(
+            new WebSocketConfirmMessage
+            {
+                Id = id,
+                WebhookId = _settings.Data.WebhookId!,
+                ConfirmId = confirmId,
+            },
+            AppJsonContext.Default.WebSocketConfirmMessage);
 
         await SendRawAsync(confirmMsg);
     }

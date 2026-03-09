@@ -14,12 +14,6 @@ public sealed class HaApiService : IDisposable
     private readonly TokenService _tokenService;
     private readonly HttpClient _client;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-    };
-
     public HaApiService(SettingsService settings, TokenService tokenService)
     {
         _settings = settings;
@@ -43,19 +37,19 @@ public sealed class HaApiService : IDisposable
         using var response = await _client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<T>(json, JsonOptions);
+        return JsonSerializer.Deserialize<T>(json, AppJsonContext.Default.Options);
     }
 
     public async Task<TResponse?> PostAsync<TRequest, TResponse>(string path, TRequest data)
         where TResponse : class
     {
         using var request = await CreateAuthenticatedRequest(HttpMethod.Post, $"{BaseUrl}{path}");
-        var json = JsonSerializer.Serialize(data, JsonOptions);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.Options);
         request.Content = new StringContent(json, Encoding.UTF8, "application/json");
         using var response = await _client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         var responseJson = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<TResponse>(responseJson, JsonOptions);
+        return JsonSerializer.Deserialize<TResponse>(responseJson, AppJsonContext.Default.Options);
     }
 
     public async Task<HttpResponseMessage> PostRawAsync(string url, string json)
