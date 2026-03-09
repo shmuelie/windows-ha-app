@@ -75,7 +75,11 @@ Requires Visual Studio 2026 with the **.NET desktop development** and **Windows 
 msbuild src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Release -restore
 
 # Or via dotnet CLI (restore + compile, but MSIX packaging needs VS build tools)
+dotnet restore HAWindows.slnx
 dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Release
+
+# Run tests
+dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64
 ```
 
 ### Platforms

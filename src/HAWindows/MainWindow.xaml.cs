@@ -56,6 +56,12 @@ public sealed partial class MainWindow : Window
         var app = App.Current;
         try
         {
+            // Update device registration metadata on startup
+            if (app.Settings.IsRegistered)
+            {
+                await app.Registration.UpdateRegistrationAsync();
+            }
+
             await app.SensorManager.InitializeAsync();
             app.SensorManager.StartPeriodicUpdates();
 

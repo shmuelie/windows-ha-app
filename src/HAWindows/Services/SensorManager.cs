@@ -70,6 +70,9 @@ public sealed class SensorManager
     {
         if (_initialized || !_settings.IsRegistered) return;
 
+        // Sync enabled states from HA via get_config
+        await SyncEnabledStatesAsync();
+
         // Register all enabled sensors
         foreach (var sensor in _allSensors)
         {
@@ -88,6 +91,48 @@ public sealed class SensorManager
         }
 
         _initialized = true;
+    }
+
+    /// <summary>
+    /// Syncs sensor enabled/disabled states from Home Assistant via the get_config webhook.
+    /// </summary>
+    public async Task SyncEnabledStatesAsync()
+    {
+        try
+        {
+            var responseJson = await _webhook.SendAsync("get_config");
+            if (string.IsNullOrEmpty(responseJson)) return;
+
+            using var doc = System.Text.Json.JsonDocument.Parse(responseJson);
+            if (doc.RootElement.TryGetProperty("entities", out var entities))
+            {
+                bool changed = false;
+                foreach (var entity in entities.EnumerateObject())
+                {
+                    if (entity.Value.TryGetProperty("disabled", out var disabled))
+                    {
+                        var isDisabled = disabled.GetBoolean();
+                        if (_settings.Data.EnabledSensors.ContainsKey(entity.Name))
+                        {
+                            var newValue = !isDisabled;
+                            if (_settings.Data.EnabledSensors[entity.Name] != newValue)
+                            {
+                                _settings.Data.EnabledSensors[entity.Name] = newValue;
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+                if (changed)
+                {
+                    await _settings.SaveAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to sync sensor states from HA: {ex.Message}");
+        }
     }
 
     public void StartPeriodicUpdates()

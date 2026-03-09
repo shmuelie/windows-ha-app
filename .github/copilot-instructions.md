@@ -8,14 +8,14 @@ msbuild src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Debug -r
 
 # dotnet CLI works for restore and code compilation but MSIX packaging
 # needs the VS MSBuild toolchain:
-dotnet restore src\HAWindows\HAWindows.csproj
+dotnet restore HAWindows.slnx
 dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64
 ```
 
 ## Test
 
 ```powershell
-# Build and run all tests (41 tests across 4 suites)
+# Build and run all tests (96 tests across 6 suites)
 msbuild tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 -restore
 dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build
 
