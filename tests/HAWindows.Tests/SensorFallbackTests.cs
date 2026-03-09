@@ -349,6 +349,29 @@ public class SensorFallbackTests
         Assert.IsType<bool>(state);
     }
 
+    [Fact]
+    public async Task SystemThemeSensor_ReturnsKnownState()
+    {
+        var sensor = new SystemThemeSensor();
+        var state = await sensor.GetStateAsync();
+
+        var value = state.ToString();
+        Assert.Contains(value, new[] { "light", "dark", "unknown" });
+    }
+
+    [Fact]
+    public async Task SystemThemeSensor_HasThemeAttributes()
+    {
+        var sensor = new SystemThemeSensor();
+        var attrs = await sensor.GetAttributesAsync();
+
+        if (attrs != null)
+        {
+            // Should have system_theme and app_theme
+            Assert.True(attrs.ContainsKey("system_theme") || attrs.ContainsKey("app_theme"));
+        }
+    }
+
     private static ISensor[] CreateAllSensors() =>
     [
         new BatteryLevelSensor(),
@@ -374,5 +397,6 @@ public class SensorFallbackTests
         new CurrentUserSensor(),
         new MicrophoneInUseSensor(),
         new CameraInUseSensor(),
+        new SystemThemeSensor(),
     ];
 }

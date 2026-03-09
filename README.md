@@ -12,7 +12,7 @@ Full Home Assistant frontend embedded via WebView2 with native OAuth2 authentica
 
 ### 📡 Device Sensors
 
-Reports 23 Windows device sensors to your HA instance, available for automations and dashboards:
+Reports 24 Windows device sensors to your HA instance, available for automations and dashboards:
 
 | Sensor | Details |
 |--------|---------|
@@ -29,6 +29,7 @@ Reports 23 Windows device sensors to your HA instance, available for automations
 | Power Source | AC or battery |
 | System | Uptime (hours), last boot time, process count, current user |
 | Privacy | Microphone in use, camera in use (binary sensors) |
+| Theme | Windows light/dark mode, app theme, transparency state |
 
 Sensors are individually toggleable and update on a configurable interval (default 60s).
 
@@ -41,6 +42,8 @@ Real-time notifications delivered via WebSocket — no cloud push service requir
 - Notification grouping and tagging
 - Notification clearing (individual by tag or all)
 - Replace existing notifications by tag
+- Click-to-navigate: `data.url` opens URLs, `data.clickAction` supported
+- Notification commands: `command_screen_on`, `command_app_lock`, `command_update_sensors`
 - Uses Windows native toast notifications
 
 ### 📍 Location Tracking

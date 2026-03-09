@@ -47,6 +47,7 @@ public sealed class SensorManager
             new CurrentUserSensor(),
             new MicrophoneInUseSensor(),
             new CameraInUseSensor(),
+            new SystemThemeSensor(),
         ];
     }
 

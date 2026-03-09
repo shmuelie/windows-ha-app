@@ -50,6 +50,7 @@ public sealed class AppSettings
         ["current_user"] = true,
         ["microphone_in_use"] = true,
         ["camera_in_use"] = true,
+        ["system_theme"] = true,
     };
 
     // Home WiFi SSID for local/remote URL switching

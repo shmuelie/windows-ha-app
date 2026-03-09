@@ -40,6 +40,7 @@ public class EdgeCaseTests
             new HAWindows.Sensors.CurrentUserSensor(),
             new HAWindows.Sensors.MicrophoneInUseSensor(),
             new HAWindows.Sensors.CameraInUseSensor(),
+            new HAWindows.Sensors.SystemThemeSensor(),
         };
 
         var sensorIds = allSensors.Select(s => s.UniqueId).ToHashSet();

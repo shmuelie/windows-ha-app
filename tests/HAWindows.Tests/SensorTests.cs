@@ -106,6 +106,7 @@ public class SensorTests
             new CurrentUserSensor(),
             new MicrophoneInUseSensor(),
             new CameraInUseSensor(),
+            new SystemThemeSensor(),
         };
 
         var ids = sensors.Select(s => s.UniqueId).ToList();
@@ -140,6 +141,7 @@ public class SensorTests
             new CurrentUserSensor(),
             new MicrophoneInUseSensor(),
             new CameraInUseSensor(),
+            new SystemThemeSensor(),
         };
 
         foreach (var sensor in sensors)

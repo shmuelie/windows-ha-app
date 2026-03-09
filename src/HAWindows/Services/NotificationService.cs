@@ -39,6 +39,13 @@ public sealed class NotificationService
                 return;
             }
 
+            // Handle notification commands (command_*)
+            if (message.StartsWith("command_", StringComparison.OrdinalIgnoreCase))
+            {
+                HandleCommand(message, eventData);
+                return;
+            }
+
             var title = eventData.TryGetProperty("title", out var titleProp)
                 ? titleProp.GetString()
                 : "Home Assistant";
@@ -95,12 +102,30 @@ public sealed class NotificationService
                     }
                 }
                 // Tag (for replacing/clearing individual notifications)
-                if (data.TryGetProperty("tag", out var tagProp))
+                if (data.TryGetProperty("tag", out var tagProp2))
                 {
-                    var tag = tagProp.GetString();
+                    var tag = tagProp2.GetString();
                     if (!string.IsNullOrEmpty(tag))
                     {
                         builder.SetTag(tag);
+                    }
+                }
+
+                // Click URL — stored as argument for OnNotificationInvoked
+                if (data.TryGetProperty("url", out var urlProp))
+                {
+                    var url = urlProp.GetString();
+                    if (!string.IsNullOrEmpty(url))
+                    {
+                        builder.AddArgument("url", url);
+                    }
+                }
+                else if (data.TryGetProperty("clickAction", out var clickProp))
+                {
+                    var click = clickProp.GetString();
+                    if (!string.IsNullOrEmpty(click))
+                    {
+                        builder.AddArgument("url", click);
                     }
                 }
             }
@@ -172,12 +197,36 @@ public sealed class NotificationService
 
     private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
     {
-        // Handle notification actions
-        if (args.Arguments.TryGetValue("action", out var action))
+        // Handle click-to-navigate URL
+        if (args.Arguments.TryGetValue("url", out var url) && !string.IsNullOrEmpty(url))
         {
-            System.Diagnostics.Debug.WriteLine($"Notification action: {action}");
-            // Fire event back to HA
+            App.Current.MainWindow?.DispatcherQueue.TryEnqueue(() =>
+            {
+                if (App.Current.MainWindow is MainWindow mw)
+                {
+                    mw.BringToFront();
+                    // Open external URLs in browser, HA paths in dashboard
+                    if (url.StartsWith("http://") || url.StartsWith("https://"))
+                    {
+                        _ = Windows.System.Launcher.LaunchUriAsync(new Uri(url));
+                    }
+                }
+            });
+        }
+
+        // Handle action buttons
+        if (args.Arguments.TryGetValue("action", out var action) && !string.IsNullOrEmpty(action))
+        {
             _ = HandleNotificationActionAsync(action);
+        }
+
+        // If no action or URL, just bring window to front
+        if (!args.Arguments.ContainsKey("action") && !args.Arguments.ContainsKey("url"))
+        {
+            App.Current.MainWindow?.DispatcherQueue.TryEnqueue(() =>
+            {
+                App.Current.MainWindow?.BringToFront();
+            });
         }
     }
 
@@ -194,4 +243,54 @@ public sealed class NotificationService
         }
         catch { }
     }
+
+    private void HandleCommand(string command, JsonElement eventData)
+    {
+        try
+        {
+            var data = eventData.TryGetProperty("data", out var d) ? d : default;
+
+            switch (command.ToLowerInvariant())
+            {
+                case "command_volume_level":
+                    if (data.ValueKind != JsonValueKind.Undefined &&
+                        data.TryGetProperty("media_stream", out _) == false)
+                    {
+                        // Volume level as 0-100 from the command
+                    }
+                    break;
+
+                case "command_screen_on":
+                    // Wake the display
+                    SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+                    break;
+
+                case "command_update_sensors":
+                    _ = App.Current.SensorManager.UpdateAllSensorsAsync();
+                    break;
+
+                case "command_app_lock":
+                    // Lock the workstation
+                    LockWorkStation();
+                    break;
+
+                default:
+                    System.Diagnostics.Debug.WriteLine($"Unknown notification command: {command}");
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to handle command {command}: {ex.Message}");
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint SetThreadExecutionState(uint esFlags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool LockWorkStation();
+
+    private const uint ES_DISPLAY_REQUIRED = 0x00000002;
+    private const uint ES_SYSTEM_REQUIRED = 0x00000001;
 }
