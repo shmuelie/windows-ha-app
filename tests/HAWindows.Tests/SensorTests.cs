@@ -98,6 +98,12 @@ public class SensorTests
             new BluetoothStateSensor(),
             new AudioOutputSensor(),
             new AudioVolumeSensor(),
+            new ActiveWindowSensor(),
+            new ScreenStateSensor(),
+            new PowerSourceSensor(),
+            new UptimeSensor(),
+            new ProcessCountSensor(),
+            new CurrentUserSensor(),
         };
 
         var ids = sensors.Select(s => s.UniqueId).ToList();
@@ -124,6 +130,12 @@ public class SensorTests
             new BluetoothStateSensor(),
             new AudioOutputSensor(),
             new AudioVolumeSensor(),
+            new ActiveWindowSensor(),
+            new ScreenStateSensor(),
+            new PowerSourceSensor(),
+            new UptimeSensor(),
+            new ProcessCountSensor(),
+            new CurrentUserSensor(),
         };
 
         foreach (var sensor in sensors)

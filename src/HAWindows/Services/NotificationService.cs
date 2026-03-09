@@ -24,6 +24,21 @@ public sealed class NotificationService
                 ? msgProp.GetString() ?? ""
                 : "";
 
+            // Handle clear commands
+            if (message == "clear_notification")
+            {
+                if (eventData.TryGetProperty("data", out var clearData) &&
+                    clearData.TryGetProperty("tag", out var tagProp))
+                {
+                    ClearNotification(tagProp.GetString() ?? "");
+                }
+                else
+                {
+                    ClearAllNotifications();
+                }
+                return;
+            }
+
             var title = eventData.TryGetProperty("title", out var titleProp)
                 ? titleProp.GetString()
                 : "Home Assistant";
@@ -79,6 +94,15 @@ public sealed class NotificationService
                         builder.SetGroup(group);
                     }
                 }
+                // Tag (for replacing/clearing individual notifications)
+                if (data.TryGetProperty("tag", out var tagProp))
+                {
+                    var tag = tagProp.GetString();
+                    if (!string.IsNullOrEmpty(tag))
+                    {
+                        builder.SetTag(tag);
+                    }
+                }
             }
 
             // Add confirm_id argument if present
@@ -116,6 +140,24 @@ public sealed class NotificationService
         {
             System.Diagnostics.Debug.WriteLine($"Failed to show simple notification: {ex.Message}");
         }
+    }
+
+    public void ClearNotification(string tag)
+    {
+        try
+        {
+            AppNotificationManager.Default.RemoveByTagAsync(tag).AsTask().ConfigureAwait(false);
+        }
+        catch { }
+    }
+
+    public void ClearAllNotifications()
+    {
+        try
+        {
+            AppNotificationManager.Default.RemoveAllAsync().AsTask().ConfigureAwait(false);
+        }
+        catch { }
     }
 
     private async Task ConfirmNotificationAsync(string confirmId)

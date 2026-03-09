@@ -145,4 +145,27 @@ public sealed class WebhookService
             ServiceData = serviceData
         });
     }
+
+    public async Task<string?> ProcessConversationAsync(string text, string? language = null, string? conversationId = null)
+    {
+        return await SendAsync("conversation_process", new ConversationProcessData
+        {
+            Text = text,
+            Language = language,
+            ConversationId = conversationId,
+        });
+    }
+
+    public async Task<string?> RenderTemplateAsync(string key, string template, Dictionary<string, object>? variables = null)
+    {
+        var data = new Dictionary<string, object>
+        {
+            [key] = new Dictionary<string, object?>
+            {
+                ["template"] = template,
+                ["variables"] = variables,
+            }
+        };
+        return await SendAsync("render_template", data);
+    }
 }

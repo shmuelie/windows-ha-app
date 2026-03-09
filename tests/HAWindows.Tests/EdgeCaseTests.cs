@@ -32,6 +32,12 @@ public class EdgeCaseTests
             new HAWindows.Sensors.BluetoothStateSensor(),
             new HAWindows.Sensors.AudioOutputSensor(),
             new HAWindows.Sensors.AudioVolumeSensor(),
+            new HAWindows.Sensors.ActiveWindowSensor(),
+            new HAWindows.Sensors.ScreenStateSensor(),
+            new HAWindows.Sensors.PowerSourceSensor(),
+            new HAWindows.Sensors.UptimeSensor(),
+            new HAWindows.Sensors.ProcessCountSensor(),
+            new HAWindows.Sensors.CurrentUserSensor(),
         };
 
         var sensorIds = allSensors.Select(s => s.UniqueId).ToHashSet();

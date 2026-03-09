@@ -42,6 +42,12 @@ public sealed class AppSettings
         ["bluetooth_state"] = true,
         ["audio_output"] = true,
         ["audio_volume"] = true,
+        ["active_window"] = true,
+        ["screen_state"] = true,
+        ["power_source"] = true,
+        ["uptime"] = true,
+        ["process_count"] = true,
+        ["current_user"] = true,
     };
 
     // Home WiFi SSID for local/remote URL switching

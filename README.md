@@ -12,7 +12,7 @@ Full Home Assistant frontend embedded via WebView2 with native OAuth2 authentica
 
 ### 📡 Device Sensors
 
-Reports 15 Windows device sensors to your HA instance, available for automations and dashboards:
+Reports 21 Windows device sensors to your HA instance, available for automations and dashboards:
 
 | Sensor | Details |
 |--------|---------|
@@ -24,6 +24,10 @@ Reports 15 Windows device sensors to your HA instance, available for automations
 | Display | Monitor count, primary resolution, refresh rate |
 | Bluetooth | On/off state |
 | Audio | Output device name, system volume (%) |
+| Active Window | Current foreground app name and window title |
+| Screen State | On/locked detection |
+| Power Source | AC or battery |
+| System | Uptime (hours), last boot time, process count, current user |
 
 Sensors are individually toggleable and update on a configurable interval (default 60s).
 
@@ -33,7 +37,9 @@ Real-time notifications delivered via WebSocket — no cloud push service requir
 
 - Actionable buttons that fire events back to HA automations
 - Image attachments
-- Notification grouping
+- Notification grouping and tagging
+- Notification clearing (individual by tag or all)
+- Replace existing notifications by tag
 - Uses Windows native toast notifications
 
 ### 📍 Location Tracking
@@ -50,6 +56,9 @@ Minimize to the system tray to run in the background. Right-click context menu p
 - **Auto-start** — optional Windows startup task
 - **Deep linking** — `hawindows://` protocol handler
 - **Webhook fallback** — automatically switches between cloudhook, remote UI, and local URLs
+- **Assist integration** — send text to HA's conversation pipeline via webhook
+- **Template rendering** — render HA templates from the app
+- **Service calls** — trigger HA service actions and fire events
 
 ## Requirements
 

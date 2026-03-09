@@ -264,5 +264,11 @@ public class SensorFallbackTests
         new BluetoothStateSensor(),
         new AudioOutputSensor(),
         new AudioVolumeSensor(),
+        new ActiveWindowSensor(),
+        new ScreenStateSensor(),
+        new PowerSourceSensor(),
+        new UptimeSensor(),
+        new ProcessCountSensor(),
+        new CurrentUserSensor(),
     ];
 }
