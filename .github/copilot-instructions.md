@@ -3,7 +3,7 @@
 ## Build
 
 ```powershell
-# Restore + build (requires VS 2022 build tools for MSIX PRI generation)
+# Restore + build (requires VS 2026 build tools for MSIX PRI generation)
 msbuild src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Debug -restore
 
 # dotnet CLI works for restore and code compilation but MSIX packaging

@@ -55,7 +55,7 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 - Windows 10 19041+ or Windows 11
 - [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Windows App SDK 1.7+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
+- [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
 - WebView2 Runtime (included with Windows 10 1803+ and Windows 11)
 
 ## Getting Started
@@ -68,7 +68,7 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 ## Building
 
-Requires Visual Studio 2022 with the **.NET desktop development** and **Windows application development** workloads installed.
+Requires Visual Studio 2026 with the **.NET desktop development** and **Windows application development** workloads installed.
 
 ```powershell
 # Build (uses MSBuild for MSIX PRI generation)
