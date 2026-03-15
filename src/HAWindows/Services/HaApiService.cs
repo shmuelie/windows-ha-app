@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -31,6 +32,8 @@ public sealed class HaApiService : IDisposable
         return request;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
     public async Task<T?> GetAsync<T>(string path) where T : class
     {
         using var request = await CreateAuthenticatedRequest(HttpMethod.Get, $"{BaseUrl}{path}");
@@ -40,6 +43,8 @@ public sealed class HaApiService : IDisposable
         return JsonSerializer.Deserialize<T>(json, AppJsonContext.Default.Options);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
     public async Task<TResponse?> PostAsync<TRequest, TResponse>(string path, TRequest data)
         where TResponse : class
     {

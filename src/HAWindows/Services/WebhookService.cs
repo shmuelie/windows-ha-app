@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using HAWindows.Models;
@@ -90,6 +91,8 @@ public sealed class WebhookService
         return null;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
     public async Task<T?> SendAsync<T>(string type, object? data = null) where T : class
     {
         var responseJson = await SendAsync(type, data);
@@ -117,7 +120,7 @@ public sealed class WebhookService
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, SensorUpdateResult>>(responseJson, AppJsonContext.Default.Options);
+            return JsonSerializer.Deserialize(responseJson, AppJsonContext.Default.DictionaryStringSensorUpdateResult);
         }
         catch
         {

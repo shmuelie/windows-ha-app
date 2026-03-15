@@ -17,7 +17,7 @@ public sealed class MemoryUsageSensor : ISensor
     public Task<object> GetStateAsync()
     {
         var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
         if (GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<object>((int)info.dwMemoryLoad);
@@ -28,7 +28,7 @@ public sealed class MemoryUsageSensor : ISensor
     public Task<Dictionary<string, object>?> GetAttributesAsync()
     {
         var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
         if (GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
@@ -74,7 +74,7 @@ public sealed class MemoryAvailableSensor : ISensor
     public Task<object> GetStateAsync()
     {
         var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
         if (GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<object>(Math.Round(info.ullAvailPhys / 1073741824.0, 1));
