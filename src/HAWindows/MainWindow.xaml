@@ -7,7 +7,7 @@
     xmlns:tb="using:H.NotifyIcon"
     Title="HA Windows">
 
-    <Grid>
+    <Grid x:Name="RootGrid" ActualThemeChanged="RootGrid_ActualThemeChanged">
         <tb:TaskbarIcon
             x:Name="TrayIcon"
             ToolTipText="HA Windows - Home Assistant"
@@ -32,12 +32,12 @@
             IsSettingsVisible="True"
             SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Dashboard" Tag="dashboard">
+                <NavigationViewItem x:Name="DashboardNavItem" Content="Dashboard" Tag="dashboard" AutomationProperties.AutomationId="DashboardNavItem">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Sensors" Tag="sensors">
+                <NavigationViewItem x:Name="SensorsNavItem" Content="Sensors" Tag="sensors" AutomationProperties.AutomationId="SensorsNavItem">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE957;" />
                     </NavigationViewItem.Icon>

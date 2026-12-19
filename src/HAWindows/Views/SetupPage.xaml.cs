@@ -86,13 +86,27 @@ public sealed partial class SetupPage : Page
     }
 
     private bool _authHandlerAttached;
+    private Exception? _webViewInitException;
 
     private async Task ShowAuthWebViewAsync(string serverUrl)
     {
         ServerPanel.Visibility = Visibility.Collapsed;
         AuthPanel.Visibility = Visibility.Visible;
 
+        if (!_authHandlerAttached)
+        {
+            AuthWebView.CoreWebView2Initialized += (_, e) => _webViewInitException = e.Exception;
+        }
+
+        _webViewInitException = null;
         await AuthWebView.EnsureCoreWebView2Async();
+        if (AuthWebView.CoreWebView2 == null)
+        {
+            var reason = _webViewInitException?.Message ?? "Microsoft Edge WebView2 Runtime could not be initialized.";
+            ShowError($"Unable to open sign-in view: {reason}");
+            return;
+        }
+
         if (!_authHandlerAttached)
         {
             AuthWebView.CoreWebView2.NavigationStarting += OnNavigationStarting;
@@ -208,6 +222,7 @@ public sealed partial class SetupPage : Page
 
     private void ShowError(string message)
     {
+        AuthPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Collapsed;
         ServerPanel.Visibility = Visibility.Visible;
         ErrorBar.Message = message;

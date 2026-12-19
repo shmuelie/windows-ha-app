@@ -61,7 +61,12 @@
             </Grid.RowDefinitions>
 
             <StackPanel Orientation="Horizontal" Spacing="8" Padding="12">
-                <Button Content="← Back" Click="BackButton_Click" />
+                <Button
+                    x:Name="AuthBackButton"
+                    AutomationProperties.AutomationId="AuthBackButton"
+                    AutomationProperties.Name="Back to server URL"
+                    Content="← Back"
+                    Click="BackButton_Click" />
                 <TextBlock
                     Text="Sign in to Home Assistant"
                     Style="{StaticResource SubtitleTextBlockStyle}"

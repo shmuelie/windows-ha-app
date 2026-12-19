@@ -289,12 +289,6 @@ public sealed partial class DashboardPage : Page
                         ? cbProp.GetString()
                         : null;
 
-                    App.Current.SensorManager.Reset();
-                    App.Current.Location.StopTracking();
-                    App.Current.Webhook.Reset();
-                    await App.Current.WebSocket.DisconnectAsync();
-                    await App.Current.TokenService.RevokeAsync();
-
                     if (!string.IsNullOrEmpty(callback) && ValidJsIdentifierRegex().IsMatch(callback) &&
                         DashboardWebView.CoreWebView2 != null && IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source))
                     {
@@ -309,7 +303,15 @@ public sealed partial class DashboardPage : Page
 
                     if (App.Current.MainWindow is MainWindow mw)
                     {
-                        mw.DispatcherQueue.TryEnqueue(mw.NavigateToSetup);
+                        await mw.DisconnectAsync();
+                    }
+                    else
+                    {
+                        App.Current.SensorManager.Reset();
+                        App.Current.Location.StopTracking();
+                        App.Current.Webhook.Reset();
+                        await App.Current.WebSocket.DisconnectAsync();
+                        await App.Current.TokenService.RevokeAsync();
                     }
                     break;
                 }

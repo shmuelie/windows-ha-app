@@ -23,6 +23,33 @@ public partial class App : Application
     public App()
     {
         this.InitializeComponent();
+        this.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+    }
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        LogCrash("App.UnhandledException", e.Exception);
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        LogCrash("TaskScheduler.UnobservedTaskException", e.Exception);
+    }
+
+    private static void LogCrash(string source, Exception? ex)
+    {
+        if (ex == null) return;
+        System.Diagnostics.Debug.WriteLine($"[{source}] {ex}");
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAWindows");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(
+                Path.Combine(dir, "crash.log"),
+                $"[{DateTimeOffset.UtcNow:o}] [{source}] {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch { }
     }
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
@@ -40,7 +67,7 @@ public partial class App : Application
 
         // Register AppNotificationManager BEFORE GetActivatedEventArgs on the primary instance
         Notifications = new NotificationService();
-        _ = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+        var activationArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 
         // Load settings
         await Settings.LoadAsync();
@@ -64,6 +91,12 @@ public partial class App : Application
             MainWindow.Activate();
         }
 
+        if (activationArgs.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
+            activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs)
+        {
+            MainWindow.HandleProtocolUri(protoArgs.Uri);
+        }
+
         Notifications.FlushPendingNavigation();
     }
 
@@ -73,6 +106,17 @@ public partial class App : Application
             args.Data is Microsoft.Windows.AppNotifications.AppNotificationActivatedEventArgs notifArgs)
         {
             Notifications?.HandleActivatedArgs(notifArgs);
+            return;
+        }
+
+        if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
+            args.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs)
+        {
+            MainWindow?.DispatcherQueue.TryEnqueue(() =>
+            {
+                MainWindow?.BringToFront();
+                MainWindow?.HandleProtocolUri(protoArgs.Uri);
+            });
             return;
         }
 
