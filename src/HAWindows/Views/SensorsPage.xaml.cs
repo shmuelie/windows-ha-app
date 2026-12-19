@@ -20,7 +20,7 @@ public partial class SensorViewModel : ObservableObject
 public sealed partial class SensorsPage : Page
 {
     private readonly List<SensorViewModel> _sensorViewModels = new();
-    private bool _loading = true;
+    private bool _suppressToggle;
 
     public SensorsPage()
     {
@@ -32,82 +32,114 @@ public sealed partial class SensorsPage : Page
     {
         var manager = App.Current.SensorManager;
 
-        foreach (var sensor in manager.AllSensors)
+        _suppressToggle = true;
+        try
         {
-            var vm = new SensorViewModel
+            foreach (var sensor in manager.AllSensors)
             {
-                UniqueId = sensor.UniqueId,
-                Name = sensor.Name,
-                IsEnabled = manager.IsSensorEnabled(sensor.UniqueId),
-            };
-
-            try
-            {
-                var state = await sensor.GetStateAsync();
-                vm.CurrentState = state?.ToString() ?? "unknown";
-            }
-            catch
-            {
-                vm.CurrentState = "error";
+                _sensorViewModels.Add(new SensorViewModel
+                {
+                    UniqueId = sensor.UniqueId,
+                    Name = sensor.Name,
+                    IsEnabled = manager.IsSensorEnabled(sensor.UniqueId),
+                    CurrentState = "...",
+                });
             }
 
-            _sensorViewModels.Add(vm);
+            SensorList.ItemsSource = _sensorViewModels;
+        }
+        finally
+        {
+            _suppressToggle = false;
         }
 
-        SensorList.ItemsSource = _sensorViewModels;
-        _loading = false;
+        await RefreshSensorStatesAsync();
+    }
+
+    private async Task RefreshSensorStatesAsync()
+    {
+        LoadingRing.IsActive = true;
+        try
+        {
+            var sensorsById = App.Current.SensorManager.AllSensors.ToDictionary(s => s.UniqueId);
+            var tasks = _sensorViewModels.Select(async vm =>
+            {
+                if (!sensorsById.TryGetValue(vm.UniqueId, out var sensor)) return;
+                string display;
+                try
+                {
+                    var state = await Task.Run(() => sensor.GetStateAsync());
+                    display = state?.ToString() ?? "unknown";
+                }
+                catch
+                {
+                    display = "error";
+                }
+
+                DispatcherQueue.TryEnqueue(() => vm.CurrentState = display);
+            });
+
+            await Task.WhenAll(tasks);
+        }
+        finally
+        {
+            LoadingRing.IsActive = false;
+        }
     }
 
     private async void SensorToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        if (_loading) return;
-        if (sender is ToggleSwitch toggle && toggle.Tag is string uniqueId)
-        {
-            await App.Current.SensorManager.SetSensorEnabledAsync(uniqueId, toggle.IsOn);
-        }
+        if (_suppressToggle) return;
+        if (sender is not ToggleSwitch toggle || !toggle.IsLoaded || toggle.Tag is not string uniqueId) return;
+
+        var manager = App.Current.SensorManager;
+        if (toggle.IsOn == manager.IsSensorEnabled(uniqueId)) return;
+
+        await manager.SetSensorEnabledAsync(uniqueId, toggle.IsOn);
     }
 
     private async void UpdateAllButton_Click(object sender, RoutedEventArgs e)
     {
-        await App.Current.SensorManager.UpdateAllSensorsAsync();
-
-        // Refresh displayed states
-        foreach (var vm in _sensorViewModels)
+        UpdateAllButton.IsEnabled = false;
+        try
         {
-            var sensor = App.Current.SensorManager.AllSensors
-                .FirstOrDefault(s => s.UniqueId == vm.UniqueId);
-            if (sensor != null)
-            {
-                try
-                {
-                    var state = await sensor.GetStateAsync();
-                    vm.CurrentState = state?.ToString() ?? "unknown";
-                }
-                catch
-                {
-                    vm.CurrentState = "error";
-                }
-            }
+            await App.Current.SensorManager.UpdateAllSensorsAsync();
+            await RefreshSensorStatesAsync();
+        }
+        finally
+        {
+            UpdateAllButton.IsEnabled = true;
         }
     }
 
     private async void EnableAllButton_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var vm in _sensorViewModels)
-        {
-            vm.IsEnabled = true;
-            App.Current.Settings.Data.EnabledSensors[vm.UniqueId] = true;
-        }
-        await App.Current.Settings.SaveAsync();
+        await SetAllSensorsAsync(true);
     }
 
     private async void DisableAllButton_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var vm in _sensorViewModels)
+        await SetAllSensorsAsync(false);
+    }
+
+    private async Task SetAllSensorsAsync(bool enabled)
+    {
+        EnableAllButton.IsEnabled = false;
+        DisableAllButton.IsEnabled = false;
+        _suppressToggle = true;
+        try
         {
-            vm.IsEnabled = false;
-            App.Current.Settings.Data.EnabledSensors[vm.UniqueId] = false;
+            foreach (var vm in _sensorViewModels)
+            {
+                vm.IsEnabled = enabled;
+            }
+            await App.Current.SensorManager.SetAllSensorsEnabledAsync(enabled);
         }
-        await App.Current.Settings.SaveAsync();
+        finally
+        {
+            _suppressToggle = false;
+            EnableAllButton.IsEnabled = true;
+            DisableAllButton.IsEnabled = true;
+        }
     }
 }

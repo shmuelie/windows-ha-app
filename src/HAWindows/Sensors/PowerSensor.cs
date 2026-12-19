@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Management;
 using Windows.System.Power;
 
 namespace HAWindows.Sensors;
@@ -65,22 +64,11 @@ public sealed class UptimeSensor : ISensor
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
     {
-        try
+        var lastBoot = DateTimeOffset.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT LastBootUpTime FROM Win32_OperatingSystem");
-            foreach (var obj in searcher.Get())
-            {
-                var lastBoot = ManagementDateTimeConverter.ToDateTime(
-                    obj["LastBootUpTime"]?.ToString() ?? "");
-                return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
-                {
-                    ["last_boot"] = lastBoot.ToString("o"),
-                });
-            }
-        }
-        catch { }
-        return Task.FromResult<Dictionary<string, object>?>(null);
+            ["last_boot"] = lastBoot.ToString("o"),
+        });
     }
 }
 

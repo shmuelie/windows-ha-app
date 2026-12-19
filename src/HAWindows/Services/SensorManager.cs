@@ -84,6 +84,34 @@ public sealed class SensorManager
         }
     }
 
+    public async Task SetAllSensorsEnabledAsync(bool enabled)
+    {
+        foreach (var sensor in _allSensors)
+        {
+            _settings.Data.EnabledSensors[sensor.UniqueId] = enabled;
+        }
+        await _settings.SaveAsync();
+
+        if (!_settings.IsRegistered) return;
+
+        foreach (var sensor in _allSensors)
+        {
+            try
+            {
+                var reg = await sensor.GetRegistrationAsync();
+                reg.Disabled = !enabled;
+                if (await _webhook.RegisterSensorAsync(reg))
+                {
+                    lock (_registeredSensors)
+                    {
+                        _registeredSensors.Add(sensor.UniqueId);
+                    }
+                }
+            }
+            catch { }
+        }
+    }
+
     public async Task InitializeAsync()
     {
         if (!_settings.IsRegistered) return;

@@ -1,5 +1,4 @@
-using System.Management;
-using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using HAWindows.Models;
 
 namespace HAWindows.Services;
@@ -90,9 +89,9 @@ public sealed class RegistrationService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT Manufacturer FROM Win32_ComputerSystem");
-            foreach (var obj in searcher.Get())
-                return obj["Manufacturer"]?.ToString() ?? "Unknown";
+            using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+            var value = key?.GetValue("SystemManufacturer")?.ToString()?.Trim();
+            if (!string.IsNullOrEmpty(value)) return value;
         }
         catch { }
         return "Unknown";
@@ -102,9 +101,9 @@ public sealed class RegistrationService
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher("SELECT Model FROM Win32_ComputerSystem");
-            foreach (var obj in searcher.Get())
-                return obj["Model"]?.ToString() ?? "Unknown";
+            using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
+            var value = key?.GetValue("SystemProductName")?.ToString()?.Trim();
+            if (!string.IsNullOrEmpty(value)) return value;
         }
         catch { }
         return "Unknown";

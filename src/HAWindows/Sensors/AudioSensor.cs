@@ -1,4 +1,7 @@
-using System.Management;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using Windows.Devices.Enumeration;
+using Windows.Media.Devices;
 
 namespace HAWindows.Sensors;
 
@@ -13,27 +16,34 @@ public sealed class AudioOutputSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public async Task<object> GetStateAsync()
     {
         try
         {
-            using var searcher = new ManagementObjectSearcher(
-                "SELECT Name, Status FROM Win32_SoundDevice WHERE Status='OK'");
-            foreach (var obj in searcher.Get())
+            var deviceId = MediaDevice.GetDefaultAudioRenderId(AudioDeviceRole.Default);
+            if (!string.IsNullOrEmpty(deviceId))
             {
-                return Task.FromResult<object>(obj["Name"]?.ToString() ?? "Unknown");
+                var info = await DeviceInformation.CreateFromIdAsync(deviceId);
+                if (!string.IsNullOrWhiteSpace(info?.Name))
+                    return info.Name;
             }
         }
         catch { }
-        return Task.FromResult<object>("unknown");
+        return "unknown";
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
 }
 
-public sealed class AudioVolumeSensor : ISensor
+public sealed partial class AudioVolumeSensor : ISensor
 {
+    private static readonly Guid ClsidMMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private static readonly Guid IidIMMDeviceEnumerator = new("A95664D2-9614-4F35-A746-DE8DB63617E6");
+    private static readonly Guid IidIAudioEndpointVolume = new("5CDF2C82-841E-4546-9722-0CF74078229A");
+    private static readonly StrategyBasedComWrappers ComWrappersInstance = new();
+    private const uint CLSCTX_ALL = 23;
+
     public string UniqueId => "audio_volume";
     public string Name => "Audio Volume";
     public string SensorType => "sensor";
@@ -58,86 +68,102 @@ public sealed class AudioVolumeSensor : ISensor
 
     private static int GetSystemVolume()
     {
+        nint enumeratorPtr = 0;
+        nint devicePtr = 0;
+        nint volumePtr = 0;
         try
         {
-            var deviceEnumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-            try
-            {
-                deviceEnumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eMultimedia, out var device);
-                try
-                {
-                    device.Activate(typeof(IAudioEndpointVolume).GUID, 0, IntPtr.Zero, out var endpointVolume);
-                    try
-                    {
-                        var audioEndpoint = (IAudioEndpointVolume)endpointVolume;
-                        audioEndpoint.GetMasterVolumeLevelScalar(out float level);
-                        return (int)(level * 100);
-                    }
-                    finally
-                    {
-                        System.Runtime.InteropServices.Marshal.ReleaseComObject(endpointVolume);
-                    }
-                }
-                finally
-                {
-                    System.Runtime.InteropServices.Marshal.ReleaseComObject(device);
-                }
-            }
-            finally
-            {
-                System.Runtime.InteropServices.Marshal.ReleaseComObject(deviceEnumerator);
-            }
+            var clsid = ClsidMMDeviceEnumerator;
+            var iid = IidIMMDeviceEnumerator;
+            int hr = CoCreateInstance(in clsid, 0, CLSCTX_ALL, in iid, out enumeratorPtr);
+            if (hr < 0 || enumeratorPtr == 0) return -1;
+
+            var enumerator = (IMMDeviceEnumerator)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                enumeratorPtr, CreateObjectFlags.UniqueInstance);
+
+            hr = enumerator.GetDefaultAudioEndpoint(0 /* eRender */, 1 /* eMultimedia */, out devicePtr);
+            if (hr < 0 || devicePtr == 0) return -1;
+
+            var device = (IMMDevice)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                devicePtr, CreateObjectFlags.UniqueInstance);
+
+            var volIid = IidIAudioEndpointVolume;
+            hr = device.Activate(in volIid, CLSCTX_ALL, 0, out volumePtr);
+            if (hr < 0 || volumePtr == 0) return -1;
+
+            var endpointVolume = (IAudioEndpointVolume)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                volumePtr, CreateObjectFlags.UniqueInstance);
+
+            hr = endpointVolume.GetMasterVolumeLevelScalar(out float level);
+            if (hr < 0) return -1;
+
+            return Math.Clamp((int)Math.Round(level * 100f), 0, 100);
         }
         catch
         {
             return -1;
+        }
+        finally
+        {
+            if (volumePtr != 0) Marshal.Release(volumePtr);
+            if (devicePtr != 0) Marshal.Release(devicePtr);
+            if (enumeratorPtr != 0) Marshal.Release(enumeratorPtr);
         }
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
 
-    // COM Interop for Windows Audio
-    [System.Runtime.InteropServices.ComImport]
-    [System.Runtime.InteropServices.Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
-    private class MMDeviceEnumerator { }
+    [DllImport("ole32.dll")]
+    private static extern int CoCreateInstance(
+        in Guid rclsid,
+        nint pUnkOuter,
+        uint dwClsContext,
+        in Guid riid,
+        out nint ppv);
 
-    private enum EDataFlow { eRender, eCapture, eAll }
-    private enum ERole { eConsole, eMultimedia, eCommunications }
-
-    [System.Runtime.InteropServices.ComImport]
-    [System.Runtime.InteropServices.Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
-    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceEnumerator
+    [GeneratedComInterface]
+    [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6")]
+    internal partial interface IMMDeviceEnumerator
     {
-        int NotImpl1();
-        int GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role,
-            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Interface)] out IMMDevice device);
+        [PreserveSig]
+        int EnumAudioEndpoints(int dataFlow, uint dwStateMask, out nint ppDevices);
+
+        [PreserveSig]
+        int GetDefaultAudioEndpoint(int dataFlow, int role, out nint ppEndpoint);
     }
 
-    [System.Runtime.InteropServices.ComImport]
-    [System.Runtime.InteropServices.Guid("D666063F-1587-4E43-81F1-B948E807363F")]
-    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDevice
+    [GeneratedComInterface]
+    [Guid("D666063F-1587-4E43-81F1-B948E807363F")]
+    internal partial interface IMMDevice
     {
-        int Activate(
-            [System.Runtime.InteropServices.In] ref Guid iid,
-            [System.Runtime.InteropServices.In] int dwClsCtx,
-            [System.Runtime.InteropServices.In] IntPtr pActivationParams,
-            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object ppInterface);
+        [PreserveSig]
+        int Activate(in Guid iid, uint dwClsCtx, nint pActivationParams, out nint ppInterface);
     }
 
-    [System.Runtime.InteropServices.ComImport]
-    [System.Runtime.InteropServices.Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
-    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IAudioEndpointVolume
+    [GeneratedComInterface]
+    [Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
+    internal partial interface IAudioEndpointVolume
     {
-        int NotImpl1(); // RegisterControlChangeNotify
-        int NotImpl2(); // UnregisterControlChangeNotify
-        int GetChannelCount(out int pnChannelCount);
-        int SetMasterVolumeLevel(float fLevelDB, ref Guid pguidEventContext);
-        int SetMasterVolumeLevelScalar(float fLevel, ref Guid pguidEventContext);
+        [PreserveSig]
+        int RegisterControlChangeNotify(nint pNotify);
+
+        [PreserveSig]
+        int UnregisterControlChangeNotify(nint pNotify);
+
+        [PreserveSig]
+        int GetChannelCount(out uint pnChannelCount);
+
+        [PreserveSig]
+        int SetMasterVolumeLevel(float fLevelDB, in Guid pguidEventContext);
+
+        [PreserveSig]
+        int SetMasterVolumeLevelScalar(float fLevel, in Guid pguidEventContext);
+
+        [PreserveSig]
         int GetMasterVolumeLevel(out float pfLevelDB);
+
+        [PreserveSig]
         int GetMasterVolumeLevelScalar(out float pfLevel);
     }
 }
