@@ -20,17 +20,23 @@ public sealed class TokenService
         _settings = settings;
     }
 
-    public async Task<string?> GetAccessTokenAsync()
+    public async Task<string?> GetAccessTokenAsync(bool forceRefresh = false)
     {
-        if (!string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
+        if (!forceRefresh && !string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
         {
             return _settings.Data.AccessToken;
         }
 
-        return await RefreshAccessTokenAsync();
+        return await RefreshAccessTokenAsync(forceRefresh);
     }
 
-    public async Task<string?> RefreshAccessTokenAsync()
+    public int GetRemainingExpirySeconds()
+    {
+        var remaining = (int)(_tokenExpiry - DateTime.UtcNow).TotalSeconds;
+        return Math.Max(remaining, 1);
+    }
+
+    public async Task<string?> RefreshAccessTokenAsync(bool forceRefresh = false)
     {
         if (string.IsNullOrEmpty(_settings.Data.RefreshToken) || string.IsNullOrEmpty(_settings.Data.ServerUrl))
             return null;
@@ -39,7 +45,7 @@ public sealed class TokenService
         try
         {
             // Double-check after acquiring lock
-            if (!string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
+            if (!forceRefresh && !string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
                 return _settings.Data.AccessToken;
 
             using var client = new HttpClient();

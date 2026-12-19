@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using HAWindows.Helpers;
 using HAWindows.Models;
 
 namespace HAWindows.Services;
@@ -46,6 +47,11 @@ public sealed class SettingsService
                 {
                     var json = await File.ReadAllTextAsync(_settingsFile);
                     Data = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings) ?? new AppSettings();
+
+                    Data.AccessToken = UnprotectSecret(Data.AccessToken, ref needsSave);
+                    Data.RefreshToken = UnprotectSecret(Data.RefreshToken, ref needsSave);
+                    Data.WebhookId = UnprotectSecret(Data.WebhookId, ref needsSave);
+                    Data.WebhookSecret = UnprotectSecret(Data.WebhookSecret, ref needsSave);
                 }
                 catch (JsonException ex)
                 {
@@ -111,7 +117,26 @@ public sealed class SettingsService
         try
         {
             Directory.CreateDirectory(_settingsFolder);
-            var json = JsonSerializer.Serialize(Data, SettingsJsonContext.Default.AppSettings);
+            var persisted = new AppSettings
+            {
+                ServerUrl = Data.ServerUrl,
+                AccessToken = SecretProtector.Protect(Data.AccessToken),
+                RefreshToken = SecretProtector.Protect(Data.RefreshToken),
+                WebhookId = SecretProtector.Protect(Data.WebhookId),
+                WebhookSecret = SecretProtector.Protect(Data.WebhookSecret),
+                CloudhookUrl = Data.CloudhookUrl,
+                RemoteUiUrl = Data.RemoteUiUrl,
+                DeviceId = Data.DeviceId,
+                DeviceName = Data.DeviceName,
+                MinimizeToTray = Data.MinimizeToTray,
+                StartMinimized = Data.StartMinimized,
+                LocationTrackingEnabled = Data.LocationTrackingEnabled,
+                SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
+                NotificationsEnabled = Data.NotificationsEnabled,
+                EnabledSensors = new Dictionary<string, bool>(Data.EnabledSensors),
+                HomeWifiSsid = Data.HomeWifiSsid,
+            };
+            var json = JsonSerializer.Serialize(persisted, SettingsJsonContext.Default.AppSettings);
             tempFile = Path.Combine(_settingsFolder, $"{Path.GetFileName(_settingsFile)}.{Guid.NewGuid():N}.tmp");
             await File.WriteAllTextAsync(tempFile, json);
             File.Move(tempFile, _settingsFile, overwrite: true);
@@ -128,6 +153,14 @@ public sealed class SettingsService
                 try { File.Delete(tempFile); } catch { }
             }
         }
+    }
+
+    private static string? UnprotectSecret(string? stored, ref bool needsSave)
+    {
+        var value = SecretProtector.Unprotect(stored, out var wasPlaintext);
+        if (wasPlaintext && !string.IsNullOrEmpty(value))
+            needsSave = true;
+        return value;
     }
 
     public bool IsAuthenticated =>

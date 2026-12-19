@@ -151,4 +151,57 @@ public class SettingsServiceTests : IDisposable
         Assert.True(settings.NotificationsEnabled);
         Assert.Equal(60, settings.SensorUpdateIntervalSeconds);
     }
+
+    [Fact]
+    public async Task SaveAsync_EncryptsSecretsOnDisk_AndRoundTripsInMemory()
+    {
+        var path = TempSettingsPath("encrypted.json");
+        var svc = new SettingsService(path);
+        await svc.LoadAsync();
+        svc.Data.ServerUrl = "http://ha.local:8123";
+        svc.Data.AccessToken = "secret-access-token-123";
+        svc.Data.RefreshToken = "secret-refresh-token-456";
+        svc.Data.WebhookId = "secret-webhook-id-789";
+        svc.Data.WebhookSecret = "secret-webhook-key-000";
+        await svc.SaveAsync();
+
+        var rawJson = await File.ReadAllTextAsync(path);
+        Assert.DoesNotContain("secret-access-token-123", rawJson);
+        Assert.DoesNotContain("secret-refresh-token-456", rawJson);
+        Assert.DoesNotContain("secret-webhook-id-789", rawJson);
+        Assert.DoesNotContain("secret-webhook-key-000", rawJson);
+        Assert.Contains("dpapi:", rawJson);
+
+        var reloaded = new SettingsService(path);
+        await reloaded.LoadAsync();
+        Assert.Equal("secret-access-token-123", reloaded.Data.AccessToken);
+        Assert.Equal("secret-refresh-token-456", reloaded.Data.RefreshToken);
+        Assert.Equal("secret-webhook-id-789", reloaded.Data.WebhookId);
+        Assert.Equal("secret-webhook-key-000", reloaded.Data.WebhookSecret);
+    }
+
+    [Fact]
+    public async Task LoadAsync_MigratesLegacyPlaintextSecretsToDpapi()
+    {
+        var path = TempSettingsPath("legacy.json");
+        await File.WriteAllTextAsync(path, """
+        {
+          "deviceId": "existingdeviceid1234567890abcdef",
+          "serverUrl": "http://ha.local:8123",
+          "refreshToken": "legacy-plaintext-refresh",
+          "webhookId": "legacy-plaintext-webhook"
+        }
+        """);
+
+        var svc = new SettingsService(path);
+        await svc.LoadAsync();
+
+        Assert.Equal("legacy-plaintext-refresh", svc.Data.RefreshToken);
+        Assert.Equal("legacy-plaintext-webhook", svc.Data.WebhookId);
+
+        var migratedJson = await File.ReadAllTextAsync(path);
+        Assert.DoesNotContain("legacy-plaintext-refresh", migratedJson);
+        Assert.DoesNotContain("legacy-plaintext-webhook", migratedJson);
+        Assert.Contains("dpapi:", migratedJson);
+    }
 }
