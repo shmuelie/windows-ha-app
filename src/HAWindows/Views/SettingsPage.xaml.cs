@@ -215,7 +215,14 @@ public sealed partial class SettingsPage : Page
 
     private void ManageSensorsButton_Click(object sender, RoutedEventArgs e)
     {
-        Frame.Navigate(typeof(SensorsPage));
+        if (App.Current.MainWindow is MainWindow mainWindow)
+        {
+            mainWindow.NavigateToSensors();
+        }
+        else
+        {
+            Frame.Navigate(typeof(SensorsPage));
+        }
     }
 
     private async void DisconnectButton_Click(object sender, RoutedEventArgs e)
@@ -232,15 +239,9 @@ public sealed partial class SettingsPage : Page
 
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
-            App.Current.SensorManager.Reset();
-            App.Current.Location.StopTracking();
-            App.Current.Webhook.Reset();
-            await App.Current.WebSocket.DisconnectAsync();
-            await App.Current.TokenService.RevokeAsync();
-
             if (App.Current.MainWindow is MainWindow mainWindow)
             {
-                mainWindow.NavigateToSetup();
+                await mainWindow.DisconnectAsync();
             }
         }
     }

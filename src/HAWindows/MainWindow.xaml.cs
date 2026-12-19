@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
@@ -11,8 +12,13 @@ namespace HAWindows;
 
 public sealed partial class MainWindow : Window
 {
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
+    private bool _suppressNavSelection;
     private int _reRegistering;
     private DashboardPage? _cachedDashboard;
 
@@ -42,37 +48,106 @@ public sealed partial class MainWindow : Window
         ExitCommand = new RelayCommand(ExitApp);
 
         Title = "HA Windows";
-        _appWindow = GetAppWindowForCurrentWindow();
+        _hWnd = WindowNative.GetWindowHandle(this);
+        var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hWnd);
+        _appWindow = AppWindow.GetFromWindowId(windowId);
         _appWindow.Closing += OnClosing;
-        _appWindow.SetIcon("Assets/trayicon.ico");
 
-        _appWindow.Resize(new Windows.Graphics.SizeInt32(1200, 800));
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "trayicon.ico");
+        if (File.Exists(iconPath))
+            _appWindow.SetIcon(iconPath);
+
+        ApplyDpiAwareInitialSize(windowId);
+        ApplyTitleBarTheme();
 
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
         // Navigate to appropriate page
         var settings = App.Current.Settings;
-        if (string.IsNullOrEmpty(settings.Data.ServerUrl) || string.IsNullOrEmpty(settings.Data.RefreshToken))
+        if (!settings.IsAuthenticated)
         {
+            UpdateNavigationAvailability(false);
             ContentFrame.Navigate(typeof(SetupPage));
         }
         else
         {
-            ContentFrame.Navigate(typeof(DashboardPage));
-            NavView.SelectedItem = NavView.MenuItems[0];
+            UpdateNavigationAvailability(true);
+            NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
 
             // Start background services
             _ = StartBackgroundServicesAsync();
         }
     }
 
-    private async Task StartBackgroundServicesAsync()
+    private void ApplyDpiAwareInitialSize(Microsoft.UI.WindowId windowId)
     {
-        var app = App.Current;
+        var dpi = GetDpiForWindow(_hWnd);
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+        var desiredW = (int)Math.Round(1200 * scale);
+        var desiredH = (int)Math.Round(800 * scale);
+
+        var workArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary)?.WorkArea;
+        if (workArea is { Width: > 0, Height: > 0 })
+        {
+            desiredW = Math.Min(desiredW, workArea.Value.Width);
+            desiredH = Math.Min(desiredH, workArea.Value.Height);
+        }
+
+        _appWindow.Resize(new Windows.Graphics.SizeInt32(desiredW, desiredH));
+    }
+
+    private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
+    {
+        ApplyTitleBarTheme();
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        int useDark = RootGrid.ActualTheme == ElementTheme.Dark ? 1 : 0;
+        _ = DwmSetWindowAttribute(_hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
+    }
+
+    private void UpdateNavigationAvailability(bool isAuthenticated)
+    {
+        NavView.IsPaneVisible = isAuthenticated;
+        NavView.IsSettingsVisible = isAuthenticated;
+        if (!isAuthenticated)
+        {
+            _suppressNavSelection = true;
+            try { NavView.SelectedItem = null; }
+            finally { _suppressNavSelection = false; }
+        }
+    }
+
+    private void NavigateFrameWithSelection(Type pageType, object? navItem)
+    {
+        _suppressNavSelection = true;
         try
         {
+            NavView.SelectedItem = navItem;
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+
+        if (ContentFrame.CurrentSourcePageType != pageType)
+        {
+            ContentFrame.Navigate(pageType);
+        }
+    }
+
+    private async Task StartBackgroundServicesAsync()
+    {
+        await _serviceStartLock.WaitAsync();
+        try
+        {
+            var app = App.Current;
+            if (_cleanedUp || !app.Settings.IsAuthenticated)
+                return;
+
             // Re-register if authenticated but registration was cleared (e.g. after HTTP 410)
-            if (app.Settings.IsAuthenticated && !app.Settings.IsRegistered)
+            if (!app.Settings.IsRegistered)
             {
                 var registered = await app.Registration.RegisterDeviceAsync();
                 if (!registered)
@@ -81,11 +156,14 @@ public sealed partial class MainWindow : Window
                     return;
                 }
             }
-            else if (app.Settings.IsRegistered)
+            else
             {
                 // Update device registration metadata on startup
                 await app.Registration.UpdateRegistrationAsync();
             }
+
+            if (_cleanedUp || !app.Settings.IsAuthenticated)
+                return;
 
             await app.SensorManager.InitializeAsync();
             app.SensorManager.StartPeriodicUpdates();
@@ -93,7 +171,8 @@ public sealed partial class MainWindow : Window
             await app.WebSocket.ConnectAsync();
             await app.WebSocket.SubscribeToNotificationsAsync(app.Notifications);
 
-            if (app.Settings.Data.LocationTrackingEnabled)
+            app.Location.StopTracking();
+            if (app.Settings.Data.LocationTrackingEnabled && !_cleanedUp && app.Settings.IsAuthenticated)
             {
                 await app.Location.StartTrackingAsync();
             }
@@ -101,6 +180,10 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Background service error: {ex.Message}");
+        }
+        finally
+        {
+            _serviceStartLock.Release();
         }
     }
 
@@ -139,13 +222,23 @@ public sealed partial class MainWindow : Window
     public void NavigateToSetup()
     {
         ClearDashboardCache();
-        ContentFrame.Navigate(typeof(SetupPage));
+        UpdateNavigationAvailability(false);
+        if (ContentFrame.CurrentSourcePageType != typeof(SetupPage))
+        {
+            ContentFrame.Navigate(typeof(SetupPage));
+        }
+    }
+
+    private void ShowDashboard()
+    {
+        if (!App.Current.Settings.IsAuthenticated) return;
+        UpdateNavigationAvailability(true);
+        NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
     }
 
     public void NavigateToDashboard()
     {
-        ContentFrame.Navigate(typeof(DashboardPage));
-        NavView.SelectedItem = NavView.MenuItems[0];
+        ShowDashboard();
 
         // Stop any existing background services before restarting
         App.Current.SensorManager?.StopPeriodicUpdates();
@@ -155,11 +248,8 @@ public sealed partial class MainWindow : Window
     public void NavigateToDashboardPath(string relativePath)
     {
         if (!App.Current.Settings.IsAuthenticated) return;
-        if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
-        {
-            ContentFrame.Navigate(typeof(DashboardPage));
-            NavView.SelectedItem = NavView.MenuItems[0];
-        }
+        UpdateNavigationAvailability(true);
+        NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
 
         if (ContentFrame.Content is DashboardPage dashboard)
         {
@@ -167,39 +257,103 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public void NavigateToSensors()
+    {
+        if (!App.Current.Settings.IsAuthenticated) return;
+        UpdateNavigationAvailability(true);
+        NavigateFrameWithSelection(typeof(SensorsPage), SensorsNavItem);
+    }
+
     public void NavigateToSettings()
     {
-        ContentFrame.Navigate(typeof(SettingsPage));
-        NavView.SelectedItem = NavView.SettingsItem;
+        if (!App.Current.Settings.IsAuthenticated) return;
+        UpdateNavigationAvailability(true);
+        NavigateFrameWithSelection(typeof(SettingsPage), NavView.SettingsItem);
+    }
+
+    public async Task DisconnectAsync()
+    {
+        await App.Current.TokenService.RevokeAsync();
+        await _serviceStartLock.WaitAsync();
+        try
+        {
+            App.Current.SensorManager.Reset();
+            App.Current.Location.StopTracking();
+            App.Current.Webhook.Reset();
+            await App.Current.WebSocket.DisconnectAsync();
+        }
+        finally
+        {
+            _serviceStartLock.Release();
+        }
+        DispatcherQueue.TryEnqueue(NavigateToSetup);
+    }
+
+    public void HandleProtocolUri(Uri? uri)
+    {
+        if (uri == null || !string.Equals(uri.Scheme, "hawindows", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (!App.Current.Settings.IsAuthenticated)
+        {
+            NavigateToSetup();
+            return;
+        }
+
+        var host = uri.Host.ToLowerInvariant();
+        switch (host)
+        {
+            case "sensors":
+                NavigateToSensors();
+                break;
+            case "settings":
+                NavigateToSettings();
+                break;
+            case "navigate":
+                if (!string.IsNullOrEmpty(uri.AbsolutePath) && uri.AbsolutePath != "/")
+                    NavigateToDashboardPath(uri.AbsolutePath + uri.Query);
+                else
+                    ShowDashboard();
+                break;
+            case "dashboard":
+            default:
+                ShowDashboard();
+                break;
+        }
     }
 
     private void NavigateTo(string tag)
     {
         BringToFront();
+        if (!App.Current.Settings.IsAuthenticated)
+        {
+            NavigateToSetup();
+            return;
+        }
+
         switch (tag)
         {
             case "dashboard":
-                ContentFrame.Navigate(typeof(DashboardPage));
-                NavView.SelectedItem = NavView.MenuItems[0];
+                NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
                 break;
             case "sensors":
-                ContentFrame.Navigate(typeof(SensorsPage));
-                NavView.SelectedItem = NavView.MenuItems[1];
+                NavigateFrameWithSelection(typeof(SensorsPage), SensorsNavItem);
                 break;
             case "settings":
-                ContentFrame.Navigate(typeof(SettingsPage));
-                NavView.SelectedItem = NavView.FooterMenuItems.Count > 0
-                    ? NavView.FooterMenuItems[0]
-                    : NavView.SettingsItem;
+                NavigateFrameWithSelection(typeof(SettingsPage), NavView.SettingsItem);
                 break;
         }
     }
 
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_suppressNavSelection || !App.Current.Settings.IsAuthenticated)
+            return;
+
         if (args.IsSettingsSelected)
         {
-            ContentFrame.Navigate(typeof(SettingsPage));
+            if (ContentFrame.CurrentSourcePageType != typeof(SettingsPage))
+                ContentFrame.Navigate(typeof(SettingsPage));
             return;
         }
 
@@ -208,10 +362,12 @@ public sealed partial class MainWindow : Window
             switch (tag)
             {
                 case "dashboard":
-                    ContentFrame.Navigate(typeof(DashboardPage));
+                    if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
+                        ContentFrame.Navigate(typeof(DashboardPage));
                     break;
                 case "sensors":
-                    ContentFrame.Navigate(typeof(SensorsPage));
+                    if (ContentFrame.CurrentSourcePageType != typeof(SensorsPage))
+                        ContentFrame.Navigate(typeof(SensorsPage));
                     break;
             }
         }
@@ -276,10 +432,9 @@ public sealed partial class MainWindow : Window
         Close();
     }
 
-    private AppWindow GetAppWindowForCurrentWindow()
-    {
-        var hWnd = WindowNative.GetWindowHandle(this);
-        var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
-        return AppWindow.GetFromWindowId(windowId);
-    }
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 }

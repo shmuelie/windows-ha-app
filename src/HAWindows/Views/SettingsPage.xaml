@@ -7,7 +7,7 @@
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <ScrollViewer Padding="24">
+    <ScrollViewer Padding="24,24,24,48">
         <StackPanel Spacing="8" MaxWidth="700" HorizontalAlignment="Left">
 
             <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
@@ -36,7 +36,11 @@
                     <Run x:Name="WebhookIdText" Text="Not registered" />
                 </TextBlock>
 
-                <Button Content="Disconnect and Reset" Click="DisconnectButton_Click" />
+                <Button
+                    x:Name="DisconnectButton"
+                    AutomationProperties.AutomationId="DisconnectButton"
+                    Content="Disconnect and Reset"
+                    Click="DisconnectButton_Click" />
             </StackPanel>
 
             <!-- General -->
@@ -50,16 +54,19 @@
 
                 <ToggleSwitch
                     x:Name="MinimizeToTrayToggle"
+                    AutomationProperties.AutomationId="MinimizeToTrayToggle"
                     Header="Minimize to System Tray"
                     Toggled="MinimizeToTrayToggle_Toggled" />
 
                 <ToggleSwitch
                     x:Name="StartMinimizedToggle"
+                    AutomationProperties.AutomationId="StartMinimizedToggle"
                     Header="Start Minimized"
                     Toggled="StartMinimizedToggle_Toggled" />
 
                 <ToggleSwitch
                     x:Name="StartOnBootToggle"
+                    AutomationProperties.AutomationId="StartOnBootToggle"
                     Header="Launch on Windows Startup"
                     Toggled="StartOnBootToggle_Toggled" />
             </StackPanel>
@@ -75,13 +82,18 @@
 
                 <NumberBox
                     x:Name="SensorIntervalBox"
+                    AutomationProperties.AutomationId="SensorIntervalBox"
                     Header="Sensor Update Interval (seconds)"
                     Minimum="15"
                     Maximum="3600"
                     SpinButtonPlacementMode="Inline"
                     ValueChanged="SensorIntervalBox_ValueChanged" />
 
-                <Button Content="Manage Sensors →" Click="ManageSensorsButton_Click" />
+                <Button
+                    x:Name="ManageSensorsButton"
+                    AutomationProperties.AutomationId="ManageSensorsButton"
+                    Content="Manage Sensors →"
+                    Click="ManageSensorsButton_Click" />
             </StackPanel>
 
             <!-- Location -->
@@ -95,16 +107,22 @@
 
                 <ToggleSwitch
                     x:Name="LocationTrackingToggle"
+                    AutomationProperties.AutomationId="LocationTrackingToggle"
                     Header="Enable Location Tracking"
                     Toggled="LocationTrackingToggle_Toggled" />
 
                 <TextBox
                     x:Name="HomeWifiBox"
+                    AutomationProperties.AutomationId="HomeWifiBox"
                     Header="Home WiFi SSID (for local/remote URL switching)"
                     PlaceholderText="MyHomeWiFi"
                     LostFocus="HomeWifiBox_LostFocus" />
 
-                <Button Content="Send Location Now" Click="SendLocationButton_Click" />
+                <Button
+                    x:Name="SendLocationButton"
+                    AutomationProperties.AutomationId="SendLocationButton"
+                    Content="Send Location Now"
+                    Click="SendLocationButton_Click" />
             </StackPanel>
 
             <!-- Notifications -->
@@ -118,10 +136,15 @@
 
                 <ToggleSwitch
                     x:Name="NotificationsToggle"
+                    AutomationProperties.AutomationId="NotificationsToggle"
                     Header="Enable Push Notifications"
                     Toggled="NotificationsToggle_Toggled" />
 
-                <Button Content="Test Notification" Click="TestNotificationButton_Click" />
+                <Button
+                    x:Name="TestNotificationButton"
+                    AutomationProperties.AutomationId="TestNotificationButton"
+                    Content="Test Notification"
+                    Click="TestNotificationButton_Click" />
             </StackPanel>
 
             <!-- About -->
@@ -136,11 +159,11 @@
                 <TextBlock Text="HA Windows v1.0.0" />
                 <TextBlock Text="Home Assistant Companion for Windows" Opacity="0.7" />
                 <HyperlinkButton
+                    x:Name="GitHubLink"
+                    AutomationProperties.AutomationId="GitHubLink"
                     Content="GitHub Repository"
                     NavigateUri="https://github.com/shmuelie/windows-ha-app" />
             </StackPanel>
-
-            <Viewbox Height="24" /> <!-- spacer -->
         </StackPanel>
     </ScrollViewer>
 </Page>

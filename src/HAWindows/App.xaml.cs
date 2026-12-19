@@ -23,7 +23,39 @@ public partial class App : Application
     public App()
     {
         this.InitializeComponent();
+        this.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
+
+    private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
+    {
+        LogCrash("App.UnhandledException", e.Exception);
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        LogCrash("TaskScheduler.UnobservedTaskException", e.Exception);
+    }
+
+    private static void LogCrash(string source, Exception? ex)
+    {
+        if (ex == null) return;
+        System.Diagnostics.Debug.WriteLine($"[{source}] {ex}");
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAWindows");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(
+                Path.Combine(dir, "crash.log"),
+                $"[{DateTimeOffset.UtcNow:o}] [{source}] {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch { }
+    }
+
+    private readonly object _activationLock = new();
+    private bool _windowReady;
+    private Uri? _pendingProtocolUri;
+    private bool _pendingBringToFront;
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -36,11 +68,11 @@ public partial class App : Application
             Environment.Exit(0);
             return;
         }
-        mainInstance.Activated += OnAppInstanceActivated;
 
-        // Register AppNotificationManager BEFORE GetActivatedEventArgs on the primary instance
+        // Register AppNotificationManager BEFORE GetActivatedEventArgs and Activated hook on the primary instance
         Notifications = new NotificationService();
-        _ = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+        mainInstance.Activated += OnAppInstanceActivated;
+        var activationArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 
         // Load settings
         await Settings.LoadAsync();
@@ -54,14 +86,43 @@ public partial class App : Application
         WebSocket = new WebSocketService(Settings, TokenService);
         Location = new LocationService(Webhook, Settings);
 
+        var initialProtocolUri =
+            activationArgs.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
+            activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs
+                ? protoArgs.Uri
+                : null;
+
         MainWindow = new MainWindow();
-        if (Settings.IsAuthenticated && Settings.Data.StartMinimized)
+
+        Uri? pendingProtocolUri;
+        bool pendingBringToFront;
+        lock (_activationLock)
+        {
+            _windowReady = true;
+            pendingProtocolUri = _pendingProtocolUri;
+            _pendingProtocolUri = null;
+            pendingBringToFront = _pendingBringToFront;
+            _pendingBringToFront = false;
+        }
+
+        var shouldShowWindow = initialProtocolUri != null || pendingProtocolUri != null || pendingBringToFront;
+        if (!shouldShowWindow && Settings.IsAuthenticated && Settings.Data.StartMinimized)
         {
             MainWindow.EnsureTrayIconCreated();
         }
         else
         {
             MainWindow.Activate();
+        }
+
+        if (initialProtocolUri != null)
+        {
+            MainWindow.HandleProtocolUri(initialProtocolUri);
+        }
+
+        if (pendingProtocolUri != null)
+        {
+            MainWindow.HandleProtocolUri(pendingProtocolUri);
         }
 
         Notifications.FlushPendingNavigation();
@@ -76,9 +137,40 @@ public partial class App : Application
             return;
         }
 
-        MainWindow?.DispatcherQueue.TryEnqueue(() =>
+        if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
+            args.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs)
         {
-            MainWindow?.BringToFront();
-        });
+            MainWindow? window;
+            lock (_activationLock)
+            {
+                if (!_windowReady || MainWindow == null)
+                {
+                    _pendingProtocolUri = protoArgs.Uri;
+                    _pendingBringToFront = true;
+                    return;
+                }
+                window = MainWindow;
+            }
+
+            window.DispatcherQueue.TryEnqueue(() =>
+            {
+                window.BringToFront();
+                window.HandleProtocolUri(protoArgs.Uri);
+            });
+            return;
+        }
+
+        MainWindow? targetWindow;
+        lock (_activationLock)
+        {
+            if (!_windowReady || MainWindow == null)
+            {
+                _pendingBringToFront = true;
+                return;
+            }
+            targetWindow = MainWindow;
+        }
+
+        targetWindow.DispatcherQueue.TryEnqueue(targetWindow.BringToFront);
     }
 }
