@@ -13,6 +13,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly AppWindow _appWindow;
     private bool _isExiting;
+    private int _reRegistering;
 
     public ICommand ShowWindowCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
@@ -35,6 +36,8 @@ public sealed partial class MainWindow : Window
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(1200, 800));
 
+        App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
+
         // Navigate to appropriate page
         var settings = App.Current.Settings;
         if (string.IsNullOrEmpty(settings.Data.ServerUrl) || string.IsNullOrEmpty(settings.Data.RefreshToken))
@@ -56,9 +59,19 @@ public sealed partial class MainWindow : Window
         var app = App.Current;
         try
         {
-            // Update device registration metadata on startup
-            if (app.Settings.IsRegistered)
+            // Re-register if authenticated but registration was cleared (e.g. after HTTP 410)
+            if (app.Settings.IsAuthenticated && !app.Settings.IsRegistered)
             {
+                var registered = await app.Registration.RegisterDeviceAsync();
+                if (!registered)
+                {
+                    DispatcherQueue.TryEnqueue(NavigateToSetup);
+                    return;
+                }
+            }
+            else if (app.Settings.IsRegistered)
+            {
+                // Update device registration metadata on startup
                 await app.Registration.UpdateRegistrationAsync();
             }
 
@@ -76,6 +89,38 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Background service error: {ex.Message}");
+        }
+    }
+
+    private async void OnRegistrationExpired()
+    {
+        if (Interlocked.CompareExchange(ref _reRegistering, 1, 0) != 0)
+            return;
+
+        try
+        {
+            var app = App.Current;
+            app.SensorManager.Reset();
+            app.Location.StopTracking();
+            await app.WebSocket.DisconnectAsync();
+
+            if (app.Settings.IsAuthenticated && await app.Registration.RegisterDeviceAsync())
+            {
+                await StartBackgroundServicesAsync();
+            }
+            else
+            {
+                DispatcherQueue.TryEnqueue(NavigateToSetup);
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Re-registration failed: {ex.Message}");
+            DispatcherQueue.TryEnqueue(NavigateToSetup);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _reRegistering, 0);
         }
     }
 

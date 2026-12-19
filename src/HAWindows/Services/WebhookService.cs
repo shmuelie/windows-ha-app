@@ -50,6 +50,7 @@ public sealed class WebhookService
 
     public async Task<string?> SendAsync(string type, object? data = null)
     {
+        var sentWebhookId = _settings.Data.WebhookId;
         var webhookUrls = GetWebhookUrls();
         if (webhookUrls.Count == 0) return null;
 
@@ -68,7 +69,7 @@ public sealed class WebhookService
 
                 if (response.StatusCode == HttpStatusCode.Gone)
                 {
-                    await HandleRegistrationDeletedAsync();
+                    await HandleRegistrationDeletedAsync(sentWebhookId);
                     throw new InvalidOperationException("Registration deleted (410). Re-register required.");
                 }
             }
@@ -93,13 +94,14 @@ public sealed class WebhookService
                 using var response = await _api.PostRawAsync(url, json);
                 if (response.IsSuccessStatusCode)
                 {
-                    _activeWebhookUrl = url;
+                    if (string.Equals(_settings.Data.WebhookId, sentWebhookId, StringComparison.Ordinal))
+                        _activeWebhookUrl = url;
                     return await response.Content.ReadAsStringAsync();
                 }
 
                 if (response.StatusCode == HttpStatusCode.Gone)
                 {
-                    await HandleRegistrationDeletedAsync();
+                    await HandleRegistrationDeletedAsync(sentWebhookId);
                     throw new InvalidOperationException("Registration deleted (410). Re-register required.");
                 }
             }
@@ -112,8 +114,15 @@ public sealed class WebhookService
         return null;
     }
 
-    private async Task HandleRegistrationDeletedAsync()
+    private async Task HandleRegistrationDeletedAsync(string? expiredWebhookId)
     {
+        // Ignore stale 410 responses if a newer registration has already replaced the webhook ID
+        if (string.IsNullOrEmpty(expiredWebhookId) ||
+            !string.Equals(_settings.Data.WebhookId, expiredWebhookId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         _activeWebhookUrl = null;
         _settings.Data.WebhookId = null;
         _settings.Data.WebhookSecret = null;

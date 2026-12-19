@@ -12,6 +12,7 @@ public sealed class WebSocketService : IDisposable
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private ClientWebSocket? _ws;
     private CancellationTokenSource? _cts;
     private long _connectionGeneration;
@@ -58,35 +59,50 @@ public sealed class WebSocketService : IDisposable
         return builder.Uri;
     }
 
-    public async Task ConnectAsync()
+    public Task ConnectAsync() => ConnectInternalAsync(expectedGeneration: null);
+
+    private async Task ConnectInternalAsync(long? expectedGeneration)
     {
-        var wsUri = BuildWebSocketUri(_settings.Data.ServerUrl);
-        if (wsUri == null) return;
-
-        // Disconnect any existing connection first
-        await DisconnectAsync();
-
-        _intentionalDisconnect = false;
-        var generation = Interlocked.Increment(ref _connectionGeneration);
-        var cts = new CancellationTokenSource();
-        var ws = new ClientWebSocket();
-        _cts = cts;
-        _ws = ws;
-
+        await _lifecycleLock.WaitAsync();
         try
         {
-            await ws.ConnectAsync(wsUri, cts.Token);
-            _ = ReceiveLoopAsync(ws, cts.Token, generation);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"WebSocket connect failed: {ex.Message}");
-            ConnectionStateChanged?.Invoke(false);
-            if (!_intentionalDisconnect && !cts.IsCancellationRequested &&
-                Interlocked.Read(ref _connectionGeneration) == generation)
+            if (expectedGeneration.HasValue &&
+                (_intentionalDisconnect || Interlocked.Read(ref _connectionGeneration) != expectedGeneration.Value))
             {
-                _ = ReconnectAfterDelayAsync(generation, cts.Token);
+                return;
             }
+
+            var wsUri = BuildWebSocketUri(_settings.Data.ServerUrl);
+            if (wsUri == null) return;
+
+            await DisconnectUnlockedAsync(intentional: false);
+
+            _intentionalDisconnect = false;
+            var generation = Interlocked.Increment(ref _connectionGeneration);
+            var cts = new CancellationTokenSource();
+            var ws = new ClientWebSocket();
+            _cts = cts;
+            _ws = ws;
+
+            try
+            {
+                await ws.ConnectAsync(wsUri, cts.Token);
+                _ = ReceiveLoopAsync(ws, cts.Token, generation);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WebSocket connect failed: {ex.Message}");
+                ConnectionStateChanged?.Invoke(false);
+                if (!_intentionalDisconnect && !cts.IsCancellationRequested &&
+                    Interlocked.Read(ref _connectionGeneration) == generation)
+                {
+                    _ = ReconnectAfterDelayAsync(generation, cts.Token);
+                }
+            }
+        }
+        finally
+        {
+            _lifecycleLock.Release();
         }
     }
 
@@ -293,12 +309,26 @@ public sealed class WebSocketService : IDisposable
             return;
         }
 
-        await ConnectAsync();
+        await ConnectInternalAsync(expectedGeneration: generation);
     }
 
     public async Task DisconnectAsync()
     {
-        _intentionalDisconnect = true;
+        await _lifecycleLock.WaitAsync();
+        try
+        {
+            await DisconnectUnlockedAsync(intentional: true);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    private async Task DisconnectUnlockedAsync(bool intentional)
+    {
+        if (intentional)
+            _intentionalDisconnect = true;
         Interlocked.Increment(ref _connectionGeneration);
 
         var cts = Interlocked.Exchange(ref _cts, null);
@@ -334,5 +364,6 @@ public sealed class WebSocketService : IDisposable
         Interlocked.Exchange(ref _cts, null)?.Cancel();
         Interlocked.Exchange(ref _ws, null)?.Dispose();
         _sendLock.Dispose();
+        _lifecycleLock.Dispose();
     }
 }
