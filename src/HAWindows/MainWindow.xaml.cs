@@ -235,6 +235,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public void EnsureTrayIconCreated()
+    {
+        TrayIcon.ForceCreate(enablesEfficiencyMode: false);
+    }
+
     public void BringToFront()
     {
         _appWindow.Show();

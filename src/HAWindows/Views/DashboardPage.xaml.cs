@@ -10,6 +10,7 @@ namespace HAWindows.Views;
 public sealed partial class DashboardPage : Page
 {
     private bool _initialized;
+    private string? _pendingPath;
 
     [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
     private static partial Regex ValidJsIdentifierRegex();
@@ -99,12 +100,21 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(baseUrl));
+        var pendingPath = Interlocked.Exchange(ref _pendingPath, null);
+        var targetUrl = !string.IsNullOrEmpty(pendingPath)
+            ? $"{baseUrl.TrimEnd('/')}{(pendingPath.StartsWith('/') ? pendingPath : "/" + pendingPath)}"
+            : baseUrl;
+
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(targetUrl));
     }
 
     public void NavigateToPath(string relativePath)
     {
-        if (DashboardWebView.CoreWebView2 == null) return;
+        if (DashboardWebView.CoreWebView2 == null)
+        {
+            _pendingPath = relativePath;
+            return;
+        }
         var baseUrl = ResolveDashboardBaseUrl();
         if (string.IsNullOrEmpty(baseUrl)) return;
 

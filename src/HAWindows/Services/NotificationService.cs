@@ -13,6 +13,8 @@ namespace HAWindows.Services;
 public sealed class NotificationService
 {
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private const int MaxCachedImages = 20;
+    private readonly SemaphoreSlim _deliveryLock = new(1, 1);
     private string? _pendingUrl;
 
     public NotificationService()
@@ -37,6 +39,19 @@ public sealed class NotificationService
     }
 
     public async Task ShowNotificationAsync(JsonElement eventData)
+    {
+        await _deliveryLock.WaitAsync();
+        try
+        {
+            await ShowNotificationCoreAsync(eventData);
+        }
+        finally
+        {
+            _deliveryLock.Release();
+        }
+    }
+
+    private async Task ShowNotificationCoreAsync(JsonElement eventData)
     {
         try
         {
@@ -244,10 +259,17 @@ public sealed class NotificationService
 
             var cacheDir = Path.Combine(Path.GetTempPath(), "HAWindows", "notifications");
             Directory.CreateDirectory(cacheDir);
+            PruneImageCache(cacheDir);
             var filePath = Path.Combine(cacheDir, $"{Guid.NewGuid():N}{ext}");
-            await using (var fs = File.Create(filePath))
+            try
             {
+                await using var fs = File.Create(filePath);
                 await resp.Content.CopyToAsync(fs);
+            }
+            catch
+            {
+                try { File.Delete(filePath); } catch { }
+                return null;
             }
             return new Uri(filePath);
         }
@@ -255,6 +277,26 @@ public sealed class NotificationService
         {
             return null;
         }
+    }
+
+    private static void PruneImageCache(string cacheDir)
+    {
+        try
+        {
+            var files = new DirectoryInfo(cacheDir)
+                .GetFiles()
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .ToList();
+            var cutoff = DateTime.UtcNow.AddHours(-24);
+            for (int i = 0; i < files.Count; i++)
+            {
+                if (i >= MaxCachedImages - 1 || files[i].LastWriteTimeUtc < cutoff)
+                {
+                    try { files[i].Delete(); } catch { }
+                }
+            }
+        }
+        catch { }
     }
 
     public void ShowSimpleNotification(string title, string message)
@@ -324,6 +366,11 @@ public sealed class NotificationService
     }
 
     private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
+    {
+        HandleActivatedArgs(args);
+    }
+
+    public void HandleActivatedArgs(AppNotificationActivatedEventArgs args)
     {
         // Handle click-to-navigate URL
         if (args.Arguments.TryGetValue("url", out var url) && !string.IsNullOrEmpty(url))

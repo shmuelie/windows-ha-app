@@ -27,19 +27,20 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Register AppNotificationManager BEFORE GetActivatedEventArgs so cold-start toast clicks fire NotificationInvoked
-        Notifications = new NotificationService();
-
-        // Single instance handling
-        var activationArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+        // Claim single-instance ownership before registering COM notification handlers
         var mainInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey("HAWindowsMain");
         if (!mainInstance.IsCurrent)
         {
-            await mainInstance.RedirectActivationToAsync(activationArgs);
+            var redirectArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+            await mainInstance.RedirectActivationToAsync(redirectArgs);
             Environment.Exit(0);
             return;
         }
         mainInstance.Activated += OnAppInstanceActivated;
+
+        // Register AppNotificationManager BEFORE GetActivatedEventArgs on the primary instance
+        Notifications = new NotificationService();
+        _ = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
 
         // Load settings
         await Settings.LoadAsync();
@@ -54,7 +55,11 @@ public partial class App : Application
         Location = new LocationService(Webhook, Settings);
 
         MainWindow = new MainWindow();
-        if (!(Settings.IsAuthenticated && Settings.Data.StartMinimized))
+        if (Settings.IsAuthenticated && Settings.Data.StartMinimized)
+        {
+            MainWindow.EnsureTrayIconCreated();
+        }
+        else
         {
             MainWindow.Activate();
         }
@@ -64,6 +69,13 @@ public partial class App : Application
 
     private void OnAppInstanceActivated(object? sender, Microsoft.Windows.AppLifecycle.AppActivationArguments args)
     {
+        if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.AppNotification &&
+            args.Data is Microsoft.Windows.AppNotifications.AppNotificationActivatedEventArgs notifArgs)
+        {
+            Notifications?.HandleActivatedArgs(notifArgs);
+            return;
+        }
+
         MainWindow?.DispatcherQueue.TryEnqueue(() =>
         {
             MainWindow?.BringToFront();
