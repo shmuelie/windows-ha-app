@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace HAWindows.Sensors;
 
-public sealed class CpuUsageSensor : ISensor
+public sealed class CpuUsageSensor : ISensor, IDisposable
 {
     private PerformanceCounter? _cpuCounter;
     private static readonly (string Name, string MaxClockMhz) ProcessorInfo = ReadProcessorInfo();
@@ -17,19 +17,25 @@ public sealed class CpuUsageSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             _cpuCounter ??= new PerformanceCounter("Processor Information", "% Processor Utility", "_Total");
             // First call always returns 0, subsequent calls return actual value
             var value = _cpuCounter.NextValue();
-            return Task.FromResult<object>(Math.Clamp((int)value, 0, 100));
+            return Task.FromResult<object?>(Math.Clamp((int)value, 0, 100));
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
+    }
+
+    public void Dispose()
+    {
+        _cpuCounter?.Dispose();
+        _cpuCounter = null;
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()

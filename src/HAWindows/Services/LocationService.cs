@@ -42,8 +42,11 @@ public sealed class LocationService
         _geolocator.StatusChanged += OnStatusChanged;
 
         // Also do periodic updates
-        _periodicTimer = new Timer(async _ => await SendCurrentLocationAsync(),
-            null, TimeSpan.Zero, TimeSpan.FromMinutes(5));
+        _periodicTimer = new Timer(async _ =>
+        {
+            try { await SendCurrentLocationAsync(); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Location timer error: {ex.Message}"); }
+        }, null, TimeSpan.Zero, TimeSpan.FromMinutes(5));
 
         IsTracking = true;
         return true;
@@ -90,17 +93,26 @@ public sealed class LocationService
 
     private async Task SendLocationUpdateAsync(Geoposition position)
     {
+        if (!_settings.IsRegistered) return;
+
         try
         {
             var coord = position.Coordinate;
+            var lat = coord.Point.Position.Latitude;
+            var lon = coord.Point.Position.Longitude;
+            if (!double.IsFinite(lat) || !double.IsFinite(lon)) return;
+
+            var alt = coord.Point.Position.Altitude;
             var data = new LocationUpdateData
             {
-                Gps = [coord.Point.Position.Latitude, coord.Point.Position.Longitude],
-                GpsAccuracy = (int)coord.Accuracy,
-                Altitude = coord.Point.Position.Altitude > 0 ? (int)coord.Point.Position.Altitude : null,
-                Speed = coord.Speed.HasValue ? (int)coord.Speed.Value : null,
-                Course = coord.Heading.HasValue ? (int)coord.Heading.Value : null,
-                VerticalAccuracy = coord.AltitudeAccuracy.HasValue ? (int)coord.AltitudeAccuracy.Value : null,
+                Gps = [lat, lon],
+                GpsAccuracy = SafeToInt(coord.Accuracy),
+                Altitude = (coord.AltitudeAccuracy.HasValue || (double.IsFinite(alt) && alt != 0))
+                    ? SafeToInt(alt)
+                    : null,
+                Speed = SafeToInt(coord.Speed),
+                Course = SafeToInt(coord.Heading),
+                VerticalAccuracy = SafeToInt(coord.AltitudeAccuracy),
             };
 
             await _webhook.UpdateLocationAsync(data);
@@ -109,5 +121,17 @@ public sealed class LocationService
         {
             System.Diagnostics.Debug.WriteLine($"Failed to send location: {ex.Message}");
         }
+    }
+
+    internal static int? SafeToInt(double? value)
+    {
+        if (!value.HasValue || !double.IsFinite(value.Value))
+            return null;
+
+        var rounded = Math.Round(value.Value);
+        if (rounded < int.MinValue || rounded > int.MaxValue)
+            return null;
+
+        return (int)rounded;
     }
 }

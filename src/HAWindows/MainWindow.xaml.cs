@@ -189,12 +189,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool _cleanedUp;
+
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (!_isExiting && App.Current.Settings.Data.MinimizeToTray)
         {
             args.Cancel = true;
             _appWindow.Hide();
+            return;
+        }
+
+        if (!_cleanedUp)
+        {
+            args.Cancel = true;
+            _ = ShutdownAndCloseAsync();
         }
     }
 
@@ -204,16 +213,33 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
-    private async void ExitApp()
+    private void ExitApp()
     {
         _isExiting = true;
+        _ = ShutdownAndCloseAsync();
+    }
+
+    private async Task ShutdownAndCloseAsync()
+    {
+        if (_cleanedUp) return;
+        _cleanedUp = true;
+        _isExiting = true;
+
+        App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
+        if (ContentFrame.Content is DashboardPage dashboardPage)
+        {
+            dashboardPage.CleanupWebView();
+        }
         TrayIcon.Dispose();
-        App.Current.SensorManager?.StopPeriodicUpdates();
+        App.Current.SensorManager?.Dispose();
         App.Current.Location?.StopTracking();
         if (App.Current.WebSocket is { } ws)
         {
             try { await ws.DisconnectAsync(); } catch { }
+            ws.Dispose();
         }
+        App.Current.TokenService?.Dispose();
+        App.Current.HaApi?.Dispose();
         Close();
     }
 

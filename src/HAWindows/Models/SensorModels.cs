@@ -14,7 +14,8 @@ public sealed class SensorRegistration
     public string Type { get; set; } = "sensor";
 
     [JsonPropertyName("state")]
-    public object State { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public object? State { get; set; } = "";
 
     [JsonPropertyName("icon")]
     public string? Icon { get; set; }
@@ -47,7 +48,8 @@ public sealed class SensorUpdate
     public string Type { get; set; } = "sensor";
 
     [JsonPropertyName("state")]
-    public object State { get; set; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public object? State { get; set; } = "";
 
     [JsonPropertyName("icon")]
     public string? Icon { get; set; }

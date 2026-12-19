@@ -206,10 +206,11 @@ public sealed class NotificationService
                 if (App.Current.MainWindow is MainWindow mw)
                 {
                     mw.BringToFront();
-                    // Open external URLs in browser, HA paths in dashboard
-                    if (url.StartsWith("http://") || url.StartsWith("https://"))
+                    // Open external URLs in browser safely
+                    if (Uri.TryCreate(url, UriKind.Absolute, out var targetUri) &&
+                        targetUri.Scheme is "http" or "https")
                     {
-                        _ = Windows.System.Launcher.LaunchUriAsync(new Uri(url));
+                        _ = Windows.System.Launcher.LaunchUriAsync(targetUri);
                     }
                 }
             });

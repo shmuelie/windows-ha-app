@@ -36,26 +36,33 @@ public class SensorFallbackTests
     }
 
     [Fact]
-    public async Task AllSensors_GetRegistrationAsync_ProducesNonNullState()
+    public async Task AllSensors_GetRegistrationAsync_ProducesValidState()
     {
         var sensors = CreateAllSensors();
 
         foreach (ISensor sensor in sensors)
         {
             var reg = await sensor.GetRegistrationAsync();
-            Assert.NotNull(reg.State);
+            // Numeric measurement sensors may legitimately return null when hardware/value is unavailable
+            if (sensor.StateClass == null)
+                Assert.NotNull(reg.State);
+            else
+                Assert.True(reg.State is null or int or double, $"Unexpected numeric sensor state for {sensor.UniqueId}: {reg.State}");
         }
     }
 
     [Fact]
-    public async Task AllSensors_GetUpdateAsync_ProducesNonNullState()
+    public async Task AllSensors_GetUpdateAsync_ProducesValidState()
     {
         var sensors = CreateAllSensors();
 
         foreach (ISensor sensor in sensors)
         {
             var update = await sensor.GetUpdateAsync();
-            Assert.NotNull(update.State);
+            if (sensor.StateClass == null)
+                Assert.NotNull(update.State);
+            else
+                Assert.True(update.State is null or int or double, $"Unexpected numeric sensor state for {sensor.UniqueId}: {update.State}");
         }
     }
 
@@ -124,33 +131,33 @@ public class SensorFallbackTests
     // --- Individual sensor state type verification ---
 
     [Fact]
-    public async Task BatteryLevelSensor_ReturnsIntOrUnknown()
+    public async Task BatteryLevelSensor_ReturnsIntOrNull()
     {
         var sensor = new BatteryLevelSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.True(state is int or string,
-            $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        Assert.True(state is int or null,
+            $"Expected int or null, got {state?.GetType().Name}: {state}");
     }
 
     [Fact]
-    public async Task StorageFreeSensor_ReturnsDoubleOrUnknown()
+    public async Task StorageFreeSensor_ReturnsDoubleOrNull()
     {
         var sensor = new StorageFreeSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.True(state is double or string,
-            $"Expected double or 'unknown' string, got {state.GetType().Name}: {state}");
+        Assert.True(state is double or null,
+            $"Expected double or null, got {state?.GetType().Name}: {state}");
     }
 
     [Fact]
-    public async Task MemoryUsageSensor_ReturnsIntOrUnknown()
+    public async Task MemoryUsageSensor_ReturnsIntOrNull()
     {
         var sensor = new MemoryUsageSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.True(state is int or string,
-            $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        Assert.True(state is int or null,
+            $"Expected int or null, got {state?.GetType().Name}: {state}");
     }
 
     [Fact]
@@ -163,13 +170,13 @@ public class SensorFallbackTests
     }
 
     [Fact]
-    public async Task AudioVolumeSensor_ReturnsIntOrUnknown()
+    public async Task AudioVolumeSensor_ReturnsIntOrNull()
     {
         var sensor = new AudioVolumeSensor();
         var state = await sensor.GetStateAsync();
 
-        Assert.True(state is int or string,
-            $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        Assert.True(state is int or null,
+            $"Expected int or null, got {state?.GetType().Name}: {state}");
         if (state is int v)
             Assert.InRange(v, 0, 100);
     }
@@ -264,7 +271,7 @@ public class SensorFallbackTests
         var sensor = new ScreenStateSensor();
         var state = await sensor.GetStateAsync();
 
-        var value = state.ToString();
+        var value = state?.ToString();
         Assert.Contains(value, new[] { "locked", "on", "unknown" });
     }
 
@@ -274,7 +281,7 @@ public class SensorFallbackTests
         var sensor = new PowerSourceSensor();
         var state = await sensor.GetStateAsync();
 
-        var value = state.ToString();
+        var value = state?.ToString();
         Assert.Contains(value, new[] { "ac", "battery", "unknown" });
     }
 
@@ -355,7 +362,7 @@ public class SensorFallbackTests
         var sensor = new SystemThemeSensor();
         var state = await sensor.GetStateAsync();
 
-        var value = state.ToString();
+        var value = state?.ToString();
         Assert.Contains(value, new[] { "light", "dark", "unknown" });
     }
 

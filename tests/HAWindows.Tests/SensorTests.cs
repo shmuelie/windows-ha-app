@@ -74,7 +74,7 @@ public class SensorTests
         var sensor = new NetworkTypeSensor();
         var state = await sensor.GetStateAsync();
 
-        var value = state.ToString();
+        var value = state?.ToString();
         Assert.Contains(value, new[] { "wifi", "ethernet", "cellular", "disconnected" });
     }
 
@@ -185,19 +185,19 @@ public class SensorTests
         var sensor = new BatteryStateSensor();
         var state = await sensor.GetStateAsync();
 
-        var value = state.ToString();
+        var value = state?.ToString();
         Assert.Contains(value, new[] { "charging", "discharging", "full", "not_present", "unknown" });
     }
 
     [Fact]
     public async Task CpuUsageSensor_ReturnsBoundedValue()
     {
-        var sensor = new CpuUsageSensor();
+        using var sensor = new CpuUsageSensor();
         var state = await sensor.GetStateAsync();
 
-        // PerformanceCounter may return "unknown" if unavailable
-        Assert.True(state is int or string,
-            $"Expected int or 'unknown' string, got {state.GetType().Name}: {state}");
+        // PerformanceCounter may return null if unavailable
+        Assert.True(state is int or null,
+            $"Expected int or null, got {state?.GetType().Name}: {state}");
         if (state is int value)
         {
             Assert.InRange(value, 0, 100);

@@ -31,8 +31,8 @@ public interface ISensor
     /// <summary>Entity category (diagnostic, config, or null).</summary>
     string? EntityCategory { get; }
 
-    /// <summary>Reads the current sensor state.</summary>
-    Task<object> GetStateAsync();
+    /// <summary>Reads the current sensor state (null indicates unknown for numeric sensors).</summary>
+    Task<object?> GetStateAsync();
 
     /// <summary>Gets additional attributes for the sensor.</summary>
     Task<Dictionary<string, object>?> GetAttributesAsync();

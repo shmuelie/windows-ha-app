@@ -17,15 +17,15 @@ public sealed class MicrophoneInUseSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
-            return Task.FromResult<object>(IsDeviceInUse("microphone"));
+            return Task.FromResult<object?>(IsDeviceInUse("microphone"));
         }
         catch
         {
-            return Task.FromResult<object>(false);
+            return Task.FromResult<object?>(false);
         }
     }
 
@@ -99,15 +99,15 @@ public sealed class CameraInUseSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
-            return Task.FromResult<object>(MicrophoneInUseSensor.IsDeviceInUse("webcam"));
+            return Task.FromResult<object?>(MicrophoneInUseSensor.IsDeviceInUse("webcam"));
         }
         catch
         {
-            return Task.FromResult<object>(false);
+            return Task.FromResult<object?>(false);
         }
     }
 

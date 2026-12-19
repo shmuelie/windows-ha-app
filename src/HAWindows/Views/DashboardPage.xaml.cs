@@ -17,6 +17,7 @@ public sealed partial class DashboardPage : Page
     public DashboardPage()
     {
         this.InitializeComponent();
+        this.NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Required;
     }
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
@@ -29,6 +30,18 @@ public sealed partial class DashboardPage : Page
 
     private void Page_Unloaded(object sender, RoutedEventArgs e)
     {
+    }
+
+    public void CleanupWebView()
+    {
+        if (DashboardWebView.CoreWebView2 is { } core)
+        {
+            core.NavigationCompleted -= OnNavigationCompleted;
+            core.NewWindowRequested -= OnNewWindowRequested;
+            core.WebMessageReceived -= OnWebMessageReceived;
+        }
+        DashboardWebView.Close();
+        _initialized = false;
     }
 
     private async Task InitializeWebViewAsync()

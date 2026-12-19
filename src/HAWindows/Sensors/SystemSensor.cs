@@ -14,20 +14,22 @@ public sealed class ActiveWindowSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero) return Task.FromResult<object>("unknown");
+            if (hwnd == IntPtr.Zero) return Task.FromResult<object?>("unknown");
 
             GetWindowThreadProcessId(hwnd, out uint pid);
-            var process = Process.GetProcessById((int)pid);
-            return Task.FromResult<object>(process.ProcessName);
+            if (pid == 0) return Task.FromResult<object?>("unknown");
+
+            using var process = Process.GetProcessById((int)pid);
+            return Task.FromResult<object?>(process.ProcessName);
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>("unknown");
         }
     }
 
@@ -42,11 +44,14 @@ public sealed class ActiveWindowSensor : ISensor
             if (titleLength > 0)
             {
                 var title = new char[titleLength + 1];
-                GetWindowText(hwnd, title, title.Length);
-                return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
+                var copied = GetWindowText(hwnd, title, title.Length);
+                if (copied > 0)
                 {
-                    ["window_title"] = new string(title, 0, titleLength),
-                });
+                    return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
+                    {
+                        ["window_title"] = new string(title, 0, copied),
+                    });
+                }
             }
         }
         catch { }
@@ -68,6 +73,8 @@ public sealed class ActiveWindowSensor : ISensor
 
 public sealed class ScreenStateSensor : ISensor
 {
+    private const uint DESKTOP_READOBJECTS = 0x0001;
+
     public string UniqueId => "screen_state";
     public string Name => "Screen State";
     public string SensorType => "sensor";
@@ -77,17 +84,16 @@ public sealed class ScreenStateSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var isLocked = IsWorkstationLocked();
-            if (isLocked) return Task.FromResult<object>("locked");
-            return Task.FromResult<object>("on");
+            return Task.FromResult<object?>(isLocked ? "locked" : "on");
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>("unknown");
         }
     }
 
@@ -96,7 +102,7 @@ public sealed class ScreenStateSensor : ISensor
 
     private static bool IsWorkstationLocked()
     {
-        var desktop = OpenInputDesktop(0, false, 0x0100);
+        var desktop = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
         if (desktop == IntPtr.Zero) return true;
         CloseDesktop(desktop);
         return false;

@@ -435,4 +435,14 @@ public class ModelSerializationTests
         Assert.Equal("mobile_app_notification_action", doc.RootElement.GetProperty("data").GetProperty("event_type").GetString());
         Assert.Equal("ACK_ALARM", doc.RootElement.GetProperty("data").GetProperty("event_data").GetProperty("action").GetString());
     }
+
+    [Fact]
+    public void AppJsonContext_Serializes_NullNumericSensorStateExplicitly()
+    {
+        var update = new SensorUpdate { UniqueId = "wifi_signal", Type = "sensor", State = null };
+        var json = JsonSerializer.Serialize(update, AppJsonContext.Default.SensorUpdate);
+        using var doc = JsonDocument.Parse(json);
+        Assert.True(doc.RootElement.TryGetProperty("state", out var stateProp));
+        Assert.Equal(JsonValueKind.Null, stateProp.ValueKind);
+    }
 }

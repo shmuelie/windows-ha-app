@@ -14,46 +14,57 @@ public sealed class NetworkTypeSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        var profile = NetworkInformation.GetInternetConnectionProfile();
-        if (profile == null) return Task.FromResult<object>("disconnected");
+        try
+        {
+            var profile = NetworkInformation.GetInternetConnectionProfile();
+            if (profile == null) return Task.FromResult<object?>("disconnected");
 
-        if (profile.IsWlanConnectionProfile)
-            return Task.FromResult<object>("wifi");
-        if (profile.IsWwanConnectionProfile)
-            return Task.FromResult<object>("cellular");
+            if (profile.IsWlanConnectionProfile)
+                return Task.FromResult<object?>("wifi");
+            if (profile.IsWwanConnectionProfile)
+                return Task.FromResult<object?>("cellular");
 
-        return Task.FromResult<object>("ethernet");
+            return Task.FromResult<object?>("ethernet");
+        }
+        catch
+        {
+            return Task.FromResult<object?>("unknown");
+        }
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
     {
         var attrs = new Dictionary<string, object>();
-        var profile = NetworkInformation.GetInternetConnectionProfile();
-
-        if (profile != null)
+        try
         {
-            attrs["network_name"] = profile.ProfileName;
+            var profile = NetworkInformation.GetInternetConnectionProfile();
 
-            var level = profile.GetNetworkConnectivityLevel();
-            attrs["connectivity_level"] = level.ToString();
-
-            try
+            if (profile != null)
             {
-                var hostnames = NetworkInformation.GetHostNames();
-                foreach (var host in hostnames)
+                attrs["network_name"] = profile.ProfileName;
+
+                var level = profile.GetNetworkConnectivityLevel();
+                attrs["connectivity_level"] = level.ToString();
+
+                try
                 {
-                    if (host.IPInformation?.NetworkAdapter?.NetworkAdapterId ==
-                        profile.NetworkAdapter?.NetworkAdapterId)
+                    var hostnames = NetworkInformation.GetHostNames();
+                    foreach (var host in hostnames)
                     {
-                        attrs["ip_address"] = host.CanonicalName;
-                        break;
+                        if (host.IPInformation?.NetworkAdapter?.NetworkAdapterId ==
+                            profile.NetworkAdapter?.NetworkAdapterId)
+                        {
+                            attrs["ip_address"] = host.CanonicalName;
+                            break;
+                        }
                     }
                 }
+                catch { }
             }
-            catch { }
         }
+        catch { }
 
         return Task.FromResult<Dictionary<string, object>?>(attrs.Count > 0 ? attrs : null);
     }
@@ -70,14 +81,20 @@ public sealed class WifiSsidSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        var profile = NetworkInformation.GetInternetConnectionProfile();
-        if (profile?.IsWlanConnectionProfile == true)
+        try
         {
-            return Task.FromResult<object>(profile.WlanConnectionProfileDetails.GetConnectedSsid());
+            var profile = NetworkInformation.GetInternetConnectionProfile();
+            if (profile?.IsWlanConnectionProfile == true)
+            {
+                var ssid = profile.WlanConnectionProfileDetails?.GetConnectedSsid();
+                if (!string.IsNullOrEmpty(ssid))
+                    return Task.FromResult<object?>(ssid);
+            }
         }
-        return Task.FromResult<object>("not_connected");
+        catch { }
+        return Task.FromResult<object?>("not_connected");
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
@@ -95,19 +112,23 @@ public sealed class WifiSignalSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        var profile = NetworkInformation.GetInternetConnectionProfile();
-        if (profile != null)
+        try
         {
-            var signal = profile.GetSignalBars();
-            if (signal.HasValue)
+            var profile = NetworkInformation.GetInternetConnectionProfile();
+            if (profile != null)
             {
-                // Convert bars (0-5) to percentage
-                return Task.FromResult<object>(Math.Clamp((int)(signal.Value * 20), 0, 100));
+                var signal = profile.GetSignalBars();
+                if (signal.HasValue)
+                {
+                    // Convert bars (0-5) to percentage
+                    return Task.FromResult<object?>(Math.Clamp((int)(signal.Value * 20), 0, 100));
+                }
             }
         }
-        return Task.FromResult<object>("unknown");
+        catch { }
+        return Task.FromResult<object?>(null);
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
