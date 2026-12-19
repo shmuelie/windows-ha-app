@@ -72,10 +72,12 @@ public sealed class SensorManager
             {
                 var reg = await sensor.GetRegistrationAsync();
                 reg.Disabled = !enabled;
-                await _webhook.RegisterSensorAsync(reg);
-                lock (_registeredSensors)
+                if (await _webhook.RegisterSensorAsync(reg))
                 {
-                    _registeredSensors.Add(sensor.UniqueId);
+                    lock (_registeredSensors)
+                    {
+                        _registeredSensors.Add(sensor.UniqueId);
+                    }
                 }
             }
             catch { }
@@ -102,10 +104,12 @@ public sealed class SensorManager
                 try
                 {
                     var registration = await sensor.GetRegistrationAsync();
-                    await _webhook.RegisterSensorAsync(registration);
-                    lock (_registeredSensors)
+                    if (await _webhook.RegisterSensorAsync(registration))
                     {
-                        _registeredSensors.Add(sensor.UniqueId);
+                        lock (_registeredSensors)
+                        {
+                            _registeredSensors.Add(sensor.UniqueId);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -222,7 +226,9 @@ public sealed class SensorManager
                     try
                     {
                         var reg = await sensor.GetRegistrationAsync();
-                        await _webhook.RegisterSensorAsync(reg);
+                        if (!await _webhook.RegisterSensorAsync(reg))
+                            continue;
+
                         lock (_registeredSensors)
                         {
                             _registeredSensors.Add(sensor.UniqueId);

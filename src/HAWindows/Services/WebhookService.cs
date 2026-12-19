@@ -108,9 +108,9 @@ public sealed class WebhookService
         }
     }
 
-    public async Task RegisterSensorAsync(SensorRegistration sensor)
+    public async Task<bool> RegisterSensorAsync(SensorRegistration sensor)
     {
-        await SendAsync("register_sensor", sensor);
+        return await SendAsync("register_sensor", sensor) != null;
     }
 
     public async Task<Dictionary<string, SensorUpdateResult>?> UpdateSensorsAsync(IEnumerable<SensorUpdate> updates)
