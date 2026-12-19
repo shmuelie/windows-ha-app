@@ -31,6 +31,11 @@ namespace HAWindows;
 [JsonSerializable(typeof(WebSocketAuthMessage))]
 [JsonSerializable(typeof(WebSocketSubscribeMessage))]
 [JsonSerializable(typeof(WebSocketConfirmMessage))]
+[JsonSerializable(typeof(ExternalAuthTokenPayload))]
+[JsonSerializable(typeof(ExternalBusConfigResponse))]
+[JsonSerializable(typeof(ExternalBusConfigResult))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(string[]))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -84,4 +89,40 @@ public sealed class WebSocketConfirmMessage
 
     [JsonPropertyName("confirm_id")]
     public string ConfirmId { get; set; } = "";
+}
+
+public sealed class ExternalAuthTokenPayload
+{
+    [JsonPropertyName("access_token")]
+    public string AccessToken { get; set; } = "";
+
+    [JsonPropertyName("expires_in")]
+    public int ExpiresIn { get; set; }
+}
+
+public sealed class ExternalBusConfigResponse
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "result";
+
+    [JsonPropertyName("success")]
+    public bool Success { get; set; } = true;
+
+    [JsonPropertyName("result")]
+    public ExternalBusConfigResult Result { get; set; } = new();
+}
+
+public sealed class ExternalBusConfigResult
+{
+    [JsonPropertyName("hasSettingsScreen")]
+    public bool HasSettingsScreen { get; set; } = true;
+
+    [JsonPropertyName("canWriteTag")]
+    public bool CanWriteTag { get; set; }
+
+    [JsonPropertyName("hasExoPlayer")]
+    public bool HasExoPlayer { get; set; }
 }

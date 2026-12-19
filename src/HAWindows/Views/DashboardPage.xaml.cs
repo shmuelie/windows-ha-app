@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
@@ -8,6 +10,9 @@ namespace HAWindows.Views;
 public sealed partial class DashboardPage : Page
 {
     private bool _initialized;
+
+    [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
+    private static partial Regex ValidJsIdentifierRegex();
 
     public DashboardPage()
     {
@@ -31,7 +36,14 @@ public sealed partial class DashboardPage : Page
         try
         {
             await DashboardWebView.EnsureCoreWebView2Async();
-            ConfigureWebView();
+            if (DashboardWebView.CoreWebView2 == null)
+            {
+                LoadingOverlay.Visibility = Visibility.Collapsed;
+                UpdateConnectionStatus("WebView2 Runtime unavailable");
+                return;
+            }
+
+            await ConfigureWebViewAsync();
             await NavigateToDashboardAsync();
         }
         catch (Exception ex)
@@ -41,7 +53,7 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private void ConfigureWebView()
+    private async Task ConfigureWebViewAsync()
     {
         var settings = DashboardWebView.CoreWebView2.Settings;
         settings.IsStatusBarEnabled = false;
@@ -53,7 +65,7 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
-        _ = DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(GetInjectionScript());
+        await DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(GetInjectionScript());
     }
 
     private async Task NavigateToDashboardAsync()
@@ -72,7 +84,63 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        DashboardWebView.CoreWebView2.Navigate(serverUrl);
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(serverUrl));
+    }
+
+    internal static string BuildDashboardUrl(string serverUrl)
+    {
+        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri))
+            return serverUrl;
+
+        var builder = new UriBuilder(uri);
+        var query = builder.Query.TrimStart('?');
+        if (!query.Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Any(p => p.Equals("external_auth=1", StringComparison.OrdinalIgnoreCase)))
+        {
+            builder.Query = string.IsNullOrEmpty(query) ? "external_auth=1" : $"{query}&external_auth=1";
+        }
+
+        return builder.Uri.AbsoluteUri;
+    }
+
+    private string[] GetTrustedOrigins()
+    {
+        var origins = new List<string>();
+        AddOriginIfValid(origins, App.Current.Settings.Data.ServerUrl);
+        AddOriginIfValid(origins, App.Current.Settings.Data.RemoteUiUrl);
+        return origins.ToArray();
+    }
+
+    private static void AddOriginIfValid(List<string> origins, string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
+        if (uri.Scheme is not ("http" or "https")) return;
+        var origin = uri.IsDefaultPort
+            ? $"{uri.Scheme}://{uri.Host}"
+            : $"{uri.Scheme}://{uri.Host}:{uri.Port}";
+        if (!origins.Contains(origin, StringComparer.OrdinalIgnoreCase))
+            origins.Add(origin);
+    }
+
+    private bool IsTrustedHaOrigin(string? candidateUrl)
+    {
+        if (!Uri.TryCreate(candidateUrl, UriKind.Absolute, out var candidate))
+            return false;
+        if (candidate.Scheme is not ("http" or "https"))
+            return false;
+
+        foreach (var configured in new[] { App.Current.Settings.Data.ServerUrl, App.Current.Settings.Data.RemoteUiUrl })
+        {
+            if (Uri.TryCreate(configured, UriKind.Absolute, out var allowed) &&
+                string.Equals(candidate.Scheme, allowed.Scheme, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(candidate.Host, allowed.Host, StringComparison.OrdinalIgnoreCase) &&
+                candidate.Port == allowed.Port)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
@@ -82,7 +150,6 @@ public sealed partial class DashboardPage : Page
         if (args.IsSuccess)
         {
             UpdateConnectionStatus("Connected");
-            _ = InjectExternalAuthAsync();
         }
         else
         {
@@ -90,57 +157,32 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private static string EscapeJsString(string value)
+    private async Task ProvideExternalAuthAsync(string callback, bool force)
     {
-        return value
-            .Replace("\\", "\\\\")
-            .Replace("'", "\\'")
-            .Replace("\n", "\\n")
-            .Replace("\r", "\\r");
-    }
+        if (!ValidJsIdentifierRegex().IsMatch(callback)) return;
+        if (DashboardWebView.CoreWebView2 == null || !IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
 
-    private async Task InjectExternalAuthAsync()
-    {
-        var token = await App.Current.TokenService.GetAccessTokenAsync();
-        if (string.IsNullOrEmpty(token)) return;
+        var token = await App.Current.TokenService.GetAccessTokenAsync(forceRefresh: force);
 
-        var escapedToken = EscapeJsString(token);
-        var escapedUrl = EscapeJsString(App.Current.Settings.Data.ServerUrl ?? "");
+        // Re-check origin after async token refresh in case navigation occurred
+        if (DashboardWebView.CoreWebView2 == null || !IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
 
-        var script = $@"
-            if (!window.hassConnection) {{
-                localStorage.setItem('hassUrl', '{escapedUrl}');
-
-                if (window._externalAuthResolve) {{
-                    window._externalAuthResolve({{
-                        access_token: '{escapedToken}',
-                        expires_in: 1800
-                    }});
-                }}
-            }}
-        ";
-
-        try
+        string script;
+        var callbackJson = JsonSerializer.Serialize(callback, AppJsonContext.Default.String);
+        if (string.IsNullOrEmpty(token))
         {
-            await DashboardWebView.CoreWebView2.ExecuteScriptAsync(script);
+            script = $"if (typeof window[{callbackJson}] === 'function') window[{callbackJson}](false);";
         }
-        catch { }
-    }
-
-    private async Task ProvideExternalAuthAsync()
-    {
-        var token = await App.Current.TokenService.GetAccessTokenAsync();
-        if (string.IsNullOrEmpty(token)) return;
-
-        var escapedToken = EscapeJsString(token);
-        var script = $@"
-            if (window._externalAuthResolve) {{
-                window._externalAuthResolve({{
-                    access_token: '{escapedToken}',
-                    expires_in: 1800
-                }});
-            }}
-        ";
+        else
+        {
+            var payload = new ExternalAuthTokenPayload
+            {
+                AccessToken = token,
+                ExpiresIn = App.Current.TokenService.GetRemainingExpirySeconds(),
+            };
+            var payloadJson = JsonSerializer.Serialize(payload, AppJsonContext.Default.ExternalAuthTokenPayload);
+            script = $"if (typeof window[{callbackJson}] === 'function') window[{callbackJson}](true, {payloadJson});";
+        }
 
         try
         {
@@ -152,48 +194,92 @@ public sealed partial class DashboardPage : Page
     private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
     {
         args.Handled = true;
-        DashboardWebView.CoreWebView2.Navigate(args.Uri);
+        if (IsTrustedHaOrigin(args.Uri))
+        {
+            DashboardWebView.CoreWebView2.Navigate(args.Uri);
+            return;
+        }
+
+        if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var externalUri) &&
+            externalUri.Scheme is "http" or "https")
+        {
+            _ = Windows.System.Launcher.LaunchUriAsync(externalUri);
+        }
     }
 
     private async void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs args)
     {
         try
         {
+            if (!IsTrustedHaOrigin(sender.Source))
+                return;
+
             var message = args.TryGetWebMessageAsString();
             if (string.IsNullOrEmpty(message)) return;
 
-            using var doc = System.Text.Json.JsonDocument.Parse(message);
-            var type = doc.RootElement.GetProperty("type").GetString();
+            using var doc = JsonDocument.Parse(message);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return;
+            if (!doc.RootElement.TryGetProperty("type", out var typeProp)) return;
+            var type = typeProp.GetString();
 
             switch (type)
             {
+                case "getExternalAuth":
                 case "externalAuth":
-                    // HA frontend requesting a fresh token (initial or refresh)
-                    await ProvideExternalAuthAsync();
+                {
+                    var callback = doc.RootElement.TryGetProperty("callback", out var cbProp) && cbProp.ValueKind == JsonValueKind.String
+                        ? cbProp.GetString() ?? "externalAuthSetToken"
+                        : "externalAuthSetToken";
+                    var force = doc.RootElement.TryGetProperty("force", out var forceProp) && forceProp.ValueKind == JsonValueKind.True;
+                    await ProvideExternalAuthAsync(callback, force);
                     break;
+                }
 
                 case "revokeExternalAuth":
+                {
+                    var callback = doc.RootElement.TryGetProperty("callback", out var cbProp) && cbProp.ValueKind == JsonValueKind.String
+                        ? cbProp.GetString()
+                        : null;
+
+                    App.Current.SensorManager.Reset();
+                    App.Current.Location.StopTracking();
+                    await App.Current.WebSocket.DisconnectAsync();
                     await App.Current.TokenService.RevokeAsync();
+
+                    if (!string.IsNullOrEmpty(callback) && ValidJsIdentifierRegex().IsMatch(callback) &&
+                        DashboardWebView.CoreWebView2 != null && IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source))
+                    {
+                        try
+                        {
+                            var cbJson = JsonSerializer.Serialize(callback, AppJsonContext.Default.String);
+                            await DashboardWebView.CoreWebView2.ExecuteScriptAsync(
+                                $"if (typeof window[{cbJson}] === 'function') window[{cbJson}](true);");
+                        }
+                        catch { }
+                    }
+
                     if (App.Current.MainWindow is MainWindow mw)
                     {
                         mw.DispatcherQueue.TryEnqueue(mw.NavigateToSetup);
                     }
                     break;
+                }
 
                 case "config/get":
-                    await DashboardWebView.CoreWebView2.ExecuteScriptAsync($@"
-                        window.externalBus({{
-                            id: {doc.RootElement.GetProperty("id")},
-                            type: 'result',
-                            success: true,
-                            result: {{
-                                hasSettingsScreen: true,
-                                canWriteTag: false,
-                                hasExoPlayer: false
-                            }}
-                        }});
-                    ");
+                {
+                    if (!doc.RootElement.TryGetProperty("id", out var idProp) ||
+                        idProp.ValueKind != JsonValueKind.Number ||
+                        !idProp.TryGetInt64(out var msgId))
+                    {
+                        return;
+                    }
+
+                    var response = new ExternalBusConfigResponse { Id = msgId };
+                    var responseJson = JsonSerializer.Serialize(response, AppJsonContext.Default.ExternalBusConfigResponse);
+                    await DashboardWebView.CoreWebView2.ExecuteScriptAsync(
+                        $"if (typeof window.externalBus === 'function') window.externalBus({responseJson});");
                     break;
+                }
 
                 case "config_screen/show":
                     DispatcherQueue.TryEnqueue(() =>
@@ -211,31 +297,44 @@ public sealed partial class DashboardPage : Page
 
     private string GetInjectionScript()
     {
-        return @"
-            window.externalApp = {
-                getExternalAuth: function(options) {
-                    return new Promise(function(resolve, reject) {
-                        window._externalAuthResolve = resolve;
-                        window._externalAuthReject = reject;
-                        window.chrome.webview.postMessage(JSON.stringify({
-                            type: 'externalAuth',
-                            payload: options
-                        }));
-                    });
-                },
-                revokeExternalAuth: function() {
-                    return new Promise(function(resolve) {
-                        window.chrome.webview.postMessage(JSON.stringify({
-                            type: 'revokeExternalAuth'
-                        }));
-                        resolve();
-                    });
-                },
-                externalBus: function(msg) {
-                    window.chrome.webview.postMessage(JSON.stringify(msg));
+        var originsJson = JsonSerializer.Serialize(GetTrustedOrigins(), AppJsonContext.Default.StringArray);
+        return $$"""
+            (function() {
+                var allowedOrigins = {{originsJson}};
+                var currentOrigin = (window.location && window.location.origin || '').toLowerCase();
+                var isAllowed = allowedOrigins.some(function(o) { return o.toLowerCase() === currentOrigin; });
+                if (!isAllowed) return;
+
+                function parseOptions(options) {
+                    if (!options) return {};
+                    if (typeof options === 'string') {
+                        try { return JSON.parse(options); } catch (e) { return {}; }
+                    }
+                    return options;
                 }
-            };
-        ";
+
+                window.externalApp = {
+                    getExternalAuth: function(options) {
+                        var parsed = parseOptions(options);
+                        window.chrome.webview.postMessage(JSON.stringify({
+                            type: 'getExternalAuth',
+                            callback: parsed.callback || 'externalAuthSetToken',
+                            force: !!parsed.force
+                        }));
+                    },
+                    revokeExternalAuth: function(options) {
+                        var parsed = parseOptions(options);
+                        window.chrome.webview.postMessage(JSON.stringify({
+                            type: 'revokeExternalAuth',
+                            callback: parsed.callback || 'externalAuthRevokeToken'
+                        }));
+                    },
+                    externalBus: function(msg) {
+                        window.chrome.webview.postMessage(typeof msg === 'string' ? msg : JSON.stringify(msg));
+                    }
+                };
+            })();
+            """;
     }
 
     private void UpdateConnectionStatus(string status)

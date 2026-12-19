@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -8,7 +10,9 @@ namespace HAWindows.Views;
 
 public sealed partial class SetupPage : Page
 {
+    private static readonly Uri OAuthCallbackUri = new($"{TokenService.ClientId}/auth/callback");
     private string? _serverUrl;
+    private string? _oauthState;
 
     public SetupPage()
     {
@@ -86,22 +90,44 @@ public sealed partial class SetupPage : Page
         }
 
         var clientId = Uri.EscapeDataString(TokenService.ClientId);
-        var redirectUri = Uri.EscapeDataString($"{TokenService.ClientId}/auth/callback");
+        var redirectUri = Uri.EscapeDataString(OAuthCallbackUri.AbsoluteUri);
+        _oauthState = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var state = Uri.EscapeDataString(_oauthState);
 
-        var authUrl = $"{serverUrl}/auth/authorize?client_id={clientId}&redirect_uri={redirectUri}";
+        var authUrl = $"{serverUrl}/auth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}";
         AuthWebView.CoreWebView2.Navigate(authUrl);
     }
 
+    private static bool IsOAuthCallbackUri(Uri uri) =>
+        string.Equals(uri.Scheme, OAuthCallbackUri.Scheme, StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(uri.Host, OAuthCallbackUri.Host, StringComparison.OrdinalIgnoreCase) &&
+        uri.Port == OAuthCallbackUri.Port &&
+        string.Equals(uri.AbsolutePath.TrimEnd('/'), OAuthCallbackUri.AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
     private async void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
-        var uri = new Uri(args.Uri);
+        if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri))
+            return;
 
-        // Check if this is our redirect URI
-        if (args.Uri.StartsWith($"{TokenService.ClientId}/auth/callback", StringComparison.OrdinalIgnoreCase))
+        // Check if this is our exact redirect URI
+        if (IsOAuthCallbackUri(uri))
         {
             args.Cancel = true;
 
             var queryParams = ParseQueryString(uri.Query);
+            var returnedState = queryParams.GetValueOrDefault("state");
+            var expectedState = _oauthState;
+            _oauthState = null;
+
+            if (string.IsNullOrEmpty(expectedState) ||
+                string.IsNullOrEmpty(returnedState) ||
+                !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expectedState), Encoding.UTF8.GetBytes(returnedState)))
+            {
+                ShowError("Authentication failed: invalid or missing OAuth state parameter");
+                BackToServerEntry();
+                return;
+            }
+
             var code = queryParams.GetValueOrDefault("code");
 
             if (!string.IsNullOrEmpty(code) && _serverUrl != null)

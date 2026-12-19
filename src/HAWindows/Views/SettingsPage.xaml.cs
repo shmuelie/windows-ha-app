@@ -20,7 +20,7 @@ public sealed partial class SettingsPage : Page
 
         ServerUrlText.Text = data.ServerUrl ?? "Not connected";
         DeviceNameText.Text = data.DeviceName ?? Environment.MachineName;
-        WebhookIdText.Text = data.WebhookId ?? "Not registered";
+        WebhookIdText.Text = MaskSecret(data.WebhookId);
 
         MinimizeToTrayToggle.IsOn = data.MinimizeToTray;
         StartMinimizedToggle.IsOn = data.StartMinimized;
@@ -30,6 +30,13 @@ public sealed partial class SettingsPage : Page
         NotificationsToggle.IsOn = data.NotificationsEnabled;
 
         _loading = false;
+    }
+
+    private static string MaskSecret(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return "Not registered";
+        if (value.Length <= 4) return "••••";
+        return $"••••••{value[^4..]}";
     }
 
     private async void MinimizeToTrayToggle_Toggled(object sender, RoutedEventArgs e)
