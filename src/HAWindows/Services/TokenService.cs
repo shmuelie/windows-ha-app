@@ -7,17 +7,21 @@ namespace HAWindows.Services;
 /// <summary>
 /// Manages OAuth2 tokens: storage, refresh, and revocation.
 /// </summary>
-public sealed class TokenService
+public sealed class TokenService : IDisposable
 {
     private readonly SettingsService _settings;
+    private readonly HttpClient _httpClient;
     private DateTime _tokenExpiry = DateTime.MinValue;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     public const string ClientId = "https://github.com/shmuelie/windows-ha-app";
 
-    public TokenService(SettingsService settings)
+    public TokenService(SettingsService settings, HttpMessageHandler? handler = null)
     {
         _settings = settings;
+        _httpClient = handler != null
+            ? new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }
+            : new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
     }
 
     public async Task<string?> GetAccessTokenAsync(bool forceRefresh = false)
@@ -36,6 +40,13 @@ public sealed class TokenService
         return Math.Max(remaining, 1);
     }
 
+    private static DateTime ComputeTokenExpiry(int expiresIn)
+    {
+        if (expiresIn <= 0) return DateTime.MinValue;
+        var buffer = expiresIn > 30 ? 30 : 0;
+        return DateTime.UtcNow.AddSeconds(expiresIn - buffer);
+    }
+
     public async Task<string?> RefreshAccessTokenAsync(bool forceRefresh = false)
     {
         if (string.IsNullOrEmpty(_settings.Data.RefreshToken) || string.IsNullOrEmpty(_settings.Data.ServerUrl))
@@ -48,23 +59,25 @@ public sealed class TokenService
             if (!forceRefresh && !string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
                 return _settings.Data.AccessToken;
 
-            using var client = new HttpClient();
-            var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            var serverUrl = _settings.Data.ServerUrl.TrimEnd('/');
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = _settings.Data.RefreshToken,
                 ["client_id"] = ClientId,
             });
 
-            using var response = await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
+            using var response = await _httpClient.PostAsync($"{serverUrl}/auth/token", content);
             if (!response.IsSuccessStatusCode) return null;
 
             var json = await response.Content.ReadAsStringAsync();
             var tokenResponse = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
-            if (tokenResponse == null) return null;
+            if (tokenResponse == null || string.IsNullOrEmpty(tokenResponse.AccessToken)) return null;
 
             _settings.Data.AccessToken = tokenResponse.AccessToken;
-            _tokenExpiry = DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn - 30);
+            if (!string.IsNullOrEmpty(tokenResponse.RefreshToken))
+                _settings.Data.RefreshToken = tokenResponse.RefreshToken;
+            _tokenExpiry = ComputeTokenExpiry(tokenResponse.ExpiresIn);
 
             await _settings.SaveAsync();
             return tokenResponse.AccessToken;
@@ -81,25 +94,25 @@ public sealed class TokenService
 
     public async Task<TokenResponse?> ExchangeCodeAsync(string serverUrl, string code)
     {
-        using var client = new HttpClient();
-        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        var normalizedUrl = serverUrl.TrimEnd('/');
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
             ["client_id"] = ClientId,
         });
 
-        using var response = await client.PostAsync($"{serverUrl}/auth/token", content);
+        using var response = await _httpClient.PostAsync($"{normalizedUrl}/auth/token", content);
         if (!response.IsSuccessStatusCode) return null;
 
         var json = await response.Content.ReadAsStringAsync();
         var tokenResponse = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
         if (tokenResponse == null) return null;
 
-        _settings.Data.ServerUrl = serverUrl;
+        _settings.Data.ServerUrl = normalizedUrl;
         _settings.Data.AccessToken = tokenResponse.AccessToken;
         _settings.Data.RefreshToken = tokenResponse.RefreshToken ?? _settings.Data.RefreshToken;
-        _tokenExpiry = DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn - 30);
+        _tokenExpiry = ComputeTokenExpiry(tokenResponse.ExpiresIn);
 
         await _settings.SaveAsync();
         return tokenResponse;
@@ -107,22 +120,23 @@ public sealed class TokenService
 
     public async Task RevokeAsync()
     {
-        if (string.IsNullOrEmpty(_settings.Data.RefreshToken) || string.IsNullOrEmpty(_settings.Data.ServerUrl))
-            return;
-
-        try
+        if (!string.IsNullOrEmpty(_settings.Data.RefreshToken) && !string.IsNullOrEmpty(_settings.Data.ServerUrl))
         {
-            using var client = new HttpClient();
-            var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            try
             {
-                ["token"] = _settings.Data.RefreshToken,
-                ["action"] = "revoke",
-            });
+                var serverUrl = _settings.Data.ServerUrl.TrimEnd('/');
+                using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["token"] = _settings.Data.RefreshToken,
+                });
 
-            using var _ = await client.PostAsync($"{_settings.Data.ServerUrl}/auth/token", content);
+                using var _ = await _httpClient.PostAsync($"{serverUrl}/auth/revoke", content);
+            }
+            catch { }
         }
-        catch { }
 
+        _tokenExpiry = DateTime.MinValue;
+        _settings.Data.ServerUrl = null;
         _settings.Data.AccessToken = null;
         _settings.Data.RefreshToken = null;
         _settings.Data.WebhookId = null;
@@ -130,5 +144,11 @@ public sealed class TokenService
         _settings.Data.CloudhookUrl = null;
         _settings.Data.RemoteUiUrl = null;
         await _settings.SaveAsync();
+    }
+
+    public void Dispose()
+    {
+        _httpClient.Dispose();
+        _refreshLock.Dispose();
     }
 }

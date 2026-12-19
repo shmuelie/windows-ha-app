@@ -46,11 +46,13 @@ public sealed class RegistrationService
 
             if (response == null) return false;
 
+            _settings.Data.DeviceId = request.DeviceId;
             _settings.Data.WebhookId = response.WebhookId;
             _settings.Data.WebhookSecret = response.Secret;
             _settings.Data.CloudhookUrl = response.CloudhookUrl;
             _settings.Data.RemoteUiUrl = response.RemoteUiUrl;
             _settings.Data.DeviceName = request.DeviceName;
+            _webhook.Reset();
             await _settings.SaveAsync();
 
             return true;

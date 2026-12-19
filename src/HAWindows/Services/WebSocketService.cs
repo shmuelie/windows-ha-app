@@ -1,7 +1,6 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace HAWindows.Services;
 
@@ -12,11 +11,14 @@ public sealed class WebSocketService : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
+    private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private ClientWebSocket? _ws;
     private CancellationTokenSource? _cts;
+    private long _connectionGeneration;
+    private volatile bool _intentionalDisconnect;
     private int _messageId;
     private bool _authenticated;
-    private Task? _receiveTask;
     private NotificationService? _notificationService;
     private bool _notificationSubscribed;
 
@@ -31,42 +33,102 @@ public sealed class WebSocketService : IDisposable
         _tokenService = tokenService;
     }
 
-    public async Task ConnectAsync()
+    internal static Uri? BuildWebSocketUri(string? serverUrl)
     {
-        if (string.IsNullOrEmpty(_settings.Data.ServerUrl)) return;
+        if (!Uri.TryCreate(serverUrl?.Trim(), UriKind.Absolute, out var uri))
+            return null;
 
-        // Disconnect any existing connection first
-        await DisconnectAsync();
+        var scheme = uri.Scheme.ToLowerInvariant() switch
+        {
+            "https" => "wss",
+            "http" => "ws",
+            "wss" => "wss",
+            "ws" => "ws",
+            _ => null
+        };
+        if (scheme == null) return null;
 
-        _cts = new CancellationTokenSource();
-        _ws = new ClientWebSocket();
+        var basePath = uri.AbsolutePath.TrimEnd('/');
+        var builder = new UriBuilder(uri)
+        {
+            Scheme = scheme,
+            Path = $"{basePath}/api/websocket",
+            Query = "",
+            Fragment = ""
+        };
+        return builder.Uri;
+    }
 
-        var wsUrl = _settings.Data.ServerUrl
-            .Replace("https://", "wss://")
-            .Replace("http://", "ws://");
+    public Task ConnectAsync() => ConnectInternalAsync(expectedGeneration: null);
 
+    private async Task ConnectInternalAsync(long? expectedGeneration)
+    {
+        await _lifecycleLock.WaitAsync();
         try
         {
-            await _ws.ConnectAsync(new Uri($"{wsUrl}/api/websocket"), _cts.Token);
-            _receiveTask = ReceiveLoopAsync();
+            if (expectedGeneration.HasValue &&
+                (_intentionalDisconnect || Interlocked.Read(ref _connectionGeneration) != expectedGeneration.Value))
+            {
+                return;
+            }
+
+            var wsUri = BuildWebSocketUri(_settings.Data.ServerUrl);
+            if (wsUri == null) return;
+
+            await DisconnectUnlockedAsync(intentional: false);
+
+            _intentionalDisconnect = false;
+            var generation = Interlocked.Increment(ref _connectionGeneration);
+            var cts = new CancellationTokenSource();
+            var ws = new ClientWebSocket();
+            _cts = cts;
+            _ws = ws;
+
+            try
+            {
+                await ws.ConnectAsync(wsUri, cts.Token);
+                _ = ReceiveLoopAsync(ws, cts.Token, generation);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"WebSocket connect failed: {ex.Message}");
+                ConnectionStateChanged?.Invoke(false);
+                if (!_intentionalDisconnect && !cts.IsCancellationRequested &&
+                    Interlocked.Read(ref _connectionGeneration) == generation)
+                {
+                    _ = ReconnectAfterDelayAsync(generation, cts.Token);
+                }
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            System.Diagnostics.Debug.WriteLine($"WebSocket connect failed: {ex.Message}");
-            ConnectionStateChanged?.Invoke(false);
+            _lifecycleLock.Release();
         }
     }
 
-    private async Task ReceiveLoopAsync()
+    private async Task ReceiveLoopAsync(ClientWebSocket ws, CancellationToken ct, long generation)
     {
         var buffer = new byte[8192];
         var messageBuffer = new StringBuilder();
 
         try
         {
-            while (_ws?.State == WebSocketState.Open && _cts?.IsCancellationRequested == false)
+            while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
             {
-                var result = await _ws.ReceiveAsync(new ArraySegment<byte>(buffer), _cts.Token);
+                var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+                if (result.MessageType == WebSocketMessageType.Close)
+                {
+                    if (ws.State == WebSocketState.CloseReceived)
+                    {
+                        try
+                        {
+                            await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None);
+                        }
+                        catch { }
+                    }
+                    break;
+                }
+
                 var text = Encoding.UTF8.GetString(buffer, 0, result.Count);
                 messageBuffer.Append(text);
 
@@ -74,7 +136,8 @@ public sealed class WebSocketService : IDisposable
                 {
                     var fullMessage = messageBuffer.ToString();
                     messageBuffer.Clear();
-                    await HandleMessageAsync(fullMessage);
+                    var keepOpen = await HandleMessageAsync(fullMessage);
+                    if (!keepOpen) break;
                 }
             }
         }
@@ -87,18 +150,25 @@ public sealed class WebSocketService : IDisposable
         {
             _authenticated = false;
             ConnectionStateChanged?.Invoke(false);
-            // Auto-reconnect after delay
-            _ = ReconnectAsync();
+
+            if (!_intentionalDisconnect && !ct.IsCancellationRequested &&
+                Interlocked.Read(ref _connectionGeneration) == generation)
+            {
+                _ = ReconnectAfterDelayAsync(generation, ct);
+            }
         }
     }
 
-    private async Task HandleMessageAsync(string message)
+    private async Task<bool> HandleMessageAsync(string message)
     {
+        if (string.IsNullOrWhiteSpace(message)) return true;
+
         try
         {
             using var doc = JsonDocument.Parse(message);
             var root = doc.RootElement;
-            var type = root.GetProperty("type").GetString();
+            if (!root.TryGetProperty("type", out var typeProp)) return true;
+            var type = typeProp.GetString();
 
             switch (type)
             {
@@ -109,17 +179,15 @@ public sealed class WebSocketService : IDisposable
                 case "auth_ok":
                     _authenticated = true;
                     ConnectionStateChanged?.Invoke(true);
-                    // Re-subscribe to notifications after (re)connect
                     await ResubscribeNotificationsAsync();
                     break;
 
                 case "auth_invalid":
                     _authenticated = false;
                     ConnectionStateChanged?.Invoke(false);
-                    // Refresh the token and retry authentication
-                    await _tokenService.RefreshAccessTokenAsync();
-                    await AuthenticateAsync();
-                    break;
+                    // HA closes the socket after auth_invalid; refresh token and let reconnect open a fresh socket
+                    await _tokenService.RefreshAccessTokenAsync(forceRefresh: true);
+                    return false;
 
                 case "event":
                     if (root.TryGetProperty("event", out var eventData))
@@ -137,6 +205,8 @@ public sealed class WebSocketService : IDisposable
         {
             System.Diagnostics.Debug.WriteLine($"WebSocket message handling error: {ex.Message}");
         }
+
+        return true;
     }
 
     private async Task AuthenticateAsync()
@@ -205,61 +275,95 @@ public sealed class WebSocketService : IDisposable
 
     private async Task SendRawAsync(string message)
     {
-        if (_ws?.State != WebSocketState.Open) return;
+        var ws = _ws;
+        var cts = _cts;
+        if (ws?.State != WebSocketState.Open || cts == null || cts.IsCancellationRequested) return;
 
         var bytes = Encoding.UTF8.GetBytes(message);
-        await _ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true,
-            _cts?.Token ?? CancellationToken.None);
-    }
-
-    private async Task ReconnectAsync()
-    {
-        await Task.Delay(TimeSpan.FromSeconds(15));
-        if (_cts?.IsCancellationRequested != false) return;
-
+        await _sendLock.WaitAsync(cts.Token);
         try
         {
-            _ws?.Dispose();
-            _ws = null;
-            _cts?.Dispose();
-            _cts = null;
-            await ConnectAsync();
+            if (ws.State != WebSocketState.Open || cts.IsCancellationRequested) return;
+            await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, cts.Token);
         }
-        catch { }
-
-        // If ConnectAsync failed (ReceiveLoopAsync not started), schedule another retry.
-        // Don't retry if ReceiveLoopAsync is running — it handles its own reconnect chain.
-        if (_receiveTask == null || _receiveTask.IsCompleted)
+        finally
         {
-            if (_cts?.IsCancellationRequested == false)
-            {
-                _ = ReconnectAsync();
-            }
+            _sendLock.Release();
         }
+    }
+
+    private async Task ReconnectAfterDelayAsync(long generation, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_intentionalDisconnect || ct.IsCancellationRequested ||
+            Interlocked.Read(ref _connectionGeneration) != generation)
+        {
+            return;
+        }
+
+        await ConnectInternalAsync(expectedGeneration: generation);
     }
 
     public async Task DisconnectAsync()
     {
-        var cts = _cts;
-        cts?.Cancel();
-        if (_ws?.State == WebSocketState.Open)
+        await _lifecycleLock.WaitAsync();
+        try
         {
-            try
-            {
-                await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", CancellationToken.None);
-            }
-            catch { }
+            await DisconnectUnlockedAsync(intentional: true);
         }
-        _ws?.Dispose();
-        _ws = null;
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    private async Task DisconnectUnlockedAsync(bool intentional)
+    {
+        if (intentional)
+            _intentionalDisconnect = true;
+        Interlocked.Increment(ref _connectionGeneration);
+
+        var cts = Interlocked.Exchange(ref _cts, null);
+        var ws = Interlocked.Exchange(ref _ws, null);
+        _authenticated = false;
+
+        if (cts != null)
+        {
+            try { cts.Cancel(); } catch { }
+        }
+
+        if (ws != null)
+        {
+            if (ws.State == WebSocketState.Open)
+            {
+                try
+                {
+                    using var closeCts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closing", closeCts.Token);
+                }
+                catch { }
+            }
+            ws.Dispose();
+        }
+
         cts?.Dispose();
-        _cts = null;
     }
 
     public void Dispose()
     {
-        _cts?.Cancel();
-        _ws?.Dispose();
-        _cts?.Dispose();
+        _intentionalDisconnect = true;
+        Interlocked.Increment(ref _connectionGeneration);
+        Interlocked.Exchange(ref _cts, null)?.Cancel();
+        Interlocked.Exchange(ref _ws, null)?.Dispose();
+        _sendLock.Dispose();
+        _lifecycleLock.Dispose();
     }
 }
