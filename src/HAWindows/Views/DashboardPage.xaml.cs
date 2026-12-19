@@ -22,6 +22,9 @@ public sealed partial class DashboardPage : Page
 
     private async void Page_Loaded(object sender, RoutedEventArgs e)
     {
+        if (App.Current.MainWindow is MainWindow mw)
+            mw.RegisterDashboardPage(this);
+
         if (_initialized) return;
         _initialized = true;
 

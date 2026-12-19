@@ -14,6 +14,18 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private bool _isExiting;
     private int _reRegistering;
+    private DashboardPage? _cachedDashboard;
+
+    internal void RegisterDashboardPage(DashboardPage page) => _cachedDashboard = page;
+
+    private void ClearDashboardCache()
+    {
+        _cachedDashboard?.CleanupWebView();
+        _cachedDashboard = null;
+        var prevSize = ContentFrame.CacheSize;
+        ContentFrame.CacheSize = 0;
+        ContentFrame.CacheSize = Math.Max(prevSize, 1);
+    }
 
     public ICommand ShowWindowCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
@@ -126,6 +138,7 @@ public sealed partial class MainWindow : Window
 
     public void NavigateToSetup()
     {
+        ClearDashboardCache();
         ContentFrame.Navigate(typeof(SetupPage));
     }
 
@@ -226,12 +239,12 @@ public sealed partial class MainWindow : Window
         _isExiting = true;
 
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
-        if (ContentFrame.Content is DashboardPage dashboardPage)
-        {
-            dashboardPage.CleanupWebView();
-        }
+        ClearDashboardCache();
         TrayIcon.Dispose();
-        App.Current.SensorManager?.Dispose();
+        if (App.Current.SensorManager is { } sm)
+        {
+            await sm.DisposeAsync();
+        }
         App.Current.Location?.StopTracking();
         if (App.Current.WebSocket is { } ws)
         {
