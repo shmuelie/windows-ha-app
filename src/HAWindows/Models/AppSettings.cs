@@ -25,7 +25,9 @@ public sealed class AppSettings
     public bool NotificationsEnabled { get; set; } = true;
 
     // Sensor enable/disable map
-    public Dictionary<string, bool> EnabledSensors { get; set; } = new()
+    public Dictionary<string, bool> EnabledSensors { get; set; } = CreateDefaultEnabledSensors();
+
+    public static Dictionary<string, bool> CreateDefaultEnabledSensors() => new()
     {
         ["battery_level"] = true,
         ["battery_state"] = true,

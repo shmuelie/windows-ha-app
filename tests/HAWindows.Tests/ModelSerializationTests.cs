@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HAWindows.Models;
+using HAWindows.Sensors;
 using Xunit;
 
 namespace HAWindows.Tests;
@@ -375,5 +376,63 @@ public class ModelSerializationTests
         Assert.Equal("10.0.22621", root.GetProperty("os_version").GetString());
         Assert.Equal("TestMfg", root.GetProperty("manufacturer").GetString());
         Assert.True(root.GetProperty("app_data").GetProperty("push_websocket_channel").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AppJsonContext_Serializes_All24Sensors_RegisterAndBatchUpdate()
+    {
+        ISensor[] allSensors =
+        [
+            new BatteryLevelSensor(), new BatteryStateSensor(),
+            new NetworkTypeSensor(), new WifiSsidSensor(), new WifiSignalSensor(),
+            new MemoryUsageSensor(), new MemoryAvailableSensor(),
+            new CpuUsageSensor(),
+            new StorageFreeSensor(), new StorageUsedPercentSensor(),
+            new DisplayCountSensor(), new PrimaryDisplayResolutionSensor(),
+            new BluetoothStateSensor(),
+            new AudioOutputSensor(), new AudioVolumeSensor(),
+            new ActiveWindowSensor(), new ScreenStateSensor(),
+            new PowerSourceSensor(), new UptimeSensor(),
+            new ProcessCountSensor(), new CurrentUserSensor(),
+            new MicrophoneInUseSensor(), new CameraInUseSensor(),
+            new SystemThemeSensor(),
+        ];
+
+        var updates = new List<SensorUpdate>();
+        foreach (var sensor in allSensors)
+        {
+            var reg = await sensor.GetRegistrationAsync();
+            var regPayload = new WebhookRequest { Type = "register_sensor", Data = reg };
+            var regJson = JsonSerializer.Serialize(regPayload, AppJsonContext.Default.WebhookRequest);
+            Assert.Contains(sensor.UniqueId, regJson);
+
+            updates.Add(await sensor.GetUpdateAsync());
+        }
+
+        var batchPayload = new WebhookRequest { Type = "update_sensor_states", Data = updates.ToArray() };
+        var batchJson = JsonSerializer.Serialize(batchPayload, AppJsonContext.Default.WebhookRequest);
+        using var doc = JsonDocument.Parse(batchJson);
+        Assert.Equal("update_sensor_states", doc.RootElement.GetProperty("type").GetString());
+        Assert.Equal(24, doc.RootElement.GetProperty("data").GetArrayLength());
+    }
+
+    [Fact]
+    public void AppJsonContext_Serializes_NotificationActionFireEvent()
+    {
+        var payload = new WebhookRequest
+        {
+            Type = "fire_event",
+            Data = new FireEventData
+            {
+                EventType = "mobile_app_notification_action",
+                EventData = new Dictionary<string, object> { ["action"] = "ACK_ALARM" },
+            },
+        };
+
+        var json = JsonSerializer.Serialize(payload, AppJsonContext.Default.WebhookRequest);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("fire_event", doc.RootElement.GetProperty("type").GetString());
+        Assert.Equal("mobile_app_notification_action", doc.RootElement.GetProperty("data").GetProperty("event_type").GetString());
+        Assert.Equal("ACK_ALARM", doc.RootElement.GetProperty("data").GetProperty("event_data").GetProperty("action").GetString());
     }
 }

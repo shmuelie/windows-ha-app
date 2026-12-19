@@ -26,6 +26,7 @@ namespace HAWindows;
 [JsonSerializable(typeof(Dictionary<string, SensorUpdateResult>))]
 [JsonSerializable(typeof(Dictionary<string, object>))]
 [JsonSerializable(typeof(Dictionary<string, object?>))]
+[JsonSerializable(typeof(List<Dictionary<string, object>>))]
 [JsonSerializable(typeof(Dictionary<string, bool>))]
 [JsonSerializable(typeof(WebSocketAuthMessage))]
 [JsonSerializable(typeof(WebSocketSubscribeMessage))]
