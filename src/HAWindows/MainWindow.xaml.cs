@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
 
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
     private bool _suppressNavSelection;
     private int _reRegistering;
@@ -138,11 +139,15 @@ public sealed partial class MainWindow : Window
 
     private async Task StartBackgroundServicesAsync()
     {
-        var app = App.Current;
+        await _serviceStartLock.WaitAsync();
         try
         {
+            var app = App.Current;
+            if (_cleanedUp || !app.Settings.IsAuthenticated)
+                return;
+
             // Re-register if authenticated but registration was cleared (e.g. after HTTP 410)
-            if (app.Settings.IsAuthenticated && !app.Settings.IsRegistered)
+            if (!app.Settings.IsRegistered)
             {
                 var registered = await app.Registration.RegisterDeviceAsync();
                 if (!registered)
@@ -151,11 +156,14 @@ public sealed partial class MainWindow : Window
                     return;
                 }
             }
-            else if (app.Settings.IsRegistered)
+            else
             {
                 // Update device registration metadata on startup
                 await app.Registration.UpdateRegistrationAsync();
             }
+
+            if (_cleanedUp || !app.Settings.IsAuthenticated)
+                return;
 
             await app.SensorManager.InitializeAsync();
             app.SensorManager.StartPeriodicUpdates();
@@ -163,7 +171,8 @@ public sealed partial class MainWindow : Window
             await app.WebSocket.ConnectAsync();
             await app.WebSocket.SubscribeToNotificationsAsync(app.Notifications);
 
-            if (app.Settings.Data.LocationTrackingEnabled)
+            app.Location.StopTracking();
+            if (app.Settings.Data.LocationTrackingEnabled && !_cleanedUp && app.Settings.IsAuthenticated)
             {
                 await app.Location.StartTrackingAsync();
             }
@@ -171,6 +180,10 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Background service error: {ex.Message}");
+        }
+        finally
+        {
+            _serviceStartLock.Release();
         }
     }
 
@@ -216,10 +229,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public void NavigateToDashboard()
+    private void ShowDashboard()
     {
+        if (!App.Current.Settings.IsAuthenticated) return;
         UpdateNavigationAvailability(true);
         NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
+    }
+
+    public void NavigateToDashboard()
+    {
+        ShowDashboard();
 
         // Stop any existing background services before restarting
         App.Current.SensorManager?.StopPeriodicUpdates();
@@ -254,11 +273,19 @@ public sealed partial class MainWindow : Window
 
     public async Task DisconnectAsync()
     {
-        App.Current.SensorManager.Reset();
-        App.Current.Location.StopTracking();
-        App.Current.Webhook.Reset();
-        await App.Current.WebSocket.DisconnectAsync();
         await App.Current.TokenService.RevokeAsync();
+        await _serviceStartLock.WaitAsync();
+        try
+        {
+            App.Current.SensorManager.Reset();
+            App.Current.Location.StopTracking();
+            App.Current.Webhook.Reset();
+            await App.Current.WebSocket.DisconnectAsync();
+        }
+        finally
+        {
+            _serviceStartLock.Release();
+        }
         DispatcherQueue.TryEnqueue(NavigateToSetup);
     }
 
@@ -286,11 +313,11 @@ public sealed partial class MainWindow : Window
                 if (!string.IsNullOrEmpty(uri.AbsolutePath) && uri.AbsolutePath != "/")
                     NavigateToDashboardPath(uri.AbsolutePath + uri.Query);
                 else
-                    NavigateToDashboard();
+                    ShowDashboard();
                 break;
             case "dashboard":
             default:
-                NavigateToDashboard();
+                ShowDashboard();
                 break;
         }
     }
