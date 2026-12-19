@@ -10,7 +10,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Handles displaying Windows toast notifications from Home Assistant push messages.
 /// </summary>
-public sealed class NotificationService
+public sealed class NotificationService : INotificationHandler
 {
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private const int MaxCachedImages = 20;

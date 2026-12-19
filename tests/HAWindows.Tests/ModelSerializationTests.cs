@@ -7,12 +7,6 @@ namespace HAWindows.Tests;
 
 public class ModelSerializationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-    };
-
     [Fact]
     public void TokenResponse_Deserializes_SnakeCase()
     {
@@ -25,7 +19,7 @@ public class ModelSerializationTests
         }
         """;
 
-        var result = JsonSerializer.Deserialize<TokenResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
 
         Assert.NotNull(result);
         Assert.Equal("test-token-123", result.AccessToken);
@@ -45,7 +39,7 @@ public class ModelSerializationTests
         }
         """;
 
-        var result = JsonSerializer.Deserialize<TokenResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
 
         Assert.NotNull(result);
         Assert.Equal("abc", result.AccessToken);
@@ -69,7 +63,7 @@ public class ModelSerializationTests
             SupportsEncryption = false,
         };
 
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, AppJsonContext.Default.RegistrationRequest);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -93,7 +87,7 @@ public class ModelSerializationTests
         }
         """;
 
-        var result = JsonSerializer.Deserialize<RegistrationResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(result);
         Assert.Equal("https://hooks.nabu.casa/abc", result.CloudhookUrl);
@@ -107,7 +101,7 @@ public class ModelSerializationTests
     {
         var json = """{ "webhook_id": "wh1" }""";
 
-        var result = JsonSerializer.Deserialize<RegistrationResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(result);
         Assert.Equal("wh1", result.WebhookId);
@@ -132,7 +126,7 @@ public class ModelSerializationTests
             EntityCategory = "diagnostic",
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -158,7 +152,7 @@ public class ModelSerializationTests
             State = "on",
         };
 
-        var json = JsonSerializer.Serialize(reg, JsonOptions);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -186,7 +180,7 @@ public class ModelSerializationTests
             },
         };
 
-        var json = JsonSerializer.Serialize(update);
+        var json = JsonSerializer.Serialize(update, AppJsonContext.Default.SensorUpdate);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -199,7 +193,7 @@ public class ModelSerializationTests
     public void SensorUpdateResult_Deserializes_Success()
     {
         var json = """{ "success": true }""";
-        var result = JsonSerializer.Deserialize<SensorUpdateResult>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.SensorUpdateResult);
 
         Assert.NotNull(result);
         Assert.True(result.Success);
@@ -211,7 +205,7 @@ public class ModelSerializationTests
     public void SensorUpdateResult_Deserializes_Disabled()
     {
         var json = """{ "success": true, "is_disabled": true }""";
-        var result = JsonSerializer.Deserialize<SensorUpdateResult>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.SensorUpdateResult);
 
         Assert.NotNull(result);
         Assert.True(result.Success);
@@ -231,7 +225,7 @@ public class ModelSerializationTests
         }
         """;
 
-        var result = JsonSerializer.Deserialize<SensorUpdateResult>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.SensorUpdateResult);
 
         Assert.NotNull(result);
         Assert.False(result.Success);
@@ -254,7 +248,7 @@ public class ModelSerializationTests
             },
         };
 
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, AppJsonContext.Default.WebhookRequest);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -271,7 +265,7 @@ public class ModelSerializationTests
             GpsAccuracy = 50,
         };
 
-        var json = JsonSerializer.Serialize(data, JsonOptions);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.LocationUpdateData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -295,7 +289,7 @@ public class ModelSerializationTests
             },
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.CallServiceData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -316,7 +310,7 @@ public class ModelSerializationTests
         }
         """;
 
-        var results = JsonSerializer.Deserialize<Dictionary<string, SensorUpdateResult>>(json);
+        var results = JsonSerializer.Deserialize(json, AppJsonContext.Default.DictionaryStringSensorUpdateResult);
 
         Assert.NotNull(results);
         Assert.Equal(3, results.Count);
@@ -338,7 +332,7 @@ public class ModelSerializationTests
             },
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.FireEventData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -367,7 +361,7 @@ public class ModelSerializationTests
             },
         };
 
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, AppJsonContext.Default.RegistrationRequest);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
