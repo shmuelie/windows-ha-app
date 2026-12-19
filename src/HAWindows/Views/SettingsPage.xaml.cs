@@ -159,6 +159,7 @@ public sealed partial class SettingsPage : Page
         {
             App.Current.SensorManager.Reset();
             App.Current.Location.StopTracking();
+            App.Current.Webhook.Reset();
             await App.Current.WebSocket.DisconnectAsync();
             await App.Current.TokenService.RevokeAsync();
 

@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
+using System.Net;
 using System.Text.Json;
 using HAWindows.Models;
 
@@ -15,13 +15,20 @@ public sealed class WebhookService
     private readonly HaApiService _api;
     private string? _activeWebhookUrl;
 
+    public event Action? RegistrationExpired;
+
     public WebhookService(SettingsService settings, HaApiService api)
     {
         _settings = settings;
         _api = api;
     }
 
-    private List<string> GetWebhookUrls()
+    public void Reset()
+    {
+        _activeWebhookUrl = null;
+    }
+
+    internal List<string> GetWebhookUrls()
     {
         var urls = new List<string>();
         var webhookId = _settings.Data.WebhookId;
@@ -49,27 +56,38 @@ public sealed class WebhookService
         var payload = new WebhookRequest { Type = type, Data = data };
         var json = JsonSerializer.Serialize(payload, AppJsonContext.Default.WebhookRequest);
 
-        // Try cached URL first
-        if (_activeWebhookUrl != null)
+        // Try cached URL first (only if it still matches current configured URLs)
+        var cachedUrl = _activeWebhookUrl;
+        if (cachedUrl != null && webhookUrls.Contains(cachedUrl, StringComparer.OrdinalIgnoreCase))
         {
             try
             {
-                using var response = await _api.PostRawAsync(_activeWebhookUrl, json);
+                using var response = await _api.PostRawAsync(cachedUrl, json);
                 if (response.IsSuccessStatusCode)
                     return await response.Content.ReadAsStringAsync();
 
-                if ((int)response.StatusCode == 410)
-                    throw new InvalidOperationException("Registration deleted (410).");
+                if (response.StatusCode == HttpStatusCode.Gone)
+                {
+                    await HandleRegistrationDeletedAsync();
+                    throw new InvalidOperationException("Registration deleted (410). Re-register required.");
+                }
             }
-            catch (HttpRequestException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
                 _activeWebhookUrl = null;
             }
+        }
+        else if (cachedUrl != null)
+        {
+            _activeWebhookUrl = null;
         }
 
         // Fallback through URL priority
         foreach (var url in webhookUrls)
         {
+            if (string.Equals(url, cachedUrl, StringComparison.OrdinalIgnoreCase))
+                continue;
+
             try
             {
                 using var response = await _api.PostRawAsync(url, json);
@@ -79,16 +97,29 @@ public sealed class WebhookService
                     return await response.Content.ReadAsStringAsync();
                 }
 
-                if ((int)response.StatusCode == 410)
+                if (response.StatusCode == HttpStatusCode.Gone)
+                {
+                    await HandleRegistrationDeletedAsync();
                     throw new InvalidOperationException("Registration deleted (410). Re-register required.");
+                }
             }
-            catch (HttpRequestException)
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
                 continue;
             }
         }
 
         return null;
+    }
+
+    private async Task HandleRegistrationDeletedAsync()
+    {
+        _activeWebhookUrl = null;
+        _settings.Data.WebhookId = null;
+        _settings.Data.WebhookSecret = null;
+        _settings.Data.CloudhookUrl = null;
+        await _settings.SaveAsync();
+        RegistrationExpired?.Invoke();
     }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]

@@ -293,6 +293,15 @@ public sealed class SensorManager
                                 _settings.Data.EnabledSensors[uniqueId] = false;
                                 changed = true;
                             }
+                            else if (!result.Success &&
+                                     string.Equals(result.Error?.Code, "not_registered", StringComparison.OrdinalIgnoreCase))
+                            {
+                                // Entity removed on HA server - re-register on next update cycle
+                                lock (_registeredSensors)
+                                {
+                                    _registeredSensors.Remove(uniqueId);
+                                }
+                            }
                         }
 
                         if (changed)
