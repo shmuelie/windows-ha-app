@@ -14,12 +14,12 @@ public sealed class PowerSourceSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var status = PowerManager.BatteryStatus;
-            return Task.FromResult<object>(status switch
+            return Task.FromResult<object?>(status switch
             {
                 BatteryStatus.NotPresent => "ac",
                 BatteryStatus.Discharging => "battery",
@@ -30,7 +30,7 @@ public sealed class PowerSourceSensor : ISensor
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>("unknown");
         }
     }
 
@@ -49,16 +49,16 @@ public sealed class UptimeSensor : ISensor
     public string? StateClass => "total_increasing";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var uptimeHours = Math.Round(Environment.TickCount64 / 3600000.0, 1);
-            return Task.FromResult<object>(uptimeHours);
+            return Task.FromResult<object?>(uptimeHours);
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
     }
 
@@ -83,15 +83,21 @@ public sealed class ProcessCountSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
-            return Task.FromResult<object>(Process.GetProcesses().Length);
+            var processes = Process.GetProcesses();
+            var count = processes.Length;
+            foreach (var p in processes)
+            {
+                p.Dispose();
+            }
+            return Task.FromResult<object?>(count);
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
     }
 
@@ -110,9 +116,9 @@ public sealed class CurrentUserSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        return Task.FromResult<object>(Environment.UserName);
+        return Task.FromResult<object?>(Environment.UserName);
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()

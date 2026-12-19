@@ -6,13 +6,14 @@ namespace HAWindows.Services;
 /// <summary>
 /// Manages all device sensors: registration, periodic updates, and enable/disable state.
 /// </summary>
-public sealed class SensorManager
+public sealed class SensorManager : IDisposable
 {
     private readonly WebhookService _webhook;
     private readonly SettingsService _settings;
     private readonly List<ISensor> _allSensors;
     private Timer? _updateTimer;
     private bool _initialized;
+    private volatile bool _disposed;
     private readonly HashSet<string> _registeredSensors = new();
     private readonly SemaphoreSlim _updateLock = new(1, 1);
 
@@ -114,12 +115,12 @@ public sealed class SensorManager
 
     public async Task InitializeAsync()
     {
-        if (!_settings.IsRegistered) return;
+        if (_disposed || !_settings.IsRegistered) return;
 
         await _updateLock.WaitAsync();
         try
         {
-            if (_initialized) return;
+            if (_disposed || _initialized) return;
 
             // Sync enabled states from HA via get_config
             await SyncEnabledStatesAsync();
@@ -231,11 +232,12 @@ public sealed class SensorManager
 
     public async Task UpdateAllSensorsAsync()
     {
-        if (!_settings.IsRegistered) return;
+        if (_disposed || !_settings.IsRegistered) return;
         if (!await _updateLock.WaitAsync(0)) return;
 
         try
         {
+            if (_disposed) return;
             var updates = new List<SensorUpdate>();
 
             foreach (var sensor in _allSensors)
@@ -319,6 +321,50 @@ public sealed class SensorManager
         finally
         {
             _updateLock.Release();
+        }
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        StopPeriodicUpdates();
+
+        await _updateLock.WaitAsync();
+        try
+        {
+            foreach (var sensor in _allSensors)
+            {
+                if (sensor is IDisposable disposable)
+                    disposable.Dispose();
+            }
+        }
+        finally
+        {
+            _updateLock.Release();
+            _updateLock.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        StopPeriodicUpdates();
+
+        _updateLock.Wait();
+        try
+        {
+            foreach (var sensor in _allSensors)
+            {
+                if (sensor is IDisposable disposable)
+                    disposable.Dispose();
+            }
+        }
+        finally
+        {
+            _updateLock.Release();
+            _updateLock.Dispose();
         }
     }
 }

@@ -14,6 +14,18 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private bool _isExiting;
     private int _reRegistering;
+    private DashboardPage? _cachedDashboard;
+
+    internal void RegisterDashboardPage(DashboardPage page) => _cachedDashboard = page;
+
+    private void ClearDashboardCache()
+    {
+        _cachedDashboard?.CleanupWebView();
+        _cachedDashboard = null;
+        var prevSize = ContentFrame.CacheSize;
+        ContentFrame.CacheSize = 0;
+        ContentFrame.CacheSize = Math.Max(prevSize, 1);
+    }
 
     public ICommand ShowWindowCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
@@ -126,6 +138,7 @@ public sealed partial class MainWindow : Window
 
     public void NavigateToSetup()
     {
+        ClearDashboardCache();
         ContentFrame.Navigate(typeof(SetupPage));
     }
 
@@ -189,12 +202,21 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool _cleanedUp;
+
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (!_isExiting && App.Current.Settings.Data.MinimizeToTray)
         {
             args.Cancel = true;
             _appWindow.Hide();
+            return;
+        }
+
+        if (!_cleanedUp)
+        {
+            args.Cancel = true;
+            _ = ShutdownAndCloseAsync();
         }
     }
 
@@ -204,16 +226,33 @@ public sealed partial class MainWindow : Window
         Activate();
     }
 
-    private async void ExitApp()
+    private void ExitApp()
     {
         _isExiting = true;
+        _ = ShutdownAndCloseAsync();
+    }
+
+    private async Task ShutdownAndCloseAsync()
+    {
+        if (_cleanedUp) return;
+        _cleanedUp = true;
+        _isExiting = true;
+
+        App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
+        ClearDashboardCache();
         TrayIcon.Dispose();
-        App.Current.SensorManager?.StopPeriodicUpdates();
+        if (App.Current.SensorManager is { } sm)
+        {
+            await sm.DisposeAsync();
+        }
         App.Current.Location?.StopTracking();
         if (App.Current.WebSocket is { } ws)
         {
             try { await ws.DisconnectAsync(); } catch { }
+            ws.Dispose();
         }
+        App.Current.TokenService?.Dispose();
+        App.Current.HaApi?.Dispose();
         Close();
     }
 

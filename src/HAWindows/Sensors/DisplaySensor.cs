@@ -13,16 +13,16 @@ public sealed class DisplayCountSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var count = DisplayNative.GetSystemMetrics(DisplayNative.SM_CMONITORS);
-            return Task.FromResult<object>(Math.Max(count, 1));
+            return Task.FromResult<object?>(Math.Max(count, 1));
         }
         catch
         {
-            return Task.FromResult<object>(1);
+            return Task.FromResult<object?>(1);
         }
     }
 
@@ -41,7 +41,7 @@ public sealed class PrimaryDisplayResolutionSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
@@ -52,12 +52,12 @@ public sealed class PrimaryDisplayResolutionSensor : ISensor
             if (DisplayNative.EnumDisplaySettingsW(null, DisplayNative.ENUM_CURRENT_SETTINGS, ref mode) &&
                 mode.dmPelsWidth > 0 && mode.dmPelsHeight > 0)
             {
-                return Task.FromResult<object>($"{mode.dmPelsWidth}x{mode.dmPelsHeight}");
+                return Task.FromResult<object?>($"{mode.dmPelsWidth}x{mode.dmPelsHeight}");
             }
         }
         catch { }
 
-        return Task.FromResult<object>("unknown");
+        return Task.FromResult<object?>("unknown");
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()

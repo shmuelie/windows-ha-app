@@ -26,7 +26,7 @@ public sealed partial class SetupPage : Page
 
     private async void ServerUrlBox_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Enter)
+        if (e.Key == Windows.System.VirtualKey.Enter && ConnectButton.IsEnabled)
         {
             await StartConnectionAsync();
         }
@@ -41,11 +41,21 @@ public sealed partial class SetupPage : Page
             return;
         }
 
-        if (!url.StartsWith("http://") && !url.StartsWith("https://"))
+        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
             url = $"http://{url}";
         }
 
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) ||
+            parsedUri.Scheme is not ("http" or "https") ||
+            string.IsNullOrWhiteSpace(parsedUri.Host))
+        {
+            ShowError("Please enter a valid http:// or https:// server URL");
+            return;
+        }
+
+        url = parsedUri.GetLeftPart(UriPartial.Authority).TrimEnd('/') + parsedUri.AbsolutePath.TrimEnd('/');
         _serverUrl = url;
         ConnectButton.IsEnabled = false;
         ErrorBar.IsOpen = false;
@@ -54,7 +64,7 @@ public sealed partial class SetupPage : Page
         {
             // Verify the server is reachable
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            var response = await client.GetAsync($"{url}/api/config");
+            using var response = await client.GetAsync($"{url}/api/config");
 
             if (!response.IsSuccessStatusCode)
             {

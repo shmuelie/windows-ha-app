@@ -11,16 +11,16 @@ public sealed class StorageFreeSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
-            return Task.FromResult<object>(Math.Round(drive.AvailableFreeSpace / 1073741824.0, 1));
+            return Task.FromResult<object?>(Math.Round(drive.AvailableFreeSpace / 1073741824.0, 1));
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
     }
 
@@ -62,17 +62,20 @@ public sealed class StorageUsedPercentSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var drive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
+            if (drive.TotalSize <= 0)
+                return Task.FromResult<object?>(null);
+
             var usedPercent = (int)((drive.TotalSize - drive.AvailableFreeSpace) * 100.0 / drive.TotalSize);
-            return Task.FromResult<object>(usedPercent);
+            return Task.FromResult<object?>(Math.Clamp(usedPercent, 0, 100));
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
     }
 

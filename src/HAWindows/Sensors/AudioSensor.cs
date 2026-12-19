@@ -16,7 +16,7 @@ public sealed class AudioOutputSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public async Task<object> GetStateAsync()
+    public async Task<object?> GetStateAsync()
     {
         try
         {
@@ -53,16 +53,16 @@ public sealed partial class AudioVolumeSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
             var volume = GetSystemVolume();
-            return Task.FromResult<object>(volume >= 0 ? volume : "unknown");
+            return Task.FromResult<object?>(volume >= 0 ? volume : null);
         }
         catch
         {
-            return Task.FromResult<object>("unknown");
+            return Task.FromResult<object?>(null);
         }
     }
 

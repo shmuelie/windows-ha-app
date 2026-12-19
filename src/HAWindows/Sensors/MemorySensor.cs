@@ -14,15 +14,15 @@ public sealed class MemoryUsageSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         var info = new MEMORYSTATUSEX();
         info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
         if (GlobalMemoryStatusEx(ref info))
         {
-            return Task.FromResult<object>((int)info.dwMemoryLoad);
+            return Task.FromResult<object?>((int)info.dwMemoryLoad);
         }
-        return Task.FromResult<object>("unknown");
+        return Task.FromResult<object?>(null);
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
@@ -71,15 +71,15 @@ public sealed class MemoryAvailableSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         var info = new MEMORYSTATUSEX();
         info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
         if (GlobalMemoryStatusEx(ref info))
         {
-            return Task.FromResult<object>(Math.Round(info.ullAvailPhys / 1073741824.0, 1));
+            return Task.FromResult<object?>(Math.Round(info.ullAvailPhys / 1073741824.0, 1));
         }
-        return Task.FromResult<object>("unknown");
+        return Task.FromResult<object?>(null);
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>

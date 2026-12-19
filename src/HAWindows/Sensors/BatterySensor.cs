@@ -14,18 +14,22 @@ public sealed class BatteryLevelSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        var report = Battery.AggregateBattery.GetReport();
-        if (report.RemainingCapacityInMilliwattHours.HasValue &&
-            report.FullChargeCapacityInMilliwattHours.HasValue &&
-            report.FullChargeCapacityInMilliwattHours.Value > 0)
+        try
         {
-            var level = (int)(report.RemainingCapacityInMilliwattHours.Value * 100.0 /
-                              report.FullChargeCapacityInMilliwattHours.Value);
-            return Task.FromResult<object>(Math.Clamp(level, 0, 100));
+            var report = Battery.AggregateBattery.GetReport();
+            if (report.RemainingCapacityInMilliwattHours.HasValue &&
+                report.FullChargeCapacityInMilliwattHours.HasValue &&
+                report.FullChargeCapacityInMilliwattHours.Value > 0)
+            {
+                var level = (int)(report.RemainingCapacityInMilliwattHours.Value * 100.0 /
+                                  report.FullChargeCapacityInMilliwattHours.Value);
+                return Task.FromResult<object?>(Math.Clamp(level, 0, 100));
+            }
         }
-        return Task.FromResult<object>("unknown");
+        catch { }
+        return Task.FromResult<object?>(null);
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
@@ -43,35 +47,49 @@ public sealed class BatteryStateSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
-        var report = Battery.AggregateBattery.GetReport();
-        var state = report.Status switch
+        try
         {
-            BatteryStatus.Charging => "charging",
-            BatteryStatus.Discharging => "discharging",
-            BatteryStatus.Idle => "full",
-            BatteryStatus.NotPresent => "not_present",
-            _ => "unknown"
-        };
-        return Task.FromResult<object>(state);
+            var report = Battery.AggregateBattery.GetReport();
+            var state = report.Status switch
+            {
+                BatteryStatus.Charging => "charging",
+                BatteryStatus.Discharging => "discharging",
+                BatteryStatus.Idle => "full",
+                BatteryStatus.NotPresent => "not_present",
+                _ => "unknown"
+            };
+            return Task.FromResult<object?>(state);
+        }
+        catch
+        {
+            return Task.FromResult<object?>("unknown");
+        }
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
     {
-        var report = Battery.AggregateBattery.GetReport();
-        var attrs = new Dictionary<string, object>();
+        try
+        {
+            var report = Battery.AggregateBattery.GetReport();
+            var attrs = new Dictionary<string, object>();
 
-        if (report.ChargeRateInMilliwatts.HasValue)
-            attrs["charge_rate_mw"] = report.ChargeRateInMilliwatts.Value;
-        if (report.DesignCapacityInMilliwattHours.HasValue)
-            attrs["design_capacity_mwh"] = report.DesignCapacityInMilliwattHours.Value;
-        if (report.FullChargeCapacityInMilliwattHours.HasValue)
-            attrs["full_charge_capacity_mwh"] = report.FullChargeCapacityInMilliwattHours.Value;
+            if (report.ChargeRateInMilliwatts.HasValue)
+                attrs["charge_rate_mw"] = report.ChargeRateInMilliwatts.Value;
+            if (report.DesignCapacityInMilliwattHours.HasValue)
+                attrs["design_capacity_mwh"] = report.DesignCapacityInMilliwattHours.Value;
+            if (report.FullChargeCapacityInMilliwattHours.HasValue)
+                attrs["full_charge_capacity_mwh"] = report.FullChargeCapacityInMilliwattHours.Value;
 
-        var powerStatus = PowerManager.EnergySaverStatus;
-        attrs["power_save_mode"] = powerStatus == EnergySaverStatus.On;
+            var powerStatus = PowerManager.EnergySaverStatus;
+            attrs["power_save_mode"] = powerStatus == EnergySaverStatus.On;
 
-        return Task.FromResult<Dictionary<string, object>?>(attrs.Count > 0 ? attrs : null);
+            return Task.FromResult<Dictionary<string, object>?>(attrs.Count > 0 ? attrs : null);
+        }
+        catch
+        {
+            return Task.FromResult<Dictionary<string, object>?>(null);
+        }
     }
 }

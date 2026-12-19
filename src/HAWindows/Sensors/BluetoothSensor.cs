@@ -13,7 +13,7 @@ public sealed class BluetoothStateSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public async Task<object> GetStateAsync()
+    public async Task<object?> GetStateAsync()
     {
         try
         {

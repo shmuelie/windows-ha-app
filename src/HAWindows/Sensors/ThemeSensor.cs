@@ -16,7 +16,7 @@ public sealed class SystemThemeSensor : ISensor
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
 
-    public Task<object> GetStateAsync()
+    public Task<object?> GetStateAsync()
     {
         try
         {
@@ -27,12 +27,12 @@ public sealed class SystemThemeSensor : ISensor
                 var appsLight = key.GetValue("AppsUseLightTheme");
                 if (appsLight is int value)
                 {
-                    return Task.FromResult<object>(value == 1 ? "light" : "dark");
+                    return Task.FromResult<object?>(value == 1 ? "light" : "dark");
                 }
             }
         }
         catch { }
-        return Task.FromResult<object>("unknown");
+        return Task.FromResult<object?>("unknown");
     }
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
