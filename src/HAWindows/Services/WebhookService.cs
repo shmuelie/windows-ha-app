@@ -35,17 +35,50 @@ public sealed class WebhookService
 
         if (!string.IsNullOrEmpty(webhookId))
         {
-            if (!string.IsNullOrEmpty(_settings.Data.CloudhookUrl))
-                urls.Add(_settings.Data.CloudhookUrl);
+            var localUrl = !string.IsNullOrEmpty(_settings.Data.ServerUrl)
+                ? $"{_settings.Data.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}"
+                : null;
+            var cloudUrl = !string.IsNullOrEmpty(_settings.Data.CloudhookUrl)
+                ? _settings.Data.CloudhookUrl
+                : null;
+            var remoteUrl = !string.IsNullOrEmpty(_settings.Data.RemoteUiUrl)
+                ? $"{_settings.Data.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}"
+                : null;
 
-            if (!string.IsNullOrEmpty(_settings.Data.RemoteUiUrl))
-                urls.Add($"{_settings.Data.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-
-            if (!string.IsNullOrEmpty(_settings.Data.ServerUrl))
-                urls.Add($"{_settings.Data.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
+            if (IsOnHomeWifi(_settings.Data.HomeWifiSsid))
+            {
+                if (localUrl != null) urls.Add(localUrl);
+                if (cloudUrl != null) urls.Add(cloudUrl);
+                if (remoteUrl != null) urls.Add(remoteUrl);
+            }
+            else
+            {
+                if (cloudUrl != null) urls.Add(cloudUrl);
+                if (remoteUrl != null) urls.Add(remoteUrl);
+                if (localUrl != null) urls.Add(localUrl);
+            }
         }
 
         return urls;
+    }
+
+    internal static bool IsOnHomeWifi(string? homeWifiSsid)
+    {
+        if (string.IsNullOrWhiteSpace(homeWifiSsid))
+            return false;
+
+        try
+        {
+            var profile = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+            if (profile?.IsWlanConnectionProfile == true)
+            {
+                var currentSsid = profile.WlanConnectionProfileDetails?.GetConnectedSsid();
+                return string.Equals(currentSsid, homeWifiSsid.Trim(), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch { }
+
+        return false;
     }
 
     public async Task<string?> SendAsync(string type, object? data = null)

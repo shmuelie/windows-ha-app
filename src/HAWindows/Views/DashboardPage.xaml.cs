@@ -86,9 +86,8 @@ public sealed partial class DashboardPage : Page
 
     private async Task NavigateToDashboardAsync()
     {
-        var appSettings = App.Current.Settings;
-        var serverUrl = appSettings.Data.ServerUrl;
-        if (string.IsNullOrEmpty(serverUrl)) return;
+        var baseUrl = ResolveDashboardBaseUrl();
+        if (string.IsNullOrEmpty(baseUrl)) return;
 
         var token = await App.Current.TokenService.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token))
@@ -100,7 +99,30 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(serverUrl));
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(baseUrl));
+    }
+
+    public void NavigateToPath(string relativePath)
+    {
+        if (DashboardWebView.CoreWebView2 == null) return;
+        var baseUrl = ResolveDashboardBaseUrl();
+        if (string.IsNullOrEmpty(baseUrl)) return;
+
+        var normalized = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl($"{baseUrl.TrimEnd('/')}{normalized}"));
+    }
+
+    private static string? ResolveDashboardBaseUrl()
+    {
+        var data = App.Current.Settings.Data;
+        if (!string.IsNullOrWhiteSpace(data.HomeWifiSsid) &&
+            !WebhookService.IsOnHomeWifi(data.HomeWifiSsid) &&
+            !string.IsNullOrEmpty(data.RemoteUiUrl))
+        {
+            return data.RemoteUiUrl;
+        }
+
+        return data.ServerUrl;
     }
 
     internal static string BuildDashboardUrl(string serverUrl)

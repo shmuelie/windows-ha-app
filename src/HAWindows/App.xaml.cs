@@ -27,6 +27,9 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // Register AppNotificationManager BEFORE GetActivatedEventArgs so cold-start toast clicks fire NotificationInvoked
+        Notifications = new NotificationService();
+
         // Single instance handling
         var activationArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
         var mainInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey("HAWindowsMain");
@@ -48,11 +51,15 @@ public partial class App : Application
         Registration = new RegistrationService(Settings, HaApi, Webhook);
         SensorManager = new SensorManager(Webhook, Settings);
         WebSocket = new WebSocketService(Settings, TokenService);
-        Notifications = new NotificationService();
         Location = new LocationService(Webhook, Settings);
 
         MainWindow = new MainWindow();
-        MainWindow.Activate();
+        if (!(Settings.IsAuthenticated && Settings.Data.StartMinimized))
+        {
+            MainWindow.Activate();
+        }
+
+        Notifications.FlushPendingNavigation();
     }
 
     private void OnAppInstanceActivated(object? sender, Microsoft.Windows.AppLifecycle.AppActivationArguments args)

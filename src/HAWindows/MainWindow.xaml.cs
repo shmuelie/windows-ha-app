@@ -152,6 +152,21 @@ public sealed partial class MainWindow : Window
         _ = StartBackgroundServicesAsync();
     }
 
+    public void NavigateToDashboardPath(string relativePath)
+    {
+        if (!App.Current.Settings.IsAuthenticated) return;
+        if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
+        {
+            ContentFrame.Navigate(typeof(DashboardPage));
+            NavView.SelectedItem = NavView.MenuItems[0];
+        }
+
+        if (ContentFrame.Content is DashboardPage dashboard)
+        {
+            dashboard.NavigateToPath(relativePath);
+        }
+    }
+
     public void NavigateToSettings()
     {
         ContentFrame.Navigate(typeof(SettingsPage));
