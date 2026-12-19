@@ -76,6 +76,27 @@ public sealed class LocationService
         System.Diagnostics.Debug.WriteLine($"Location status: {args.Status}");
     }
 
+    public async Task<bool> SendSingleLocationAsync()
+    {
+        if (!_settings.IsRegistered) return false;
+
+        try
+        {
+            var access = await Geolocator.RequestAccessAsync();
+            if (access != GeolocationAccessStatus.Allowed)
+                return false;
+
+            var locator = _geolocator ?? new Geolocator { DesiredAccuracy = PositionAccuracy.Default };
+            var position = await locator.GetGeopositionAsync();
+            return await SendLocationUpdateAsync(position);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to send single location: {ex.Message}");
+            return false;
+        }
+    }
+
     public async Task SendCurrentLocationAsync()
     {
         if (_geolocator == null) return;
@@ -91,16 +112,16 @@ public sealed class LocationService
         }
     }
 
-    private async Task SendLocationUpdateAsync(Geoposition position)
+    private async Task<bool> SendLocationUpdateAsync(Geoposition position)
     {
-        if (!_settings.IsRegistered) return;
+        if (!_settings.IsRegistered) return false;
 
         try
         {
             var coord = position.Coordinate;
             var lat = coord.Point.Position.Latitude;
             var lon = coord.Point.Position.Longitude;
-            if (!double.IsFinite(lat) || !double.IsFinite(lon)) return;
+            if (!double.IsFinite(lat) || !double.IsFinite(lon)) return false;
 
             var alt = coord.Point.Position.Altitude;
             var data = new LocationUpdateData
@@ -116,10 +137,12 @@ public sealed class LocationService
             };
 
             await _webhook.UpdateLocationAsync(data);
+            return true;
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Failed to send location: {ex.Message}");
+            return false;
         }
     }
 

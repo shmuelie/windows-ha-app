@@ -1,3 +1,5 @@
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using HAWindows.Models;
 using Microsoft.Windows.AppNotifications;
@@ -10,14 +12,46 @@ namespace HAWindows.Services;
 /// </summary>
 public sealed class NotificationService
 {
+    private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private const int MaxCachedImages = 20;
+    private readonly SemaphoreSlim _deliveryLock = new(1, 1);
+    private string? _pendingUrl;
+
     public NotificationService()
     {
-        // Register for notification activation
+        // Register for notification activation (must happen before GetActivatedEventArgs)
         AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
         AppNotificationManager.Default.Register();
     }
 
+    public void FlushPendingNavigation()
+    {
+        var url = Interlocked.Exchange(ref _pendingUrl, null);
+        if (!string.IsNullOrEmpty(url))
+        {
+            NavigateNotificationUrl(url);
+        }
+    }
+
     public void ShowNotification(JsonElement eventData)
+    {
+        _ = ShowNotificationAsync(eventData.Clone());
+    }
+
+    public async Task ShowNotificationAsync(JsonElement eventData)
+    {
+        await _deliveryLock.WaitAsync();
+        try
+        {
+            await ShowNotificationCoreAsync(eventData);
+        }
+        finally
+        {
+            _deliveryLock.Release();
+        }
+    }
+
+    private async Task ShowNotificationCoreAsync(JsonElement eventData)
     {
         try
         {
@@ -25,18 +59,27 @@ public sealed class NotificationService
                 ? msgProp.GetString() ?? ""
                 : "";
 
-            // Handle clear commands
+            // Handle clear commands even if push notifications are muted
             if (message == "clear_notification")
             {
-                if (eventData.TryGetProperty("data", out var clearData) &&
-                    clearData.TryGetProperty("tag", out var tagProp))
+                string? clearTag = null;
+                string? clearGroup = null;
+                if (eventData.TryGetProperty("data", out var clearData))
                 {
-                    ClearNotification(tagProp.GetString() ?? "");
+                    if (clearData.TryGetProperty("tag", out var tagProp))
+                        clearTag = tagProp.GetString();
+                    if (clearData.TryGetProperty("group", out var groupProp))
+                        clearGroup = groupProp.GetString();
                 }
+
+                if (!string.IsNullOrEmpty(clearTag) && !string.IsNullOrEmpty(clearGroup))
+                    await ClearNotificationAsync(clearTag, clearGroup);
+                else if (!string.IsNullOrEmpty(clearTag))
+                    await ClearNotificationAsync(clearTag);
+                else if (!string.IsNullOrEmpty(clearGroup))
+                    await ClearNotificationGroupAsync(clearGroup);
                 else
-                {
-                    ClearAllNotifications();
-                }
+                    await ClearAllNotificationsAsync();
                 return;
             }
 
@@ -46,6 +89,9 @@ public sealed class NotificationService
                 HandleCommand(message, eventData);
                 return;
             }
+
+            if (!App.Current.Settings.Data.NotificationsEnabled)
+                return;
 
             var title = eventData.TryGetProperty("title", out var titleProp)
                 ? titleProp.GetString()
@@ -74,22 +120,33 @@ public sealed class NotificationService
                             ? ak.GetString() ?? ""
                             : "";
 
-                        builder.AddButton(new AppNotificationButton(actionTitle)
-                            .AddArgument("action", actionKey));
+                        if (string.Equals(actionKey, "URI", StringComparison.OrdinalIgnoreCase) &&
+                            action.TryGetProperty("uri", out var uriProp) &&
+                            !string.IsNullOrWhiteSpace(uriProp.GetString()))
+                        {
+                            builder.AddButton(new AppNotificationButton(actionTitle)
+                                .AddArgument("url", uriProp.GetString()!));
+                        }
+                        else
+                        {
+                            builder.AddButton(new AppNotificationButton(actionTitle)
+                                .AddArgument("action", actionKey));
+                        }
                     }
                 }
 
-                // Image
+                // Image (supports relative HA paths, authenticated HA URLs, and public HTTP/HTTPS URLs)
                 if (data.TryGetProperty("image", out var imageProp))
                 {
                     var imageUrl = imageProp.GetString();
                     if (!string.IsNullOrEmpty(imageUrl))
                     {
-                        try
+                        var resolvedImageUri = await ResolveNotificationImageUriAsync(imageUrl);
+                        if (resolvedImageUri != null)
                         {
-                            builder.SetInlineImage(new Uri(imageUrl));
+                            try { builder.SetInlineImage(resolvedImageUri); }
+                            catch { }
                         }
-                        catch { }
                     }
                 }
 
@@ -152,6 +209,96 @@ public sealed class NotificationService
         }
     }
 
+    private static async Task<Uri?> ResolveNotificationImageUriAsync(string imageUrl)
+    {
+        try
+        {
+            var serverUrl = App.Current.Settings.Data.ServerUrl?.TrimEnd('/');
+            bool isHaRelative = imageUrl.StartsWith('/');
+            Uri? targetUri;
+
+            if (isHaRelative)
+            {
+                if (string.IsNullOrEmpty(serverUrl) || !Uri.TryCreate($"{serverUrl}{imageUrl}", UriKind.Absolute, out targetUri))
+                    return null;
+            }
+            else if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out targetUri))
+            {
+                return null;
+            }
+
+            if (targetUri.Scheme is not ("http" or "https"))
+                return targetUri.Scheme is "file" or "ms-appx" or "ms-appdata" ? targetUri : null;
+
+            bool isSameOriginAsHa = !string.IsNullOrEmpty(serverUrl) &&
+                Uri.TryCreate(serverUrl, UriKind.Absolute, out var haUri) &&
+                string.Equals(targetUri.Scheme, haUri.Scheme, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(targetUri.Host, haUri.Host, StringComparison.OrdinalIgnoreCase) &&
+                targetUri.Port == haUri.Port;
+
+            if (!isHaRelative && !isSameOriginAsHa)
+                return targetUri;
+
+            // Download HA-hosted/authenticated image to a local temp file so Toast can display it
+            using var req = new HttpRequestMessage(HttpMethod.Get, targetUri);
+            var token = await App.Current.TokenService.GetAccessTokenAsync();
+            if (!string.IsNullOrEmpty(token))
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var resp = await ImageClient.SendAsync(req);
+            if (!resp.IsSuccessStatusCode) return null;
+
+            var ext = resp.Content.Headers.ContentType?.MediaType switch
+            {
+                "image/png" => ".png",
+                "image/jpeg" => ".jpg",
+                "image/gif" => ".gif",
+                "image/webp" => ".webp",
+                _ => Path.GetExtension(targetUri.AbsolutePath) is { Length: > 0 } pathExt ? pathExt : ".jpg"
+            };
+
+            var cacheDir = Path.Combine(Path.GetTempPath(), "HAWindows", "notifications");
+            Directory.CreateDirectory(cacheDir);
+            PruneImageCache(cacheDir);
+            var filePath = Path.Combine(cacheDir, $"{Guid.NewGuid():N}{ext}");
+            try
+            {
+                await using var fs = File.Create(filePath);
+                await resp.Content.CopyToAsync(fs);
+            }
+            catch
+            {
+                try { File.Delete(filePath); } catch { }
+                return null;
+            }
+            return new Uri(filePath);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void PruneImageCache(string cacheDir)
+    {
+        try
+        {
+            var files = new DirectoryInfo(cacheDir)
+                .GetFiles()
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .ToList();
+            var cutoff = DateTime.UtcNow.AddHours(-24);
+            for (int i = 0; i < files.Count; i++)
+            {
+                if (i >= MaxCachedImages - 1 || files[i].LastWriteTimeUtc < cutoff)
+                {
+                    try { files[i].Delete(); } catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
     public void ShowSimpleNotification(string title, string message)
     {
         try
@@ -168,20 +315,42 @@ public sealed class NotificationService
         }
     }
 
-    public void ClearNotification(string tag)
+    public void ClearNotification(string tag, string? group = null)
+    {
+        _ = ClearNotificationAsync(tag, group);
+    }
+
+    public async Task ClearNotificationAsync(string tag, string? group = null)
     {
         try
         {
-            AppNotificationManager.Default.RemoveByTagAsync(tag).AsTask().ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(group))
+                await AppNotificationManager.Default.RemoveByTagAndGroupAsync(tag, group);
+            else
+                await AppNotificationManager.Default.RemoveByTagAsync(tag);
+        }
+        catch { }
+    }
+
+    public async Task ClearNotificationGroupAsync(string group)
+    {
+        try
+        {
+            await AppNotificationManager.Default.RemoveByGroupAsync(group);
         }
         catch { }
     }
 
     public void ClearAllNotifications()
     {
+        _ = ClearAllNotificationsAsync();
+    }
+
+    public async Task ClearAllNotificationsAsync()
+    {
         try
         {
-            AppNotificationManager.Default.RemoveAllAsync().AsTask().ConfigureAwait(false);
+            await AppNotificationManager.Default.RemoveAllAsync();
         }
         catch { }
     }
@@ -198,22 +367,15 @@ public sealed class NotificationService
 
     private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
     {
+        HandleActivatedArgs(args);
+    }
+
+    public void HandleActivatedArgs(AppNotificationActivatedEventArgs args)
+    {
         // Handle click-to-navigate URL
         if (args.Arguments.TryGetValue("url", out var url) && !string.IsNullOrEmpty(url))
         {
-            App.Current.MainWindow?.DispatcherQueue.TryEnqueue(() =>
-            {
-                if (App.Current.MainWindow is MainWindow mw)
-                {
-                    mw.BringToFront();
-                    // Open external URLs in browser safely
-                    if (Uri.TryCreate(url, UriKind.Absolute, out var targetUri) &&
-                        targetUri.Scheme is "http" or "https")
-                    {
-                        _ = Windows.System.Launcher.LaunchUriAsync(targetUri);
-                    }
-                }
-            });
+            NavigateNotificationUrl(url);
         }
 
         // Handle action buttons
@@ -230,6 +392,29 @@ public sealed class NotificationService
                 App.Current.MainWindow?.BringToFront();
             });
         }
+    }
+
+    private void NavigateNotificationUrl(string url)
+    {
+        if (App.Current.MainWindow is not MainWindow mainWindow)
+        {
+            _pendingUrl = url;
+            return;
+        }
+
+        mainWindow.DispatcherQueue.TryEnqueue(() =>
+        {
+            mainWindow.BringToFront();
+            if (url.StartsWith('/'))
+            {
+                mainWindow.NavigateToDashboardPath(url);
+            }
+            else if (Uri.TryCreate(url, UriKind.Absolute, out var targetUri) &&
+                     targetUri.Scheme is "http" or "https")
+            {
+                _ = Windows.System.Launcher.LaunchUriAsync(targetUri);
+            }
+        });
     }
 
     private async Task HandleNotificationActionAsync(string action)

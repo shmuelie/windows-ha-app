@@ -10,6 +10,7 @@ namespace HAWindows.Views;
 public sealed partial class DashboardPage : Page
 {
     private bool _initialized;
+    private string? _pendingPath;
 
     [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
     private static partial Regex ValidJsIdentifierRegex();
@@ -86,9 +87,8 @@ public sealed partial class DashboardPage : Page
 
     private async Task NavigateToDashboardAsync()
     {
-        var appSettings = App.Current.Settings;
-        var serverUrl = appSettings.Data.ServerUrl;
-        if (string.IsNullOrEmpty(serverUrl)) return;
+        var baseUrl = ResolveDashboardBaseUrl();
+        if (string.IsNullOrEmpty(baseUrl)) return;
 
         var token = await App.Current.TokenService.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token))
@@ -100,7 +100,39 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
-        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(serverUrl));
+        var pendingPath = Interlocked.Exchange(ref _pendingPath, null);
+        var targetUrl = !string.IsNullOrEmpty(pendingPath)
+            ? $"{baseUrl.TrimEnd('/')}{(pendingPath.StartsWith('/') ? pendingPath : "/" + pendingPath)}"
+            : baseUrl;
+
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(targetUrl));
+    }
+
+    public void NavigateToPath(string relativePath)
+    {
+        if (DashboardWebView.CoreWebView2 == null)
+        {
+            _pendingPath = relativePath;
+            return;
+        }
+        var baseUrl = ResolveDashboardBaseUrl();
+        if (string.IsNullOrEmpty(baseUrl)) return;
+
+        var normalized = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
+        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl($"{baseUrl.TrimEnd('/')}{normalized}"));
+    }
+
+    private static string? ResolveDashboardBaseUrl()
+    {
+        var data = App.Current.Settings.Data;
+        if (!string.IsNullOrWhiteSpace(data.HomeWifiSsid) &&
+            !WebhookService.IsOnHomeWifi(data.HomeWifiSsid) &&
+            !string.IsNullOrEmpty(data.RemoteUiUrl))
+        {
+            return data.RemoteUiUrl;
+        }
+
+        return data.ServerUrl;
     }
 
     internal static string BuildDashboardUrl(string serverUrl)

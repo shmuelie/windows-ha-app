@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel;
 using HAWindows.Services;
 
 namespace HAWindows.Views;
@@ -7,6 +8,7 @@ namespace HAWindows.Views;
 public sealed partial class SettingsPage : Page
 {
     private bool _loading = true;
+    private bool _updatingStartupToggle;
 
     public SettingsPage()
     {
@@ -14,7 +16,7 @@ public sealed partial class SettingsPage : Page
         LoadSettings();
     }
 
-    private void LoadSettings()
+    private async void LoadSettings()
     {
         var data = App.Current.Settings.Data;
 
@@ -30,6 +32,70 @@ public sealed partial class SettingsPage : Page
         NotificationsToggle.IsOn = data.NotificationsEnabled;
 
         _loading = false;
+
+        await LoadStartupTaskStateAsync();
+    }
+
+    private async Task LoadStartupTaskStateAsync()
+    {
+        _updatingStartupToggle = true;
+        try
+        {
+            var startupTask = await StartupTask.GetAsync("HAWindowsStartup");
+            switch (startupTask.State)
+            {
+                case StartupTaskState.Enabled:
+                case StartupTaskState.EnabledByPolicy:
+                    StartOnBootToggle.IsOn = true;
+                    StartOnBootToggle.IsEnabled = startupTask.State == StartupTaskState.Enabled;
+                    break;
+                case StartupTaskState.Disabled:
+                    StartOnBootToggle.IsOn = false;
+                    StartOnBootToggle.IsEnabled = true;
+                    break;
+                case StartupTaskState.DisabledByUser:
+                case StartupTaskState.DisabledByPolicy:
+                    StartOnBootToggle.IsOn = false;
+                    StartOnBootToggle.IsEnabled = false;
+                    break;
+            }
+        }
+        catch
+        {
+            StartOnBootToggle.IsEnabled = false;
+        }
+        finally
+        {
+            _updatingStartupToggle = false;
+        }
+    }
+
+    private async void StartOnBootToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _updatingStartupToggle) return;
+
+        _updatingStartupToggle = true;
+        try
+        {
+            var startupTask = await StartupTask.GetAsync("HAWindowsStartup");
+            if (StartOnBootToggle.IsOn)
+            {
+                var state = await startupTask.RequestEnableAsync();
+                StartOnBootToggle.IsOn = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+            }
+            else
+            {
+                startupTask.Disable();
+            }
+        }
+        catch
+        {
+            StartOnBootToggle.IsOn = !StartOnBootToggle.IsOn;
+        }
+        finally
+        {
+            _updatingStartupToggle = false;
+        }
     }
 
     private static string MaskSecret(string? value)
@@ -95,10 +161,15 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private async void HomeWifiBox_TextChanged(object sender, TextChangedEventArgs e)
+    private async void HomeWifiBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
-        App.Current.Settings.Data.HomeWifiSsid = HomeWifiBox.Text;
+        var ssid = string.IsNullOrWhiteSpace(HomeWifiBox.Text) ? null : HomeWifiBox.Text.Trim();
+        if (string.Equals(App.Current.Settings.Data.HomeWifiSsid, ssid, StringComparison.Ordinal))
+            return;
+
+        App.Current.Settings.Data.HomeWifiSsid = ssid;
+        App.Current.Webhook.Reset();
         await App.Current.Settings.SaveAsync();
     }
 
@@ -120,15 +191,19 @@ public sealed partial class SettingsPage : Page
     {
         try
         {
-            if (!App.Current.Location.IsTracking)
+            var sent = await App.Current.Location.SendSingleLocationAsync();
+            if (sent)
             {
-                await App.Current.Location.StartTrackingAsync();
+                App.Current.Notifications.ShowSimpleNotification(
+                    "Location Sent",
+                    "Your current location has been sent to Home Assistant.");
             }
-            await App.Current.Location.SendCurrentLocationAsync();
-
-            App.Current.Notifications.ShowSimpleNotification(
-                "Location Sent",
-                "Your current location has been sent to Home Assistant.");
+            else
+            {
+                App.Current.Notifications.ShowSimpleNotification(
+                    "Location Unavailable",
+                    "Could not send location. Check Windows location permissions and server registration.");
+            }
         }
         catch (Exception ex)
         {

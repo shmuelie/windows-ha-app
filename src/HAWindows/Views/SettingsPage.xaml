@@ -57,6 +57,11 @@
                     x:Name="StartMinimizedToggle"
                     Header="Start Minimized"
                     Toggled="StartMinimizedToggle_Toggled" />
+
+                <ToggleSwitch
+                    x:Name="StartOnBootToggle"
+                    Header="Launch on Windows Startup"
+                    Toggled="StartOnBootToggle_Toggled" />
             </StackPanel>
 
             <!-- Sensors -->
@@ -97,7 +102,7 @@
                     x:Name="HomeWifiBox"
                     Header="Home WiFi SSID (for local/remote URL switching)"
                     PlaceholderText="MyHomeWiFi"
-                    TextChanged="HomeWifiBox_TextChanged" />
+                    LostFocus="HomeWifiBox_LostFocus" />
 
                 <Button Content="Send Location Now" Click="SendLocationButton_Click" />
             </StackPanel>
