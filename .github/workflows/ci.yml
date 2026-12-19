@@ -27,6 +27,11 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Add VS Installer to PATH for Native AOT
+        if: matrix.configuration == 'Release' && matrix.platform == 'x64'
+        shell: pwsh
+        run: echo "C:\Program Files (x86)\Microsoft Visual Studio\Installer" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Restore
         run: dotnet restore HAWindows.slnx
 
@@ -34,13 +39,17 @@ jobs:
         run: msbuild HAWindows.slnx -p:Platform=${{ matrix.platform }} -p:Configuration=${{ matrix.configuration }} -p:AppxPackageSigningEnabled=false -verbosity:minimal
 
       - name: Test
-        if: matrix.configuration == 'Debug' && matrix.platform == 'x64'
-        run: dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=${{ matrix.platform }} --no-build --verbosity normal
+        if: matrix.platform == 'x64'
+        run: dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -c ${{ matrix.configuration }} -p:Platform=${{ matrix.platform }} --no-build --verbosity normal
+
+      - name: Publish Native AOT and Build MSIX
+        if: matrix.configuration == 'Release' && matrix.platform == 'x64'
+        run: msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }} -p:SelfContained=true -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly -verbosity:minimal
 
       - name: Upload MSIX artifact
-        if: matrix.configuration == 'Release'
+        if: matrix.configuration == 'Release' && matrix.platform == 'x64'
         uses: actions/upload-artifact@v4
         with:
           name: HAWindows-${{ matrix.platform }}-${{ matrix.configuration }}
-          path: src\HAWindows\bin\${{ matrix.platform }}\${{ matrix.configuration }}\**\*.msix
-          if-no-files-found: ignore
+          path: src\HAWindows\AppPackages\**\*.msix
+          if-no-files-found: error

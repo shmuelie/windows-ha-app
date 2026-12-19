@@ -19,7 +19,7 @@ public sealed class WebSocketService : IDisposable
     private volatile bool _intentionalDisconnect;
     private int _messageId;
     private bool _authenticated;
-    private NotificationService? _notificationService;
+    private INotificationHandler? _notificationService;
     private bool _notificationSubscribed;
 
     public event Action<JsonElement>? NotificationReceived;
@@ -237,7 +237,7 @@ public sealed class WebSocketService : IDisposable
         await SendRawAsync(subscribeMsg);
     }
 
-    public async Task SubscribeToNotificationsAsync(NotificationService notificationService)
+    public async Task SubscribeToNotificationsAsync(INotificationHandler notificationService)
     {
         _notificationService = notificationService;
 

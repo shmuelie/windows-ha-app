@@ -1,10 +1,26 @@
 using HAWindows.Models;
+using HAWindows.Services;
 using Xunit;
 
 namespace HAWindows.Tests;
 
 public class WebhookUrlTests
 {
+    private static List<string> GetWebhookUrls(AppSettings settings)
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"HAWindows.UrlTest.{Guid.NewGuid():N}.json");
+        var svc = new SettingsService(tempPath);
+        svc.Data.WebhookId = settings.WebhookId;
+        svc.Data.CloudhookUrl = settings.CloudhookUrl;
+        svc.Data.RemoteUiUrl = settings.RemoteUiUrl;
+        svc.Data.ServerUrl = settings.ServerUrl;
+        svc.Data.HomeWifiSsid = settings.HomeWifiSsid;
+        using var tokenSvc = new TokenService(svc);
+        using var api = new HaApiService(svc, tokenSvc);
+        var webhook = new WebhookService(svc, api);
+        return webhook.GetWebhookUrls();
+    }
+
     [Fact]
     public void WebhookUrls_AllAvailable_ReturnsInPriorityOrder()
     {
@@ -81,29 +97,5 @@ public class WebhookUrlTests
         var urls = GetWebhookUrls(settings);
         Assert.Single(urls);
         Assert.Equal("http://ha.local:8123/api/webhook/wh1", urls[0]);
-    }
-
-    /// <summary>
-    /// Mirrors the URL construction logic from WebhookService.GetWebhookUrls()
-    /// for isolated testing without needing service dependencies.
-    /// </summary>
-    private static List<string> GetWebhookUrls(AppSettings settings)
-    {
-        var urls = new List<string>();
-        var webhookId = settings.WebhookId;
-
-        if (!string.IsNullOrEmpty(webhookId))
-        {
-            if (!string.IsNullOrEmpty(settings.CloudhookUrl))
-                urls.Add(settings.CloudhookUrl);
-
-            if (!string.IsNullOrEmpty(settings.RemoteUiUrl))
-                urls.Add($"{settings.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-
-            if (!string.IsNullOrEmpty(settings.ServerUrl))
-                urls.Add($"{settings.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-        }
-
-        return urls;
     }
 }

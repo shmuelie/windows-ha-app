@@ -27,7 +27,15 @@
   <ItemGroup>
     <Compile Include="..\..\src\HAWindows\Models\*.cs" LinkBase="Shared\Models" />
     <Compile Include="..\..\src\HAWindows\Sensors\*.cs" LinkBase="Shared\Sensors" />
+    <Compile Include="..\..\src\HAWindows\Services\INotificationHandler.cs" LinkBase="Shared\Services" />
     <Compile Include="..\..\src\HAWindows\Services\SettingsService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\TokenService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\HaApiService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\WebhookService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\RegistrationService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\SensorManager.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\WebSocketService.cs" LinkBase="Shared\Services" />
+    <Compile Include="..\..\src\HAWindows\Services\LocationService.cs" LinkBase="Shared\Services" />
     <Compile Include="..\..\src\HAWindows\Helpers\*.cs" LinkBase="Shared\Helpers" />
   </ItemGroup>
 </Project>

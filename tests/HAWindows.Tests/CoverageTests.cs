@@ -11,16 +11,6 @@ namespace HAWindows.Tests;
 /// </summary>
 public class CoverageTests
 {
-    private static readonly JsonSerializerOptions SnakeCaseOptions = new()
-    {
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-    };
-
-    private static readonly JsonSerializerOptions CamelCaseOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
     // === Sensor count and consistency ===
 
     [Fact]
@@ -156,7 +146,7 @@ public class CoverageTests
     public void RegistrationRequest_NullAppData_OmittedWithWhenWritingNull()
     {
         var req = new RegistrationRequest { DeviceId = "d1" };
-        var json = JsonSerializer.Serialize(req, SnakeCaseOptions);
+        var json = JsonSerializer.Serialize(req, AppJsonContext.Default.RegistrationRequest);
         using var doc = JsonDocument.Parse(json);
 
         Assert.False(doc.RootElement.TryGetProperty("app_data", out _));
@@ -166,13 +156,13 @@ public class CoverageTests
     public void SensorUpdateError_FullRoundTrip()
     {
         var json = """{"code": "invalid_format", "message": "Unexpected value for type"}""";
-        var err = JsonSerializer.Deserialize<SensorUpdateError>(json);
+        var err = JsonSerializer.Deserialize(json, AppJsonContext.Default.SensorUpdateError);
 
         Assert.NotNull(err);
         Assert.Equal("invalid_format", err!.Code);
         Assert.Equal("Unexpected value for type", err.Message);
 
-        var reserialized = JsonSerializer.Serialize(err);
+        var reserialized = JsonSerializer.Serialize(err, AppJsonContext.Default.SensorUpdateError);
         Assert.Contains("invalid_format", reserialized);
         Assert.Contains("Unexpected value for type", reserialized);
     }
@@ -188,8 +178,8 @@ public class CoverageTests
             TokenType = "Bearer",
         };
 
-        var json = JsonSerializer.Serialize(original);
-        var restored = JsonSerializer.Deserialize<TokenResponse>(json);
+        var json = JsonSerializer.Serialize(original, AppJsonContext.Default.TokenResponse);
+        var restored = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
 
         Assert.NotNull(restored);
         Assert.Equal(original.AccessToken, restored!.AccessToken);
@@ -209,8 +199,8 @@ public class CoverageTests
             WebhookId = "wh1",
         };
 
-        var json = JsonSerializer.Serialize(original);
-        var restored = JsonSerializer.Deserialize<RegistrationResponse>(json);
+        var json = JsonSerializer.Serialize(original, AppJsonContext.Default.RegistrationResponse);
+        var restored = JsonSerializer.Deserialize(json, AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(restored);
         Assert.Equal(original.CloudhookUrl, restored!.CloudhookUrl);
@@ -330,7 +320,7 @@ public class CoverageTests
     [Fact]
     public void IsAuthenticated_BecomesTrue_WhenBothFieldsSet()
     {
-        var svc = new SettingsService();
+        var svc = new SettingsService(Path.Combine(Path.GetTempPath(), $"HAWindows.Cov.{Guid.NewGuid():N}.json"));
         Assert.False(svc.IsAuthenticated);
 
         svc.Data.ServerUrl = "http://ha.local";
@@ -343,7 +333,7 @@ public class CoverageTests
     [Fact]
     public void IsRegistered_BecomesTrue_WhenAllFieldsSet()
     {
-        var svc = new SettingsService();
+        var svc = new SettingsService(Path.Combine(Path.GetTempPath(), $"HAWindows.Cov.{Guid.NewGuid():N}.json"));
         svc.Data.ServerUrl = "http://ha.local";
         svc.Data.RefreshToken = "token";
         Assert.False(svc.IsRegistered);
@@ -377,17 +367,14 @@ public class CoverageTests
 
     private static List<string> GetWebhookUrls(AppSettings settings)
     {
-        var urls = new List<string>();
-        var webhookId = settings.WebhookId;
-        if (!string.IsNullOrEmpty(webhookId))
-        {
-            if (!string.IsNullOrEmpty(settings.CloudhookUrl))
-                urls.Add(settings.CloudhookUrl);
-            if (!string.IsNullOrEmpty(settings.RemoteUiUrl))
-                urls.Add($"{settings.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-            if (!string.IsNullOrEmpty(settings.ServerUrl))
-                urls.Add($"{settings.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-        }
-        return urls;
+        var svc = new SettingsService(Path.Combine(Path.GetTempPath(), $"HAWindows.Cov.{Guid.NewGuid():N}.json"));
+        svc.Data.WebhookId = settings.WebhookId;
+        svc.Data.CloudhookUrl = settings.CloudhookUrl;
+        svc.Data.RemoteUiUrl = settings.RemoteUiUrl;
+        svc.Data.ServerUrl = settings.ServerUrl;
+        svc.Data.HomeWifiSsid = settings.HomeWifiSsid;
+        using var tokenSvc = new TokenService(svc);
+        using var api = new HaApiService(svc, tokenSvc);
+        return new WebhookService(svc, api).GetWebhookUrls();
     }
 }

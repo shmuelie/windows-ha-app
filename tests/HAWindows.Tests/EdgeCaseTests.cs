@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HAWindows.Models;
+using HAWindows.Services;
 using Xunit;
 
 namespace HAWindows.Tests;
@@ -9,6 +10,8 @@ namespace HAWindows.Tests;
 /// </summary>
 public class EdgeCaseTests
 {
+    private static SettingsService CreateTempSettings() =>
+        new(Path.Combine(Path.GetTempPath(), $"HAWindows.Edge.{Guid.NewGuid():N}.json"));
     // --- AppSettings sensor map completeness ---
 
     [Fact]
@@ -61,7 +64,7 @@ public class EdgeCaseTests
     public void TokenResponse_ZeroExpiresIn_Deserializes()
     {
         var json = """{"access_token":"t","expires_in":0,"token_type":"Bearer"}""";
-        var result = JsonSerializer.Deserialize<TokenResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
 
         Assert.NotNull(result);
         Assert.Equal(0, result.ExpiresIn);
@@ -71,7 +74,7 @@ public class EdgeCaseTests
     public void TokenResponse_EmptyAccessToken_Deserializes()
     {
         var json = """{"access_token":"","expires_in":1800,"token_type":"Bearer"}""";
-        var result = JsonSerializer.Deserialize<TokenResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.TokenResponse);
 
         Assert.NotNull(result);
         Assert.Equal("", result.AccessToken);
@@ -83,7 +86,7 @@ public class EdgeCaseTests
     public void RegistrationResponse_EmptyWebhookId_Deserializes()
     {
         var json = """{"webhook_id":""}""";
-        var result = JsonSerializer.Deserialize<RegistrationResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(result);
         Assert.Equal("", result.WebhookId);
@@ -102,7 +105,7 @@ public class EdgeCaseTests
             State = true,
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         var doc = JsonDocument.Parse(json);
 
         Assert.True(doc.RootElement.GetProperty("state").GetBoolean());
@@ -119,7 +122,7 @@ public class EdgeCaseTests
             State = "wifi",
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         var doc = JsonDocument.Parse(json);
 
         Assert.Equal("wifi", doc.RootElement.GetProperty("state").GetString());
@@ -137,7 +140,7 @@ public class EdgeCaseTests
             Disabled = true,
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         var doc = JsonDocument.Parse(json);
 
         Assert.True(doc.RootElement.GetProperty("disabled").GetBoolean());
@@ -159,7 +162,7 @@ public class EdgeCaseTests
             VerticalAccuracy = 3,
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.LocationUpdateData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -179,7 +182,7 @@ public class EdgeCaseTests
             GpsAccuracy = 5,
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.LocationUpdateData);
         var doc = JsonDocument.Parse(json);
 
         Assert.Equal(-33.8688, doc.RootElement.GetProperty("gps")[0].GetDouble(), 0.0001);
@@ -193,11 +196,7 @@ public class EdgeCaseTests
     {
         var data = new UpdateRegistrationData();
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(data, options);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.UpdateRegistrationData);
 
         Assert.Equal("{}", json);
     }
@@ -211,11 +210,7 @@ public class EdgeCaseTests
             DeviceName = "NewName",
         };
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(data, options);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.UpdateRegistrationData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -232,11 +227,7 @@ public class EdgeCaseTests
     {
         var request = new WebhookRequest { Type = "get_config", Data = null };
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(request, options);
+        var json = JsonSerializer.Serialize(request, AppJsonContext.Default.WebhookRequest);
         var doc = JsonDocument.Parse(json);
 
         Assert.Equal("get_config", doc.RootElement.GetProperty("type").GetString());
@@ -254,12 +245,12 @@ public class EdgeCaseTests
             Service = "my_script",
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.CallServiceData);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("script", doc.RootElement.GetProperty("domain").GetString());
         Assert.Equal("my_script", doc.RootElement.GetProperty("service").GetString());
-        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("service_data").ValueKind);
+        Assert.False(doc.RootElement.TryGetProperty("service_data", out _));
     }
 
     // --- ConversationProcessData ---
@@ -274,7 +265,7 @@ public class EdgeCaseTests
             ConversationId = "abc",
         };
 
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.ConversationProcessData);
         var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -288,7 +279,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsAuthenticated_FalseWithOnlyServerUrl()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.ServerUrl = "http://localhost:8123";
         Assert.False(service.IsAuthenticated);
     }
@@ -296,7 +287,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsAuthenticated_FalseWithOnlyRefreshToken()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.RefreshToken = "token";
         Assert.False(service.IsAuthenticated);
     }
@@ -304,7 +295,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsRegistered_FalseWhenNotAuthenticated_EvenWithWebhookId()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.WebhookId = "wh123";
         Assert.False(service.IsRegistered);
     }
@@ -328,7 +319,7 @@ public class EdgeCaseTests
             State = "unknown",
         };
 
-        var json = JsonSerializer.Serialize(update);
+        var json = JsonSerializer.Serialize(update, AppJsonContext.Default.SensorUpdate);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("unknown", doc.RootElement.GetProperty("state").GetString());
@@ -346,7 +337,7 @@ public class EdgeCaseTests
             Attributes = new Dictionary<string, object> { ["processor_count"] = 8 },
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal(8, doc.RootElement.GetProperty("attributes").GetProperty("processor_count").GetInt32());
@@ -363,7 +354,7 @@ public class EdgeCaseTests
             State = 123.4,
         };
 
-        var json = JsonSerializer.Serialize(reg);
+        var json = JsonSerializer.Serialize(reg, AppJsonContext.Default.SensorRegistration);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal(123.4, doc.RootElement.GetProperty("state").GetDouble(), 4);
@@ -374,11 +365,7 @@ public class EdgeCaseTests
     {
         var data = new FireEventData { EventType = "test_event" };
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(data, options);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.FireEventData);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("test_event", doc.RootElement.GetProperty("event_type").GetString());
@@ -419,7 +406,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsAuthenticated_FalseWithEmptyServerUrl()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.ServerUrl = "";
         service.Data.RefreshToken = "token";
         Assert.False(service.IsAuthenticated);
@@ -428,7 +415,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsAuthenticated_FalseWithEmptyRefreshToken()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.ServerUrl = "http://localhost:8123";
         service.Data.RefreshToken = "";
         Assert.False(service.IsAuthenticated);
@@ -437,7 +424,7 @@ public class EdgeCaseTests
     [Fact]
     public void IsRegistered_FalseWithEmptyWebhookId()
     {
-        var service = new HAWindows.Services.SettingsService();
+        var service = CreateTempSettings();
         service.Data.ServerUrl = "http://localhost:8123";
         service.Data.RefreshToken = "token";
         service.Data.WebhookId = "";
@@ -456,11 +443,7 @@ public class EdgeCaseTests
             State = 42,
         };
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(update, options);
+        var json = JsonSerializer.Serialize(update, AppJsonContext.Default.SensorUpdate);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("test", doc.RootElement.GetProperty("unique_id").GetString());
@@ -473,12 +456,6 @@ public class EdgeCaseTests
     [Fact]
     public void AppSettings_CamelCaseRoundTrip_PreservesAllFields()
     {
-        var options = new JsonSerializerOptions
-        {
-            WriteIndented = true,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        };
-
         var original = new AppSettings
         {
             ServerUrl = "http://ha.local:8123",
@@ -498,8 +475,8 @@ public class EdgeCaseTests
             HomeWifiSsid = "MyWiFi",
         };
 
-        var json = JsonSerializer.Serialize(original, options);
-        var restored = JsonSerializer.Deserialize<AppSettings>(json, options);
+        var json = JsonSerializer.Serialize(original, SettingsJsonContext.Default.AppSettings);
+        var restored = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings);
 
         Assert.NotNull(restored);
         Assert.Equal(original.ServerUrl, restored!.ServerUrl);
@@ -525,7 +502,7 @@ public class EdgeCaseTests
     public void RegistrationRequest_DefaultValues_SerializeCorrectly()
     {
         var request = new RegistrationRequest();
-        var json = JsonSerializer.Serialize(request);
+        var json = JsonSerializer.Serialize(request, AppJsonContext.Default.RegistrationRequest);
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
@@ -543,11 +520,7 @@ public class EdgeCaseTests
     {
         var data = new ConversationProcessData { Text = "hello" };
 
-        var options = new JsonSerializerOptions
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-        };
-        var json = JsonSerializer.Serialize(data, options);
+        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.ConversationProcessData);
         using var doc = JsonDocument.Parse(json);
 
         Assert.Equal("hello", doc.RootElement.GetProperty("text").GetString());
@@ -560,16 +533,11 @@ public class EdgeCaseTests
     [Fact]
     public void AppSettings_EnabledSensors_SurvivesCamelCaseRoundTrip()
     {
-        var options = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        };
-
         var original = new AppSettings();
         original.EnabledSensors["battery_level"] = false;
 
-        var json = JsonSerializer.Serialize(original, options);
-        var restored = JsonSerializer.Deserialize<AppSettings>(json, options);
+        var json = JsonSerializer.Serialize(original, SettingsJsonContext.Default.AppSettings);
+        var restored = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.AppSettings);
 
         Assert.NotNull(restored);
         Assert.Equal(original.EnabledSensors.Count, restored!.EnabledSensors.Count);
@@ -586,7 +554,7 @@ public class EdgeCaseTests
     {
         var json = """{ "success": true, "is_disabled": false, "some_future_field": 42 }""";
 
-        var result = JsonSerializer.Deserialize<SensorUpdateResult>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.SensorUpdateResult);
 
         Assert.NotNull(result);
         Assert.True(result!.Success);
@@ -598,7 +566,7 @@ public class EdgeCaseTests
     {
         var json = """{ "webhook_id": "wh1", "new_ha_feature": "value" }""";
 
-        var result = JsonSerializer.Deserialize<RegistrationResponse>(json);
+        var result = JsonSerializer.Deserialize(json, AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(result);
         Assert.Equal("wh1", result!.WebhookId);
@@ -606,19 +574,14 @@ public class EdgeCaseTests
 
     private static List<string> GetWebhookUrls(AppSettings settings)
     {
-        var urls = new List<string>();
-        var webhookId = settings.WebhookId;
-
-        if (!string.IsNullOrEmpty(webhookId))
-        {
-            if (!string.IsNullOrEmpty(settings.CloudhookUrl))
-                urls.Add(settings.CloudhookUrl);
-            if (!string.IsNullOrEmpty(settings.RemoteUiUrl))
-                urls.Add($"{settings.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-            if (!string.IsNullOrEmpty(settings.ServerUrl))
-                urls.Add($"{settings.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}");
-        }
-
-        return urls;
+        var svc = CreateTempSettings();
+        svc.Data.WebhookId = settings.WebhookId;
+        svc.Data.CloudhookUrl = settings.CloudhookUrl;
+        svc.Data.RemoteUiUrl = settings.RemoteUiUrl;
+        svc.Data.ServerUrl = settings.ServerUrl;
+        svc.Data.HomeWifiSsid = settings.HomeWifiSsid;
+        using var tokenSvc = new TokenService(svc);
+        using var api = new HaApiService(svc, tokenSvc);
+        return new WebhookService(svc, api).GetWebhookUrls();
     }
 }
