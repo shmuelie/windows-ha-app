@@ -126,6 +126,7 @@ public sealed partial class SensorsPage : Page
     {
         EnableAllButton.IsEnabled = false;
         DisableAllButton.IsEnabled = false;
+        SensorList.IsEnabled = false;
         _suppressToggle = true;
         try
         {
@@ -138,6 +139,7 @@ public sealed partial class SensorsPage : Page
         finally
         {
             _suppressToggle = false;
+            SensorList.IsEnabled = true;
             EnableAllButton.IsEnabled = true;
             DisableAllButton.IsEnabled = true;
         }
