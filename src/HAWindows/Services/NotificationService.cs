@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HAWindows.Models;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 
@@ -235,10 +236,10 @@ public sealed class NotificationService
         try
         {
             var webhook = App.Current.Webhook;
-            await webhook.SendAsync("fire_event", new
+            await webhook.SendAsync("fire_event", new FireEventData
             {
-                event_type = "mobile_app_notification_action",
-                event_data = new { action }
+                EventType = "mobile_app_notification_action",
+                EventData = new Dictionary<string, object> { ["action"] = action }
             });
         }
         catch { }
