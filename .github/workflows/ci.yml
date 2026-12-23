@@ -49,7 +49,12 @@ jobs:
       - name: Publish Native AOT and Build MSIX
         if: matrix.configuration == 'Release' && matrix.platform == 'x64'
         shell: pwsh
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}\nuget
+          TEMP: ${{ runner.temp }}\tmp
+          TMP: ${{ runner.temp }}\tmp
         run: |
+          New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
           dotnet restore src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }}
           msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }} -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:ContinuousIntegrationBuild=true -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly -verbosity:minimal
 
