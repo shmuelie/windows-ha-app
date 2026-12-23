@@ -40,12 +40,12 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
-        this.InitializeComponent();
-
         ShowWindowCommand = new RelayCommand(BringToFront);
         NavigateDashboardCommand = new RelayCommand(() => NavigateTo("dashboard"));
         NavigateSettingsCommand = new RelayCommand(() => NavigateTo("settings"));
         ExitCommand = new RelayCommand(ExitApp);
+
+        this.InitializeComponent();
 
         Title = "HA Windows";
         _hWnd = WindowNative.GetWindowHandle(this);
@@ -393,13 +393,19 @@ public sealed partial class MainWindow : Window
 
     public void EnsureTrayIconCreated()
     {
+        Bindings.Initialize();
         TrayIcon.ForceCreate(enablesEfficiencyMode: false);
     }
 
     public void BringToFront()
     {
         _appWindow.Show();
+        if (_appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
         Activate();
+        _ = SetForegroundWindow(_hWnd);
     }
 
     private void ExitApp()
@@ -434,6 +440,10 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hwnd);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);

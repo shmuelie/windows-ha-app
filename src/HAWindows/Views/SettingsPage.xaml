@@ -69,6 +69,14 @@
                     AutomationProperties.AutomationId="StartOnBootToggle"
                     Header="Launch on Windows Startup"
                     Toggled="StartOnBootToggle_Toggled" />
+
+                <TextBlock
+                    x:Name="StartupTaskStatusText"
+                    AutomationProperties.AutomationId="StartupTaskStatusText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
             </StackPanel>
 
             <!-- Sensors -->
@@ -163,6 +171,11 @@
                     AutomationProperties.AutomationId="GitHubLink"
                     Content="GitHub Repository"
                     NavigateUri="https://github.com/shmuelie/windows-ha-app" />
+                <HyperlinkButton
+                    x:Name="PrivacyPolicyLink"
+                    AutomationProperties.AutomationId="PrivacyPolicyLink"
+                    Content="Privacy Policy"
+                    NavigateUri="https://shmuelie.github.io/windows-ha-app/privacy.html" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -85,17 +85,51 @@ public sealed partial class SetupPage : Page
         }
     }
 
+    private bool _initHandlerAttached;
     private bool _authHandlerAttached;
     private Exception? _webViewInitException;
+
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        CleanupAuthWebView();
+    }
+
+    private void OnCoreWebView2Initialized(WebView2 sender, CoreWebView2InitializedEventArgs args)
+    {
+        _webViewInitException = args.Exception;
+    }
+
+    private void CleanupAuthWebView()
+    {
+        if (_initHandlerAttached)
+        {
+            AuthWebView.CoreWebView2Initialized -= OnCoreWebView2Initialized;
+            _initHandlerAttached = false;
+        }
+
+        if (_authHandlerAttached && AuthWebView.CoreWebView2 is { } core)
+        {
+            core.NavigationStarting -= OnNavigationStarting;
+        }
+        _authHandlerAttached = false;
+
+        try
+        {
+            AuthWebView.Close();
+        }
+        catch { }
+    }
 
     private async Task ShowAuthWebViewAsync(string serverUrl)
     {
         ServerPanel.Visibility = Visibility.Collapsed;
         AuthPanel.Visibility = Visibility.Visible;
 
-        if (!_authHandlerAttached)
+        if (!_initHandlerAttached)
         {
-            AuthWebView.CoreWebView2Initialized += (_, e) => _webViewInitException = e.Exception;
+            AuthWebView.CoreWebView2Initialized += OnCoreWebView2Initialized;
+            _initHandlerAttached = true;
         }
 
         _webViewInitException = null;

@@ -15,13 +15,36 @@ public sealed class NotificationService : INotificationHandler
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private const int MaxCachedImages = 20;
     private readonly SemaphoreSlim _deliveryLock = new(1, 1);
+    private readonly bool _isSupported;
     private string? _pendingUrl;
 
     public NotificationService()
     {
-        // Register for notification activation (must happen before GetActivatedEventArgs)
-        AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
-        AppNotificationManager.Default.Register();
+        try
+        {
+            _isSupported = AppNotificationManager.IsSupported();
+            if (_isSupported)
+            {
+                // Register for notification activation (must happen before GetActivatedEventArgs)
+                AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
+                AppNotificationManager.Default.Register();
+            }
+        }
+        catch (Exception ex)
+        {
+            _isSupported = false;
+            System.Diagnostics.Debug.WriteLine($"AppNotificationManager unavailable: {ex.Message}");
+        }
+    }
+
+    private static void TryApplyAppLogo(AppNotificationBuilder builder)
+    {
+        var logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppLogo.png");
+        if (File.Exists(logoPath))
+        {
+            try { builder.SetAppLogoOverride(new Uri(logoPath), AppNotificationImageCrop.Default); }
+            catch { }
+        }
     }
 
     public void FlushPendingNavigation()
@@ -90,7 +113,7 @@ public sealed class NotificationService : INotificationHandler
                 return;
             }
 
-            if (!App.Current.Settings.Data.NotificationsEnabled)
+            if (!_isSupported || !App.Current.Settings.Data.NotificationsEnabled)
                 return;
 
             var title = eventData.TryGetProperty("title", out var titleProp)
@@ -104,6 +127,7 @@ public sealed class NotificationService : INotificationHandler
             var builder = new AppNotificationBuilder()
                 .AddText(title ?? "Home Assistant")
                 .AddText(message);
+            TryApplyAppLogo(builder);
 
             // Handle actionable notifications
             if (eventData.TryGetProperty("data", out var data))
@@ -301,11 +325,13 @@ public sealed class NotificationService : INotificationHandler
 
     public void ShowSimpleNotification(string title, string message)
     {
+        if (!_isSupported) return;
         try
         {
             var builder = new AppNotificationBuilder()
                 .AddText(title)
                 .AddText(message);
+            TryApplyAppLogo(builder);
 
             AppNotificationManager.Default.Show(builder.BuildNotification());
         }
@@ -322,6 +348,7 @@ public sealed class NotificationService : INotificationHandler
 
     public async Task ClearNotificationAsync(string tag, string? group = null)
     {
+        if (!_isSupported) return;
         try
         {
             if (!string.IsNullOrEmpty(group))
@@ -334,6 +361,7 @@ public sealed class NotificationService : INotificationHandler
 
     public async Task ClearNotificationGroupAsync(string group)
     {
+        if (!_isSupported) return;
         try
         {
             await AppNotificationManager.Default.RemoveByGroupAsync(group);
@@ -348,6 +376,7 @@ public sealed class NotificationService : INotificationHandler
 
     public async Task ClearAllNotificationsAsync()
     {
+        if (!_isSupported) return;
         try
         {
             await AppNotificationManager.Default.RemoveAllAsync();
