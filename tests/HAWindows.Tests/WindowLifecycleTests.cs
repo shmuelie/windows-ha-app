@@ -1,0 +1,138 @@
+using HAWindows.Helpers;
+using HAWindows.Services;
+using Xunit;
+
+namespace HAWindows.Tests;
+
+public class WindowLifecycleTests : IDisposable
+{
+    private readonly string _tempDir;
+
+    public WindowLifecycleTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), $"HAWindows.WindowTests.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_tempDir);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_tempDir, recursive: true); } catch { }
+    }
+
+    [Theory]
+    [InlineData(new[] { "--minimized" }, true)]
+    [InlineData(new[] { "--MINIMIZED" }, true)]
+    [InlineData(new[] { "foo", " --minimized ", "bar" }, true)]
+    [InlineData(new[] { "--other" }, false)]
+    [InlineData(new string[0], false)]
+    public void HasMinimizedFlag_ParsesArguments(string[] args, bool expected)
+    {
+        Assert.Equal(expected, LaunchArguments.HasMinimizedFlag(args));
+    }
+
+    [Fact]
+    public void HasMinimizedFlag_NullArgs_ReturnsFalse()
+    {
+        Assert.False(LaunchArguments.HasMinimizedFlag(null));
+    }
+
+    [Fact]
+    public void ResolveRestoredBounds_ValidBoundsOnPrimary_RestoresExactBounds()
+    {
+        var monitors = new[] { new RectInt(0, 0, 1920, 1040) };
+
+        var resolved = WindowBoundsHelper.ResolveRestoredBounds(100, 120, 1200, 800, monitors);
+
+        Assert.Equal(new RectInt(100, 120, 1200, 800), resolved);
+    }
+
+    [Fact]
+    public void ResolveRestoredBounds_SecondaryMonitor_RestoresOnSecondary()
+    {
+        var monitors = new[]
+        {
+            new RectInt(0, 0, 1920, 1040),
+            new RectInt(1920, 0, 2560, 1400),
+        };
+
+        var resolved = WindowBoundsHelper.ResolveRestoredBounds(2100, 100, 1280, 900, monitors);
+
+        Assert.Equal(new RectInt(2100, 100, 1280, 900), resolved);
+    }
+
+    [Fact]
+    public void ResolveRestoredBounds_DisconnectedOffscreenMonitor_CentersOnPrimary()
+    {
+        var monitors = new[] { new RectInt(0, 0, 1920, 1040) };
+
+        var resolved = WindowBoundsHelper.ResolveRestoredBounds(3840, 200, 1200, 800, monitors);
+
+        Assert.Equal(new RectInt(360, 120, 1200, 800), resolved);
+    }
+
+    [Fact]
+    public void ResolveRestoredBounds_OversizedOrPartiallyOffscreen_ClampsInsideWorkArea()
+    {
+        var monitors = new[] { new RectInt(0, 0, 1366, 728) };
+
+        var resolved = WindowBoundsHelper.ResolveRestoredBounds(500, 200, 2000, 1200, monitors);
+
+        Assert.Equal(new RectInt(0, 0, 1366, 728), resolved);
+    }
+
+    [Fact]
+    public void ResolveRestoredBounds_TooSmall_EnforcesMinimumSize()
+    {
+        var monitors = new[] { new RectInt(0, 0, 1920, 1040) };
+
+        var resolved = WindowBoundsHelper.ResolveRestoredBounds(50, 50, 100, 100, monitors);
+
+        Assert.Equal(new RectInt(50, 50, WindowBoundsHelper.MinWidth, WindowBoundsHelper.MinHeight), resolved);
+    }
+
+    [Theory]
+    [InlineData(null, null, null, null)]
+    [InlineData(100, 100, 0, 800)]
+    [InlineData(100, 100, 1200, -10)]
+    public void ResolveRestoredBounds_MissingOrInvalidSize_ReturnsNull(int? x, int? y, int? w, int? h)
+    {
+        var monitors = new[] { new RectInt(0, 0, 1920, 1040) };
+
+        Assert.Null(WindowBoundsHelper.ResolveRestoredBounds(x, y, w, h, monitors));
+    }
+
+    [Fact]
+    public void GetMonitorWorkAreas_EnumeratesWithoutThrowing()
+    {
+        var areas = WindowBoundsHelper.GetMonitorWorkAreas();
+
+        Assert.NotNull(areas);
+        Assert.All(areas, a =>
+        {
+            Assert.True(a.Width > 0);
+            Assert.True(a.Height > 0);
+        });
+    }
+
+    [Fact]
+    public async Task SettingsService_RoundTripsWindowBounds()
+    {
+        var path = Path.Combine(_tempDir, "bounds.json");
+        var service = new SettingsService(path);
+        await service.LoadAsync();
+
+        service.Data.WindowX = 240;
+        service.Data.WindowY = 160;
+        service.Data.WindowWidth = 1100;
+        service.Data.WindowHeight = 760;
+        await service.SaveAsync();
+
+        var reloaded = new SettingsService(path);
+        await reloaded.LoadAsync();
+
+        Assert.Equal(240, reloaded.Data.WindowX);
+        Assert.Equal(160, reloaded.Data.WindowY);
+        Assert.Equal(1100, reloaded.Data.WindowWidth);
+        Assert.Equal(760, reloaded.Data.WindowHeight);
+    }
+}

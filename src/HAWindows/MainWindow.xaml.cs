@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
+using HAWindows.Helpers;
 using HAWindows.Views;
 using HAWindows.Services;
 using System.Windows.Input;
@@ -52,12 +53,13 @@ public sealed partial class MainWindow : Window
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
         _appWindow.Closing += OnClosing;
+        _appWindow.Changed += OnAppWindowChanged;
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "trayicon.ico");
         if (File.Exists(iconPath))
             _appWindow.SetIcon(iconPath);
 
-        ApplyDpiAwareInitialSize(windowId);
+        ApplyInitialWindowBounds(windowId);
         ApplyTitleBarTheme();
 
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
@@ -79,21 +81,112 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ApplyDpiAwareInitialSize(Microsoft.UI.WindowId windowId)
+    private bool _boundsDirty;
+
+    private void ApplyInitialWindowBounds(Microsoft.UI.WindowId windowId)
     {
+        var data = App.Current.Settings.Data;
+        var workAreas = WindowBoundsHelper.GetMonitorWorkAreas();
+        var restored = WindowBoundsHelper.ResolveRestoredBounds(
+            data.WindowX,
+            data.WindowY,
+            data.WindowWidth,
+            data.WindowHeight,
+            workAreas);
+
+        if (restored is { } rect)
+        {
+            _appWindow.MoveAndResize(new Windows.Graphics.RectInt32(rect.X, rect.Y, rect.Width, rect.Height));
+            return;
+        }
+
         var dpi = GetDpiForWindow(_hWnd);
         var scale = dpi > 0 ? dpi / 96.0 : 1.0;
         var desiredW = (int)Math.Round(1200 * scale);
         var desiredH = (int)Math.Round(800 * scale);
 
-        var workArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary)?.WorkArea;
-        if (workArea is { Width: > 0, Height: > 0 })
+        if (workAreas.Count > 0)
         {
-            desiredW = Math.Min(desiredW, workArea.Value.Width);
-            desiredH = Math.Min(desiredH, workArea.Value.Height);
+            desiredW = Math.Min(desiredW, workAreas[0].Width);
+            desiredH = Math.Min(desiredH, workAreas[0].Height);
+        }
+        else
+        {
+            var workArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary)?.WorkArea;
+            if (workArea is { Width: > 0, Height: > 0 })
+            {
+                desiredW = Math.Min(desiredW, workArea.Value.Width);
+                desiredH = Math.Min(desiredH, workArea.Value.Height);
+            }
         }
 
         _appWindow.Resize(new Windows.Graphics.SizeInt32(desiredW, desiredH));
+    }
+
+    private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (!args.DidPositionChange && !args.DidSizeChange)
+            return;
+
+        CaptureCurrentWindowBounds();
+    }
+
+    private void CaptureCurrentWindowBounds()
+    {
+        if (_appWindow.Presenter is OverlappedPresenter { State: not OverlappedPresenterState.Restored })
+            return;
+
+        var pos = _appWindow.Position;
+        var size = _appWindow.Size;
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+
+        var data = App.Current.Settings.Data;
+        if (data.WindowX == pos.X &&
+            data.WindowY == pos.Y &&
+            data.WindowWidth == size.Width &&
+            data.WindowHeight == size.Height)
+        {
+            return;
+        }
+
+        data.WindowX = pos.X;
+        data.WindowY = pos.Y;
+        data.WindowWidth = size.Width;
+        data.WindowHeight = size.Height;
+        _boundsDirty = true;
+    }
+
+    private async Task PersistWindowBoundsIfDirtyAsync()
+    {
+        CaptureCurrentWindowBounds();
+        if (!_boundsDirty)
+            return;
+
+        _boundsDirty = false;
+        try
+        {
+            await App.Current.Settings.SaveAsync();
+        }
+        catch { }
+    }
+
+    private void ShowBackgroundError(string title, string message)
+    {
+        System.Diagnostics.Debug.WriteLine($"[{title}] {message}");
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_cleanedUp) return;
+            StatusBanner.Title = title;
+            StatusBanner.Message = message;
+            StatusBanner.Severity = InfoBarSeverity.Error;
+            StatusBanner.IsOpen = true;
+        });
+
+        if (App.Current.Settings.Data.NotificationsEnabled)
+        {
+            App.Current.Notifications?.ShowSimpleNotification(title, message);
+        }
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -152,6 +245,9 @@ public sealed partial class MainWindow : Window
                 var registered = await app.Registration.RegisterDeviceAsync();
                 if (!registered)
                 {
+                    ShowBackgroundError(
+                        "Device registration failed",
+                        "Could not register this PC with Home Assistant. Please sign in again.");
                     DispatcherQueue.TryEnqueue(NavigateToSetup);
                     return;
                 }
@@ -179,7 +275,9 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Background service error: {ex.Message}");
+            ShowBackgroundError(
+                "Background services error",
+                $"Failed to start background services: {ex.Message}");
         }
         finally
         {
@@ -205,12 +303,17 @@ public sealed partial class MainWindow : Window
             }
             else
             {
+                ShowBackgroundError(
+                    "Home Assistant registration expired",
+                    "This device registration was removed from Home Assistant and could not be restored. Please reconnect.");
                 DispatcherQueue.TryEnqueue(NavigateToSetup);
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Re-registration failed: {ex.Message}");
+            ShowBackgroundError(
+                "Re-registration failed",
+                $"Could not restore Home Assistant device registration: {ex.Message}");
             DispatcherQueue.TryEnqueue(NavigateToSetup);
         }
         finally
@@ -380,6 +483,7 @@ public sealed partial class MainWindow : Window
         if (!_isExiting && App.Current.Settings.Data.MinimizeToTray)
         {
             args.Cancel = true;
+            _ = PersistWindowBoundsIfDirtyAsync();
             _appWindow.Hide();
             return;
         }
@@ -419,6 +523,9 @@ public sealed partial class MainWindow : Window
         if (_cleanedUp) return;
         _cleanedUp = true;
         _isExiting = true;
+
+        _appWindow.Changed -= OnAppWindowChanged;
+        await PersistWindowBoundsIfDirtyAsync();
 
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
