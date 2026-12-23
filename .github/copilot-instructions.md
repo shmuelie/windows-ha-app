@@ -15,7 +15,7 @@ dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64
 ## Test
 
 ```powershell
-# Build and run all tests (96 tests across 6 suites)
+# Build and run all tests (185 tests across 14 test files)
 msbuild tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 -restore
 dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build
 
@@ -23,7 +23,7 @@ dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-bu
 dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build --filter "FullyQualifiedName~TokenResponse_Deserializes"
 ```
 
-The test project compiles shared source files (Models, Sensors, SettingsService) directly instead of referencing the WinUI project, since the Windows App SDK module initializer prevents running tests outside a packaged app context.
+The test project compiles shared source files (`Models`, `Sensors`, `Helpers`, and core `Services`: `INotificationHandler`, `SettingsService`, `TokenService`, `HaApiService`, `WebhookService`, `RegistrationService`, `SensorManager`, `WebSocketService`, `LocationService`) directly instead of referencing the WinUI project, since the Windows App SDK module initializer prevents running tests outside a packaged app context.
 
 ## Architecture
 
@@ -61,9 +61,9 @@ Token refresh uses a `SemaphoreSlim(1,1)` to prevent concurrent refresh races, a
 
 ### Sensor System
 
-All sensors implement `ISensor` (in `Sensors/`). `SensorManager` holds a hardcoded list of all 15 sensor instances, registers enabled ones via `register_sensor` webhook on startup, then batch-updates via `update_sensor_states` on a timer (default 60s, minimum 15s). If HA responds with `is_disabled: true`, the manager syncs that state locally.
+All sensors implement `ISensor` (in `Sensors/`). `SensorManager` holds a hardcoded list of all 24 sensor instances, registers enabled ones via `register_sensor` webhook on startup, then batch-updates via `update_sensor_states` on a timer (default 60s, minimum 15s). If HA responds with `is_disabled: true`, the manager syncs that state locally; if HA responds with `not_registered`, the sensor is cleared from the registered set for re-registration.
 
-To add a new sensor: create a class implementing `ISensor`, add it to the list in `SensorManager`'s constructor, and add a default entry in `AppSettings.EnabledSensors`.
+To add a new sensor: create a class implementing `ISensor`, add it to the list in `SensorManager`'s constructor, and add a default entry in `AppSettings.CreateDefaultEnabledSensors()`.
 
 ### WebSocket Notifications
 
@@ -79,7 +79,7 @@ To add a new sensor: create a class implementing `ISensor`, add it to the list i
 - **Settings persistence**: JSON file at `%LocalAppData%\HAWindows\settings.json`. Modify `App.Current.Settings.Data.*` then call `await SaveAsync()`.
 - **Async**: Event handlers are `async void`; background tasks use `_ = SomeAsync()` (explicit discard). Cancellation via `CancellationTokenSource` on WebSocket/location services.
 - **Private fields**: `_camelCase`. Sensor properties are interface-driven (readonly getters).
-- **Windows APIs**: Sensors use a mix of WinRT APIs (`Battery`, `Radio`, `Geolocator`, `NetworkInformation`), P/Invoke (`GlobalMemoryStatusEx`), WMI (`Win32_Processor`, `Win32_ComputerSystem`), performance counters, and COM interop (`IAudioEndpointVolume`).
+- **Windows APIs**: Sensors and services use a mix of WinRT APIs (`Battery`, `Radio`, `Geolocator`, `NetworkInformation`, `MediaDevice`), Win32 P/Invoke (`GlobalMemoryStatusEx`, `EnumDisplaySettingsW`, `EnumDisplayDevicesW`, `GetForegroundWindow`, `OpenInputDesktop`, DPAPI `CryptProtectData`), Windows Registry (CPU/BIOS info, privacy ConsentStore, Personalize theme), performance counters, and `[GeneratedComInterface]` COM interop (`IAudioEndpointVolume`). No `System.Management`/WMI is used (removed for Native AOT compatibility).
 - **XAML**: Card-style layouts with `CardBackgroundFillColorDefaultBrush`, `ToggleSwitch` for boolean settings, `ContentDialog` for confirmations (always set `XamlRoot = this.XamlRoot`).
 
 ## Home Assistant API Reference
@@ -88,7 +88,8 @@ To add a new sensor: create a class implementing `ISensor`, add it to the list i
 |----------|--------|---------|
 | `/api/config` | GET | Connectivity check |
 | `/auth/authorize` | GET | OAuth2 authorization |
-| `/auth/token` | POST | Token exchange/refresh/revoke |
+| `/auth/token` | POST | Token exchange and refresh |
+| `/auth/revoke` | POST | Refresh token revocation |
 | `/api/mobile_app/registrations` | POST | Device registration |
 | `/api/webhook/{id}` | POST | Sensor data, location, service calls (no auth needed) |
 | `/api/websocket` | WS | Push notifications, real-time events |

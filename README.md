@@ -66,14 +66,15 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 ## Requirements
 
-- Windows 10 19041+ or Windows 11
-- [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
-- [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
-- WebView2 Runtime (included with Windows 10 1803+ and Windows 11)
+### Running the Packaged App (MSIX)
+
+- Windows 10 (19041+) or Windows 11 (`x64` or `arm64`)
+- Microsoft Edge WebView2 Runtime (included with Windows 11 and modern Windows 10)
+- Self-contained / Native AOT MSIX releases bundle the .NET and Windows App SDK runtimes; no separate runtime installation is required. (Framework-dependent development builds require the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads).)
 
 ## Getting Started
 
-1. Install the app (sideload the MSIX or build from source)
+1. Install the app (install/sideload the MSIX or build from source)
 2. Enter your Home Assistant server URL (e.g., `http://homeassistant.local:8123`)
 3. Sign in with your HA account via the OAuth2 flow
 4. The app automatically registers as a `mobile_app` device in HA
@@ -81,18 +82,19 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 ## Building
 
-Requires Visual Studio 2026 with the **.NET desktop development** and **Windows application development** workloads installed.
+Requires **Visual Studio 2026** (MSBuild 18.x) with the **.NET desktop development** and **Windows application development** workloads installed (plus **Desktop development with C++** for Release Native AOT builds). Visual Studio 2022 cannot load .NET 10 projects.
 
 ```powershell
-# Build (uses MSBuild for MSIX PRI generation)
+# Build (uses VS MSBuild for MSIX PRI generation)
 msbuild src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Release -restore
 
-# Or via dotnet CLI (restore + compile, but MSIX packaging needs VS build tools)
+# Or via dotnet CLI (restore + compile, but MSIX packaging needs VS MSBuild)
 dotnet restore HAWindows.slnx
 dotnet build src\HAWindows\HAWindows.csproj -p:Platform=x64 -p:Configuration=Release
 
 # Run tests
-dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64
+msbuild tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 -restore
+dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build
 ```
 
 ### Platforms
@@ -108,35 +110,43 @@ dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64
 src/HAWindows/
 ├── App.xaml(.cs)           # App lifecycle, single-instance, service initialization
 ├── MainWindow.xaml(.cs)    # NavigationView, system tray, window lifecycle
+├── Helpers/                # Cross-cutting AOT & security helpers
+│   ├── AppJsonContext.cs   # System.Text.Json source-generation contexts & DTOs
+│   └── SecretProtector.cs  # Windows DPAPI (CurrentUser) encryption for stored secrets
 ├── Models/                 # Data models with [JsonPropertyName] for HA API
 │   ├── AppSettings.cs      # Persisted settings (tokens, webhook, sensor config)
 │   ├── HaRegistration.cs   # OAuth token + device registration types
 │   ├── SensorModels.cs     # Sensor registration/update payloads
 │   └── WebhookModels.cs    # Webhook request/response types
-├── Sensors/                # ISensor implementations
+├── Sensors/                # ISensor implementations (24 sensors)
 │   ├── ISensor.cs          # Sensor interface (state, attributes, registration)
-│   ├── BatterySensor.cs    # WinRT Battery API
-│   ├── CpuSensor.cs        # PerformanceCounter
-│   ├── MemorySensor.cs     # P/Invoke GlobalMemoryStatusEx
-│   ├── NetworkSensor.cs    # WinRT NetworkInformation
-│   ├── StorageSensor.cs    # DriveInfo
-│   ├── DisplaySensor.cs    # WMI Win32_VideoController
+│   ├── AudioSensor.cs      # WinRT MediaDevice + COM IAudioEndpointVolume
+│   ├── BatterySensor.cs    # WinRT Battery & PowerManager APIs
 │   ├── BluetoothSensor.cs  # WinRT Radio API
-│   └── AudioSensor.cs      # COM IAudioEndpointVolume
+│   ├── CpuSensor.cs        # PerformanceCounter + Windows Registry
+│   ├── DisplaySensor.cs    # Win32 P/Invoke (GetSystemMetrics / EnumDisplaySettingsW)
+│   ├── MemorySensor.cs     # Win32 P/Invoke GlobalMemoryStatusEx
+│   ├── NetworkSensor.cs    # WinRT NetworkInformation
+│   ├── PowerSensor.cs      # Power source, uptime, process count, current user
+│   ├── PrivacySensor.cs    # CapabilityAccessManager registry (mic/camera in use)
+│   ├── StorageSensor.cs    # DriveInfo
+│   ├── SystemSensor.cs     # Foreground active window & workstation lock state
+│   └── ThemeSensor.cs      # Windows Personalize registry (light/dark/transparency)
 ├── Services/               # Business logic
-│   ├── SettingsService.cs  # JSON file persistence (%LocalAppData%)
+│   ├── INotificationHandler.cs # Notification handler abstraction
+│   ├── SettingsService.cs  # Atomic JSON persistence (%LocalAppData%) with DPAPI
 │   ├── TokenService.cs     # OAuth2 token exchange/refresh/revoke
-│   ├── HaApiService.cs     # HTTP client with auto Bearer token
-│   ├── WebhookService.cs   # Webhook POST with URL fallback chain
-│   ├── RegistrationService.cs  # mobile_app device registration
+│   ├── HaApiService.cs     # HTTP client with auto Bearer token & 401 retry
+│   ├── WebhookService.cs   # Webhook POST with URL fallback chain & 410 handling
+│   ├── RegistrationService.cs  # mobile_app device registration (registry BIOS info)
 │   ├── SensorManager.cs    # Sensor lifecycle + periodic batch updates
-│   ├── WebSocketService.cs # WS connection, auth, push notifications
+│   ├── WebSocketService.cs # WS connection, auth, push notifications & reconnect
 │   ├── NotificationService.cs  # Windows toast notification handler
 │   └── LocationService.cs  # GPS tracking via Geolocator
 └── Views/
     ├── SetupPage.xaml(.cs)      # Server URL + OAuth2 WebView2 flow
-    ├── DashboardPage.xaml(.cs)  # HA frontend in WebView2
-    ├── SettingsPage.xaml(.cs)   # Connection, sensor, location settings
+    ├── DashboardPage.xaml(.cs)  # HA frontend in WebView2 + externalApp bridge
+    ├── SettingsPage.xaml(.cs)   # Connection, sensor, location, notification settings
     └── SensorsPage.xaml(.cs)    # Sensor enable/disable + live state
 ```
 
@@ -146,7 +156,7 @@ Services are initialized in `App.xaml.cs` using a simple service locator pattern
 
 The app integrates with Home Assistant using the official [native app integration API](https://developers.home-assistant.io/docs/api/native-app-integration/):
 
-1. **Authentication** — OAuth2 via `/auth/authorize` and `/auth/token`
+1. **Authentication** — OAuth2 via `/auth/authorize`, `/auth/token`, and `/auth/revoke`
 2. **Registration** — `POST /api/mobile_app/registrations` to register as a companion device
 3. **Sensors** — Webhook `register_sensor` and `update_sensor_states` to push device data
 4. **Location** — Webhook `update_location` for GPS tracking
@@ -156,16 +166,21 @@ The app integrates with Home Assistant using the official [native app integratio
 ## Contributing
 
 1. Fork and clone the repository
-2. Open `HAWindows.sln` in Visual Studio 2022
-3. Build and run (`F5` with x64 platform selected)
-4. Make changes and verify the build passes
+2. Open `HAWindows.slnx` in **Visual Studio 2026**
+3. Build and run (`F5` with `x64` or `arm64` platform selected)
+4. Make changes and verify builds and `HAWindows.Tests` pass
 
 ### Adding a New Sensor
 
-1. Create a class in `Sensors/` implementing `ISensor`
+1. Create a class in `src/HAWindows/Sensors/` implementing `ISensor`
 2. Add it to the sensor list in `SensorManager`'s constructor
-3. Add a default enabled/disabled entry in `AppSettings.EnabledSensors`
+3. Add a default enabled/disabled entry in `AppSettings.CreateDefaultEnabledSensors()`
+
+## Privacy & Security
+
+- **Privacy:** All data is sent solely to your configured Home Assistant instance; no developer or third-party telemetry is collected. See [PRIVACY.md](PRIVACY.md).
+- **Security:** OAuth2 tokens and webhook secrets are encrypted at rest with Windows DPAPI (`CurrentUser` scope). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-MIT
+[MIT](LICENSE)
