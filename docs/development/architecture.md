@@ -8,32 +8,42 @@ description: Service initialization chain, project structure, Native AOT convent
 ## Project Layout
 
 ```text
-src/HAWindows/
-├── App.xaml(.cs)               # App lifecycle, single-instance activation, service ownership
-├── MainWindow.xaml(.cs)        # NavigationView, system tray, window lifecycle
-├── Helpers/
-│   ├── AppJsonContext.cs       # System.Text.Json source-generation contexts & DTOs
-│   └── SecretProtector.cs      # Windows DPAPI (CurrentUser) encryption for stored secrets
-├── Models/                     # Home Assistant API & settings models ([JsonPropertyName])
-├── Sensors/                    # ISensor interface + 24 Windows sensor implementations
-├── Services/                   # Core API, OAuth, webhook, WebSocket, sensor, location, notification services
-└── Views/                      # SetupPage, DashboardPage, SensorsPage, SettingsPage
+src/
+├── HAWindows.Core/             # WinUI-free core library (Models, Helpers, Sensors, core Services, IAppInfoProvider)
+│   ├── Helpers/                # AppJsonContext, SecretProtector, LaunchArguments, WindowBoundsHelper
+│   ├── Models/                 # Home Assistant API & settings models ([JsonPropertyName])
+│   ├── Sensors/                # ISensor interface + 24 Windows sensor implementations
+│   └── Services/               # Settings, Token, HaApi, Webhook, Registration, SensorManager, WebSocket, Location
+├── HAWindows.ViewModels/       # WinUI-free MVVM ViewModels & UI seams (IUiDispatcher, IDialogService, IStartupTaskService, ...)
+│   ├── SetupViewModel.cs
+│   ├── DashboardViewModel.cs
+│   ├── SensorsViewModel.cs
+│   └── SettingsViewModel.cs
+└── HAWindows/                  # WinUI 3 MSIX desktop app
+    ├── Program.cs              # Early single-instance activation + --minimized parsing
+    ├── App.xaml(.cs)           # Explicit AOT-safe ServiceCollection DI & app lifecycle
+    ├── MainWindow.xaml(.cs)    # NavigationView, system tray, window bounds, status banner
+    ├── Platform/               # WinUI/MSIX adapters (MsixAppInfoProvider, MsixStartupTaskService, ...)
+    ├── Services/               # NotificationService (Windows App SDK toasts)
+    └── Views/                  # SetupPage, DashboardPage, SensorsPage, SettingsPage
 ```
 
-## Service Initialization Chain
+## Service Initialization & Dependency Injection
 
-`App.xaml.cs` constructs and owns all services in dependency order during `OnLaunched`, exposed via `App.Current.<ServiceName>`:
+`App.xaml.cs` constructs an explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` `ServiceProvider` during `OnLaunched` (exposed via `App.Current.Services`, alongside typed convenience properties):
 
 ```text
+IAppInfoProvider (MsixAppInfoProvider -> MSIX Package version / assembly fallback)
 SettingsService (loaded from %LocalAppData%\HAWindows\settings.json)
   └─► TokenService(Settings)
        └─► HaApiService(Settings, TokenService)
             └─► WebhookService(Settings, HaApi)
-                 ├─► RegistrationService(Settings, HaApi, Webhook)
+                 ├─► RegistrationService(Settings, HaApi, Webhook, IAppInfoProvider)
                  ├─► SensorManager(Webhook, Settings)
                  └─► LocationService(Webhook, Settings)
        └─► WebSocketService(Settings, TokenService)
-NotificationService (standalone; registered before GetActivatedEventArgs)
+NotificationService (INotificationHandler, IAppNotificationService; registered before GetActivatedEventArgs)
+ViewModels (SetupViewModel, DashboardViewModel, SensorsViewModel, SettingsViewModel)
 ```
 
 ## Native AOT & Code Conventions

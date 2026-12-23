@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using HAWindows.Models;
+using HAWindows.ViewModels;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 
@@ -11,7 +12,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Handles displaying Windows toast notifications from Home Assistant push messages.
 /// </summary>
-public sealed partial class NotificationService : INotificationHandler
+public sealed partial class NotificationService : INotificationHandler, IAppNotificationService
 {
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private const int MaxCachedImages = 20;

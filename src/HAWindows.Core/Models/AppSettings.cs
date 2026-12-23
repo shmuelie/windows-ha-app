@@ -23,6 +23,7 @@ public sealed class AppSettings
     public bool LocationTrackingEnabled { get; set; }
     public int SensorUpdateIntervalSeconds { get; set; } = 60;
     public bool NotificationsEnabled { get; set; } = true;
+    public string AppTheme { get; set; } = "System";
 
     // Persisted window bounds (screen pixels)
     public int? WindowX { get; set; }

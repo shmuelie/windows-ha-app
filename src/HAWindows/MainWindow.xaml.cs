@@ -60,7 +60,7 @@ public sealed partial class MainWindow : Window
             _appWindow.SetIcon(iconPath);
 
         ApplyInitialWindowBounds(windowId);
-        ApplyTitleBarTheme();
+        ApplyRequestedTheme(App.Current.Settings.Data.AppTheme);
 
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
@@ -187,6 +187,17 @@ public sealed partial class MainWindow : Window
         {
             App.Current.Notifications?.ShowSimpleNotification(title, message);
         }
+    }
+
+    public void ApplyRequestedTheme(string? theme)
+    {
+        RootGrid.RequestedTheme = theme?.Trim().ToLowerInvariant() switch
+        {
+            "light" => ElementTheme.Light,
+            "dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+        ApplyTitleBarTheme();
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)

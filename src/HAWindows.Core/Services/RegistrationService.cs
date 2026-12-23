@@ -11,12 +11,18 @@ public sealed class RegistrationService
     private readonly SettingsService _settings;
     private readonly HaApiService _api;
     private readonly WebhookService _webhook;
+    private readonly IAppInfoProvider _appInfo;
 
-    public RegistrationService(SettingsService settings, HaApiService api, WebhookService webhook)
+    public RegistrationService(
+        SettingsService settings,
+        HaApiService api,
+        WebhookService webhook,
+        IAppInfoProvider? appInfo = null)
     {
         _settings = settings;
         _api = api;
         _webhook = webhook;
+        _appInfo = appInfo ?? AssemblyAppInfoProvider.Default;
     }
 
     public async Task<bool> RegisterDeviceAsync()
@@ -27,8 +33,8 @@ public sealed class RegistrationService
             {
                 DeviceId = _settings.Data.DeviceId ?? Guid.NewGuid().ToString("N"),
                 AppId = "ha_windows",
-                AppName = "HA Windows",
-                AppVersion = "1.0.0",
+                AppName = _appInfo.AppName,
+                AppVersion = _appInfo.Version,
                 DeviceName = _settings.Data.DeviceName ?? Environment.MachineName,
                 Manufacturer = GetManufacturer(),
                 Model = GetModel(),
@@ -73,7 +79,7 @@ public sealed class RegistrationService
         {
             await _webhook.SendAsync("update_registration", new UpdateRegistrationData
             {
-                AppVersion = "1.0.0",
+                AppVersion = _appInfo.Version,
                 DeviceName = _settings.Data.DeviceName ?? Environment.MachineName,
                 Manufacturer = GetManufacturer(),
                 Model = GetModel(),

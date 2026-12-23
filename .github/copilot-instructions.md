@@ -23,27 +23,27 @@ dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-bu
 dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-build --filter "FullyQualifiedName~TokenResponse_Deserializes"
 ```
 
-The test project compiles shared source files (`Models`, `Sensors`, `Helpers`, and core `Services`: `INotificationHandler`, `SettingsService`, `TokenService`, `HaApiService`, `WebhookService`, `RegistrationService`, `SensorManager`, `WebSocketService`, `LocationService`) directly instead of referencing the WinUI project, since the Windows App SDK module initializer prevents running tests outside a packaged app context.
+The test project references the WinUI-free `HAWindows.Core` and `HAWindows.ViewModels` libraries directly, avoiding the Windows App SDK module initializer so all core service, sensor, and ViewModel tests run outside a packaged app context.
 
 ## Architecture
 
-### Service Initialization Chain
+### Dependency Injection & Service Initialization Chain
 
-`App.xaml.cs` owns all services as properties (simple service locator — no DI container). Services are constructed in dependency order in `OnLaunched`:
+`App.xaml.cs` registers all services, WinUI/MSIX adapters (`Platform/WinUiAdapters.cs`), and ViewModels in an explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` `ServiceCollection` during `OnLaunched` (exposed via `App.Current.Services` plus typed convenience properties):
 
 ```
+IAppInfoProvider (MsixAppInfoProvider)
 SettingsService (standalone, loaded from disk)
   └─► TokenService(Settings)
        └─► HaApiService(Settings, TokenService)
             └─► WebhookService(Settings, HaApi)
-                 ├─► RegistrationService(Settings, HaApi, Webhook)
+                 ├─► RegistrationService(Settings, HaApi, Webhook, IAppInfoProvider)
                  ├─► SensorManager(Webhook, Settings)
                  └─► LocationService(Webhook, Settings)
        └─► WebSocketService(Settings, TokenService)
-NotificationService (standalone)
+NotificationService (INotificationHandler, IAppNotificationService)
+ViewModels (SetupViewModel, DashboardViewModel, SensorsViewModel, SettingsViewModel)
 ```
-
-Access services anywhere via `App.Current.<ServiceName>`.
 
 ### Authentication & Registration Flow
 

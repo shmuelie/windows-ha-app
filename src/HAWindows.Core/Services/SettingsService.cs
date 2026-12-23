@@ -133,6 +133,7 @@ public sealed class SettingsService
                 LocationTrackingEnabled = Data.LocationTrackingEnabled,
                 SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
+                AppTheme = Data.AppTheme,
                 WindowX = Data.WindowX,
                 WindowY = Data.WindowY,
                 WindowWidth = Data.WindowWidth,

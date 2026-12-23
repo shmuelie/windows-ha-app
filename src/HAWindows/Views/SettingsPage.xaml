@@ -164,7 +164,7 @@
                 CornerRadius="8"
                 Spacing="8">
 
-                <TextBlock Text="HA Windows v1.0.0" />
+                <TextBlock x:Name="AppVersionText" Text="{x:Bind ViewModel.AppVersionDisplay}" />
                 <TextBlock Text="Home Assistant Companion for Windows" Opacity="0.7" />
                 <HyperlinkButton
                     x:Name="GitHubLink"

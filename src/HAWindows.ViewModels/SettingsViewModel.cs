@@ -1,0 +1,364 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using HAWindows.Services;
+
+namespace HAWindows.ViewModels;
+
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly SettingsService _settings;
+    private readonly SensorManager _sensorManager;
+    private readonly LocationService _location;
+    private readonly WebhookService _webhook;
+    private readonly IAppNotificationService _notifications;
+    private readonly IStartupTaskService _startupTask;
+    private readonly IDialogService _dialogs;
+    private readonly INavigationService _navigation;
+    private readonly IAppInfoProvider _appInfo;
+    private readonly IThemeService _themeService;
+
+    private bool _loading = true;
+    private bool _updatingStartupToggle;
+
+    public string AppVersionDisplay => $"{_appInfo.AppName} v{_appInfo.Version}";
+
+    [ObservableProperty]
+    public partial string ServerUrl { get; set; }
+
+    [ObservableProperty]
+    public partial string DeviceName { get; set; }
+
+    [ObservableProperty]
+    public partial string MaskedWebhookId { get; set; }
+
+    [ObservableProperty]
+    public partial bool MinimizeToTray { get; set; }
+
+    [ObservableProperty]
+    public partial bool StartMinimized { get; set; }
+
+    [ObservableProperty]
+    public partial bool StartOnBoot { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsStartOnBootEnabled { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStartupTaskStatus))]
+    public partial string StartupTaskStatusMessage { get; set; }
+
+    public bool HasStartupTaskStatus => !string.IsNullOrEmpty(StartupTaskStatusMessage);
+
+    [ObservableProperty]
+    public partial double SensorUpdateIntervalSeconds { get; set; }
+
+    [ObservableProperty]
+    public partial bool LocationTrackingEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial string HomeWifiSsid { get; set; }
+
+    [ObservableProperty]
+    public partial bool NotificationsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial string AppTheme { get; set; }
+
+    public SettingsViewModel(
+        SettingsService settings,
+        SensorManager sensorManager,
+        LocationService location,
+        WebhookService webhook,
+        IAppNotificationService notifications,
+        IStartupTaskService startupTask,
+        IDialogService dialogs,
+        INavigationService navigation,
+        IAppInfoProvider appInfo,
+        IThemeService themeService)
+    {
+        _settings = settings;
+        _sensorManager = sensorManager;
+        _location = location;
+        _webhook = webhook;
+        _notifications = notifications;
+        _startupTask = startupTask;
+        _dialogs = dialogs;
+        _navigation = navigation;
+        _appInfo = appInfo;
+        _themeService = themeService;
+
+        ServerUrl = "Not connected";
+        DeviceName = Environment.MachineName;
+        MaskedWebhookId = "Not registered";
+        StartupTaskStatusMessage = string.Empty;
+        HomeWifiSsid = string.Empty;
+        AppTheme = "System";
+    }
+
+    public async Task InitializeAsync()
+    {
+        _loading = true;
+        try
+        {
+            var data = _settings.Data;
+            ServerUrl = data.ServerUrl ?? "Not connected";
+            DeviceName = data.DeviceName ?? Environment.MachineName;
+            MaskedWebhookId = MaskSecret(data.WebhookId);
+
+            MinimizeToTray = data.MinimizeToTray;
+            StartMinimized = data.StartMinimized;
+            SensorUpdateIntervalSeconds = data.SensorUpdateIntervalSeconds;
+            LocationTrackingEnabled = data.LocationTrackingEnabled;
+            HomeWifiSsid = data.HomeWifiSsid ?? string.Empty;
+            NotificationsEnabled = data.NotificationsEnabled;
+            AppTheme = NormalizeTheme(data.AppTheme);
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        await LoadStartupTaskStateAsync();
+    }
+
+    public static string MaskSecret(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return "Not registered";
+        if (value.Length <= 4) return "••••";
+        return $"••••••{value[^4..]}";
+    }
+
+    public static string NormalizeTheme(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "light" => "Light",
+            "dark" => "Dark",
+            _ => "System",
+        };
+
+    private async Task LoadStartupTaskStateAsync()
+    {
+        _updatingStartupToggle = true;
+        try
+        {
+            var state = await _startupTask.GetStateAsync();
+            ApplyStartupTaskState(state);
+        }
+        catch
+        {
+            ApplyStartupTaskState(AppStartupTaskState.Unavailable);
+        }
+        finally
+        {
+            _updatingStartupToggle = false;
+        }
+    }
+
+    private void ApplyStartupTaskState(AppStartupTaskState state)
+    {
+        switch (state)
+        {
+            case AppStartupTaskState.Enabled:
+                StartOnBoot = true;
+                IsStartOnBootEnabled = true;
+                StartupTaskStatusMessage = string.Empty;
+                break;
+            case AppStartupTaskState.EnabledByPolicy:
+                StartOnBoot = true;
+                IsStartOnBootEnabled = false;
+                StartupTaskStatusMessage = "Managed by your organization's policy.";
+                break;
+            case AppStartupTaskState.Disabled:
+                StartOnBoot = false;
+                IsStartOnBootEnabled = true;
+                StartupTaskStatusMessage = string.Empty;
+                break;
+            case AppStartupTaskState.DisabledByUser:
+                StartOnBoot = false;
+                IsStartOnBootEnabled = false;
+                StartupTaskStatusMessage = "Disabled in Windows Settings (Startup Apps) or Task Manager. Re-enable it there to launch on startup.";
+                break;
+            case AppStartupTaskState.DisabledByPolicy:
+                StartOnBoot = false;
+                IsStartOnBootEnabled = false;
+                StartupTaskStatusMessage = "Disabled by your organization's policy.";
+                break;
+            default:
+                StartOnBoot = false;
+                IsStartOnBootEnabled = false;
+                StartupTaskStatusMessage = "Startup launch is only available when installed as an MSIX package.";
+                break;
+        }
+    }
+
+    public async Task SetStartOnBootAsync(bool enabled)
+    {
+        if (_loading || _updatingStartupToggle) return;
+
+        _updatingStartupToggle = true;
+        try
+        {
+            var state = await _startupTask.SetEnabledAsync(enabled);
+            ApplyStartupTaskState(state);
+        }
+        catch
+        {
+            StartOnBoot = !enabled;
+        }
+        finally
+        {
+            _updatingStartupToggle = false;
+        }
+    }
+
+    public async Task SetMinimizeToTrayAsync(bool enabled)
+    {
+        if (_loading) return;
+        MinimizeToTray = enabled;
+        _settings.Data.MinimizeToTray = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetStartMinimizedAsync(bool enabled)
+    {
+        if (_loading) return;
+        StartMinimized = enabled;
+        _settings.Data.StartMinimized = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetSensorUpdateIntervalAsync(double newValue)
+    {
+        if (_loading || double.IsNaN(newValue)) return;
+        var clamped = Math.Clamp((int)Math.Round(newValue), 15, 3600);
+        SensorUpdateIntervalSeconds = clamped;
+        _settings.Data.SensorUpdateIntervalSeconds = clamped;
+        await _settings.SaveAsync();
+
+        _sensorManager.StopPeriodicUpdates();
+        _sensorManager.StartPeriodicUpdates();
+    }
+
+    public async Task SetLocationTrackingAsync(bool enabled)
+    {
+        if (_loading) return;
+        LocationTrackingEnabled = enabled;
+        _settings.Data.LocationTrackingEnabled = enabled;
+        await _settings.SaveAsync();
+
+        if (enabled)
+        {
+            var started = await _location.StartTrackingAsync();
+            if (!started)
+            {
+                _loading = true;
+                try { LocationTrackingEnabled = false; }
+                finally { _loading = false; }
+
+                _settings.Data.LocationTrackingEnabled = false;
+                await _settings.SaveAsync();
+
+                await _dialogs.ShowMessageAsync(
+                    "Location Access Denied",
+                    "Please enable location access in Windows Settings to use location tracking.");
+            }
+        }
+        else
+        {
+            _location.StopTracking();
+        }
+    }
+
+    public async Task SaveHomeWifiSsidAsync(string? rawSsid)
+    {
+        if (_loading) return;
+        var ssid = string.IsNullOrWhiteSpace(rawSsid) ? null : rawSsid.Trim();
+        HomeWifiSsid = ssid ?? string.Empty;
+        if (string.Equals(_settings.Data.HomeWifiSsid, ssid, StringComparison.Ordinal))
+            return;
+
+        _settings.Data.HomeWifiSsid = ssid;
+        _webhook.Reset();
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetNotificationsEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        NotificationsEnabled = enabled;
+        _settings.Data.NotificationsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetAppThemeAsync(string theme)
+    {
+        if (_loading) return;
+        var normalized = NormalizeTheme(theme);
+        if (string.Equals(AppTheme, normalized, StringComparison.Ordinal) &&
+            string.Equals(_settings.Data.AppTheme, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        AppTheme = normalized;
+        _settings.Data.AppTheme = normalized;
+        _themeService.ApplyTheme(normalized);
+        await _settings.SaveAsync();
+    }
+
+    [RelayCommand]
+    private void SendTestNotification()
+    {
+        _notifications.ShowSimpleNotification(
+            "HA Windows",
+            "Test notification from Home Assistant Windows companion app!");
+    }
+
+    [RelayCommand]
+    private async Task SendLocationNowAsync()
+    {
+        try
+        {
+            var sent = await _location.SendSingleLocationAsync();
+            if (sent)
+            {
+                _notifications.ShowSimpleNotification(
+                    "Location Sent",
+                    "Your current location has been sent to Home Assistant.");
+            }
+            else
+            {
+                _notifications.ShowSimpleNotification(
+                    "Location Unavailable",
+                    "Could not send location. Check Windows location permissions and server registration.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _notifications.ShowSimpleNotification(
+                "Location Error",
+                $"Failed to send location: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private void ManageSensors()
+    {
+        _navigation.NavigateToSensors();
+    }
+
+    [RelayCommand]
+    private async Task DisconnectAsync()
+    {
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Disconnect?",
+            "This will remove all connection data and reset the app. You will need to set up the connection again.",
+            "Disconnect",
+            "Cancel");
+
+        if (confirmed)
+        {
+            await _navigation.DisconnectAsync();
+        }
+    }
+}

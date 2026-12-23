@@ -1,22 +1,22 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
-using HAWindows.Services;
+using HAWindows.ViewModels;
 
 namespace HAWindows.Views;
 
 public sealed partial class DashboardPage : Page
 {
+    public DashboardViewModel ViewModel { get; }
+
     private bool _initialized;
     private string? _pendingPath;
 
-    [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
-    private static partial Regex ValidJsIdentifierRegex();
-
     public DashboardPage()
     {
+        ViewModel = App.Current.Services.GetRequiredService<DashboardViewModel>();
         this.InitializeComponent();
         this.NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Required;
     }
@@ -55,8 +55,8 @@ public sealed partial class DashboardPage : Page
             await DashboardWebView.EnsureCoreWebView2Async();
             if (DashboardWebView.CoreWebView2 == null)
             {
-                LoadingOverlay.Visibility = Visibility.Collapsed;
-                UpdateConnectionStatus("WebView2 Runtime unavailable");
+                ViewModel.OnWebViewUnavailable("WebView2 Runtime unavailable");
+                SyncStatusFromViewModel();
                 return;
             }
 
@@ -66,8 +66,8 @@ public sealed partial class DashboardPage : Page
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"WebView init failed: {ex.Message}");
-            LoadingOverlay.Visibility = Visibility.Collapsed;
-            UpdateConnectionStatus($"WebView2 error: {ex.Message}");
+            ViewModel.OnWebViewUnavailable($"WebView2 error: {ex.Message}");
+            SyncStatusFromViewModel();
         }
     }
 
@@ -88,10 +88,10 @@ public sealed partial class DashboardPage : Page
 
     private async Task NavigateToDashboardAsync()
     {
-        var baseUrl = ResolveDashboardBaseUrl();
+        var baseUrl = ViewModel.ResolveDashboardBaseUrl();
         if (string.IsNullOrEmpty(baseUrl)) return;
 
-        var token = await App.Current.TokenService.GetAccessTokenAsync();
+        var token = await ViewModel.GetAccessTokenAsync();
         if (string.IsNullOrEmpty(token))
         {
             if (App.Current.MainWindow is MainWindow mainWindow)
@@ -106,7 +106,7 @@ public sealed partial class DashboardPage : Page
             ? $"{baseUrl.TrimEnd('/')}{(pendingPath.StartsWith('/') ? pendingPath : "/" + pendingPath)}"
             : baseUrl;
 
-        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl(targetUrl));
+        DashboardWebView.CoreWebView2.Navigate(DashboardViewModel.BuildDashboardUrl(targetUrl));
     }
 
     public void NavigateToPath(string relativePath)
@@ -116,105 +116,31 @@ public sealed partial class DashboardPage : Page
             _pendingPath = relativePath;
             return;
         }
-        var baseUrl = ResolveDashboardBaseUrl();
+        var baseUrl = ViewModel.ResolveDashboardBaseUrl();
         if (string.IsNullOrEmpty(baseUrl)) return;
 
         var normalized = relativePath.StartsWith('/') ? relativePath : "/" + relativePath;
-        DashboardWebView.CoreWebView2.Navigate(BuildDashboardUrl($"{baseUrl.TrimEnd('/')}{normalized}"));
+        DashboardWebView.CoreWebView2.Navigate(DashboardViewModel.BuildDashboardUrl($"{baseUrl.TrimEnd('/')}{normalized}"));
     }
 
-    private static string? ResolveDashboardBaseUrl()
-    {
-        var data = App.Current.Settings.Data;
-        if (!string.IsNullOrWhiteSpace(data.HomeWifiSsid) &&
-            !WebhookService.IsOnHomeWifi(data.HomeWifiSsid) &&
-            !string.IsNullOrEmpty(data.RemoteUiUrl))
-        {
-            return data.RemoteUiUrl;
-        }
-
-        return data.ServerUrl;
-    }
-
-    internal static string BuildDashboardUrl(string serverUrl)
-    {
-        if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri))
-            return serverUrl;
-
-        var builder = new UriBuilder(uri);
-        var query = builder.Query.TrimStart('?');
-        if (!query.Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Any(p => p.Equals("external_auth=1", StringComparison.OrdinalIgnoreCase)))
-        {
-            builder.Query = string.IsNullOrEmpty(query) ? "external_auth=1" : $"{query}&external_auth=1";
-        }
-
-        return builder.Uri.AbsoluteUri;
-    }
-
-    private string[] GetTrustedOrigins()
-    {
-        var origins = new List<string>();
-        AddOriginIfValid(origins, App.Current.Settings.Data.ServerUrl);
-        AddOriginIfValid(origins, App.Current.Settings.Data.RemoteUiUrl);
-        return origins.ToArray();
-    }
-
-    private static void AddOriginIfValid(List<string> origins, string? url)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
-        if (uri.Scheme is not ("http" or "https")) return;
-        var origin = uri.IsDefaultPort
-            ? $"{uri.Scheme}://{uri.Host}"
-            : $"{uri.Scheme}://{uri.Host}:{uri.Port}";
-        if (!origins.Contains(origin, StringComparer.OrdinalIgnoreCase))
-            origins.Add(origin);
-    }
-
-    private bool IsTrustedHaOrigin(string? candidateUrl)
-    {
-        if (!Uri.TryCreate(candidateUrl, UriKind.Absolute, out var candidate))
-            return false;
-        if (candidate.Scheme is not ("http" or "https"))
-            return false;
-
-        foreach (var configured in new[] { App.Current.Settings.Data.ServerUrl, App.Current.Settings.Data.RemoteUiUrl })
-        {
-            if (Uri.TryCreate(configured, UriKind.Absolute, out var allowed) &&
-                string.Equals(candidate.Scheme, allowed.Scheme, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(candidate.Host, allowed.Host, StringComparison.OrdinalIgnoreCase) &&
-                candidate.Port == allowed.Port)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    internal static string BuildDashboardUrl(string serverUrl) =>
+        DashboardViewModel.BuildDashboardUrl(serverUrl);
 
     private void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
     {
-        LoadingOverlay.Visibility = Visibility.Collapsed;
-
-        if (args.IsSuccess)
-        {
-            UpdateConnectionStatus("Connected");
-        }
-        else
-        {
-            UpdateConnectionStatus($"Error: {args.WebErrorStatus}");
-        }
+        ViewModel.OnNavigationCompleted(args.IsSuccess, args.WebErrorStatus.ToString());
+        SyncStatusFromViewModel();
     }
 
     private async Task ProvideExternalAuthAsync(string callback, bool force)
     {
-        if (!ValidJsIdentifierRegex().IsMatch(callback)) return;
-        if (DashboardWebView.CoreWebView2 == null || !IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
+        if (!DashboardViewModel.IsValidJsIdentifier(callback)) return;
+        if (DashboardWebView.CoreWebView2 == null || !ViewModel.IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
 
-        var token = await App.Current.TokenService.GetAccessTokenAsync(forceRefresh: force);
+        var token = await ViewModel.GetAccessTokenAsync(forceRefresh: force);
 
         // Re-check origin after async token refresh in case navigation occurred
-        if (DashboardWebView.CoreWebView2 == null || !IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
+        if (DashboardWebView.CoreWebView2 == null || !ViewModel.IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source)) return;
 
         string script;
         var callbackJson = JsonSerializer.Serialize(callback, AppJsonContext.Default.String);
@@ -227,7 +153,7 @@ public sealed partial class DashboardPage : Page
             var payload = new ExternalAuthTokenPayload
             {
                 AccessToken = token,
-                ExpiresIn = App.Current.TokenService.GetRemainingExpirySeconds(),
+                ExpiresIn = ViewModel.GetRemainingExpirySeconds(),
             };
             var payloadJson = JsonSerializer.Serialize(payload, AppJsonContext.Default.ExternalAuthTokenPayload);
             script = $"if (typeof window[{callbackJson}] === 'function') window[{callbackJson}](true, {payloadJson});";
@@ -243,7 +169,7 @@ public sealed partial class DashboardPage : Page
     private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
     {
         args.Handled = true;
-        if (IsTrustedHaOrigin(args.Uri))
+        if (ViewModel.IsTrustedHaOrigin(args.Uri))
         {
             DashboardWebView.CoreWebView2.Navigate(args.Uri);
             return;
@@ -260,7 +186,7 @@ public sealed partial class DashboardPage : Page
     {
         try
         {
-            if (!IsTrustedHaOrigin(sender.Source))
+            if (!ViewModel.IsTrustedHaOrigin(sender.Source))
                 return;
 
             var message = args.TryGetWebMessageAsString();
@@ -290,8 +216,8 @@ public sealed partial class DashboardPage : Page
                         ? cbProp.GetString()
                         : null;
 
-                    if (!string.IsNullOrEmpty(callback) && ValidJsIdentifierRegex().IsMatch(callback) &&
-                        DashboardWebView.CoreWebView2 != null && IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source))
+                    if (!string.IsNullOrEmpty(callback) && DashboardViewModel.IsValidJsIdentifier(callback) &&
+                        DashboardWebView.CoreWebView2 != null && ViewModel.IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source))
                     {
                         try
                         {
@@ -349,7 +275,7 @@ public sealed partial class DashboardPage : Page
 
     private string GetInjectionScript()
     {
-        var originsJson = JsonSerializer.Serialize(GetTrustedOrigins(), AppJsonContext.Default.StringArray);
+        var originsJson = JsonSerializer.Serialize(ViewModel.GetTrustedOrigins(), AppJsonContext.Default.StringArray);
         return $$"""
             (function() {
                 var allowedOrigins = {{originsJson}};
@@ -389,11 +315,12 @@ public sealed partial class DashboardPage : Page
             """;
     }
 
-    private void UpdateConnectionStatus(string status)
+    private void SyncStatusFromViewModel()
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            ConnectionStatus.Text = status;
+            LoadingOverlay.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+            ConnectionStatus.Text = ViewModel.ConnectionStatus;
         });
     }
 
