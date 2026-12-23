@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace HAWindows.Sensors;
 
-public sealed class CpuUsageSensor : ISensor, IDisposable
+public sealed partial class CpuUsageSensor : ISensor, IDisposable
 {
     private PerformanceCounter? _cpuCounter;
     private static readonly (string Name, string MaxClockMhz) ProcessorInfo = ReadProcessorInfo();

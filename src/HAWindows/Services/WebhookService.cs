@@ -1,6 +1,6 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using HAWindows.Models;
 
 namespace HAWindows.Services;
@@ -164,16 +164,14 @@ public sealed class WebhookService
         RegistrationExpired?.Invoke();
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
-    public async Task<T?> SendAsync<T>(string type, object? data = null) where T : class
+    public async Task<T?> SendAsync<T>(string type, JsonTypeInfo<T> responseTypeInfo, object? data = null) where T : class
     {
         var responseJson = await SendAsync(type, data);
         if (string.IsNullOrEmpty(responseJson)) return default;
 
         try
         {
-            return JsonSerializer.Deserialize<T>(responseJson, AppJsonContext.Default.Options);
+            return JsonSerializer.Deserialize(responseJson, responseTypeInfo);
         }
         catch
         {

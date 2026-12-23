@@ -41,8 +41,11 @@ public sealed class RegistrationService
                 }
             };
 
-            var response = await _api.PostAsync<RegistrationRequest, RegistrationResponse>(
-                "/api/mobile_app/registrations", request);
+            var response = await _api.PostAsync(
+                "/api/mobile_app/registrations",
+                request,
+                AppJsonContext.Default.RegistrationRequest,
+                AppJsonContext.Default.RegistrationResponse);
 
             if (response == null) return false;
 

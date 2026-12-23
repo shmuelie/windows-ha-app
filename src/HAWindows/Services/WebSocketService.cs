@@ -7,7 +7,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Manages WebSocket connection to Home Assistant for real-time push notifications.
 /// </summary>
-public sealed class WebSocketService : IDisposable
+public sealed partial class WebSocketService : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;

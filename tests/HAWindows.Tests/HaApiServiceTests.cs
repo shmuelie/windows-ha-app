@@ -74,8 +74,11 @@ public class HaApiServiceTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
 
-        var resp = await api.PostAsync<RegistrationRequest, RegistrationResponse>(
-            "/api/mobile_app/registrations", new RegistrationRequest { DeviceId = "dev-1" });
+        var resp = await api.PostAsync(
+            "/api/mobile_app/registrations",
+            new RegistrationRequest { DeviceId = "dev-1" },
+            AppJsonContext.Default.RegistrationRequest,
+            AppJsonContext.Default.RegistrationResponse);
 
         Assert.NotNull(resp);
         Assert.Equal("wh-after-retry", resp!.WebhookId);

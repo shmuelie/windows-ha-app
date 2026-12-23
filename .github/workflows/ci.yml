@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
@@ -44,7 +48,18 @@ jobs:
 
       - name: Publish Native AOT and Build MSIX
         if: matrix.configuration == 'Release' && matrix.platform == 'x64'
-        run: msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }} -p:SelfContained=true -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly -verbosity:minimal
+        run: msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }} -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:ContinuousIntegrationBuild=true -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly -verbosity:minimal
+
+      - name: Verify Native AOT MSIX
+        if: matrix.configuration == 'Release' && matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem src\HAWindows\AppPackages -Filter *.msix -Recurse | Select-Object -First 1
+          if (-not $msix) { throw 'No .msix package found in src\HAWindows\AppPackages' }
+          $pdb = Get-ChildItem src\HAWindows\bin\${{ matrix.platform }}\Release -Filter HAWindows.pdb -Recurse | Sort-Object Length -Descending | Select-Object -First 1
+          $verifyArgs = @{ MsixPath = $msix.FullName; ExpectedArch = '${{ matrix.platform }}'; ExpectNativeAot = $true; ExpectSelfContained = $true }
+          if ($pdb) { $verifyArgs.PdbPath = $pdb.FullName }
+          & scripts\Verify-Msix.ps1 @verifyArgs
 
       - name: Upload MSIX artifact
         if: matrix.configuration == 'Release' && matrix.platform == 'x64'
@@ -52,4 +67,5 @@ jobs:
         with:
           name: HAWindows-${{ matrix.platform }}-${{ matrix.configuration }}
           path: src\HAWindows\AppPackages\**\*.msix
+          retention-days: 14
           if-no-files-found: error

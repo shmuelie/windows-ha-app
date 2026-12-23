@@ -6,7 +6,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Manages all device sensors: registration, periodic updates, and enable/disable state.
 /// </summary>
-public sealed class SensorManager : IDisposable
+public sealed partial class SensorManager : IDisposable
 {
     private readonly WebhookService _webhook;
     private readonly SettingsService _settings;
