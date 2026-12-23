@@ -1,8 +1,11 @@
 # HA Windows
 
 [![CI](https://github.com/shmuelie/windows-ha-app/actions/workflows/ci.yml/badge.svg)](https://github.com/shmuelie/windows-ha-app/actions/workflows/ci.yml)
+[![Docs](https://github.com/shmuelie/windows-ha-app/actions/workflows/pages.yml/badge.svg)](https://shmuelie.github.io/windows-ha-app/)
 
 A native [Home Assistant](https://www.home-assistant.io/) companion app for Windows, providing the same capabilities as the iOS and Android companion apps — built with WinUI 3, .NET 10, and packaged as MSIX.
+
+📖 **[Read the full documentation](https://shmuelie.github.io/windows-ha-app/)** for installation, OAuth2 setup, the 24-sensor reference, push notifications, troubleshooting, and architecture guides.
 
 ## Features
 

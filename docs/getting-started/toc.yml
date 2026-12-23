@@ -1,0 +1,4 @@
+- name: Requirements & Installation
+  href: index.md
+- name: Connecting to Home Assistant
+  href: setup.md
