@@ -16,9 +16,8 @@ public sealed class MemoryUsageSensor : ISensor
 
     public Task<object?> GetStateAsync()
     {
-        var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
-        if (GlobalMemoryStatusEx(ref info))
+        var info = MemoryNative.CreateStatus();
+        if (MemoryNative.GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<object?>((int)info.dwMemoryLoad);
         }
@@ -27,9 +26,8 @@ public sealed class MemoryUsageSensor : ISensor
 
     public Task<Dictionary<string, object>?> GetAttributesAsync()
     {
-        var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
-        if (GlobalMemoryStatusEx(ref info))
+        var info = MemoryNative.CreateStatus();
+        if (MemoryNative.GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
             {
@@ -39,24 +37,6 @@ public sealed class MemoryUsageSensor : ISensor
             });
         }
         return Task.FromResult<Dictionary<string, object>?>(null);
-    }
-
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MEMORYSTATUSEX
-    {
-        public uint dwLength;
-        public uint dwMemoryLoad;
-        public ulong ullTotalPhys;
-        public ulong ullAvailPhys;
-        public ulong ullTotalPageFile;
-        public ulong ullAvailPageFile;
-        public ulong ullTotalVirtual;
-        public ulong ullAvailVirtual;
-        public ulong ullAvailExtendedVirtual;
     }
 }
 
@@ -73,9 +53,8 @@ public sealed class MemoryAvailableSensor : ISensor
 
     public Task<object?> GetStateAsync()
     {
-        var info = new MEMORYSTATUSEX();
-        info.dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>();
-        if (GlobalMemoryStatusEx(ref info))
+        var info = MemoryNative.CreateStatus();
+        if (MemoryNative.GlobalMemoryStatusEx(ref info))
         {
             return Task.FromResult<object?>(Math.Round(info.ullAvailPhys / 1073741824.0, 1));
         }
@@ -84,13 +63,18 @@ public sealed class MemoryAvailableSensor : ISensor
 
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
+}
 
-    [DllImport("kernel32.dll")]
+internal static unsafe partial class MemoryNative
+{
+    public static MEMORYSTATUSEX CreateStatus() => new() { dwLength = (uint)sizeof(MEMORYSTATUSEX) };
+
+    [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+    public static partial bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct MEMORYSTATUSEX
+    public struct MEMORYSTATUSEX
     {
         public uint dwLength;
         public uint dwMemoryLoad;

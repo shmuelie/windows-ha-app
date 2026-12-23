@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using HAWindows.Models;
 using Microsoft.Windows.AppNotifications;
@@ -10,7 +11,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Handles displaying Windows toast notifications from Home Assistant push messages.
 /// </summary>
-public sealed class NotificationService : INotificationHandler
+public sealed partial class NotificationService : INotificationHandler
 {
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private const int MaxCachedImages = 20;
@@ -492,11 +493,12 @@ public sealed class NotificationService : INotificationHandler
         }
     }
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
-    private static extern uint SetThreadExecutionState(uint esFlags);
+    [LibraryImport("kernel32.dll")]
+    private static partial uint SetThreadExecutionState(uint esFlags);
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool LockWorkStation();
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool LockWorkStation();
 
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
     private const uint ES_SYSTEM_REQUIRED = 0x00000001;

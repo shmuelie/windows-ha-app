@@ -5,9 +5,9 @@ namespace HAWindows.Helpers;
 
 /// <summary>
 /// Encrypts and decrypts sensitive settings strings using Windows DPAPI (CurrentUser scope).
-/// Fully Native AOT compatible via direct crypt32.dll P/Invoke.
+/// Fully Native AOT compatible via source-generated crypt32.dll LibraryImport.
 /// </summary>
-public static class SecretProtector
+public static partial class SecretProtector
 {
     public const string ProtectedPrefix = "dpapi:";
     private const uint CRYPTPROTECT_UI_FORBIDDEN = 0x1;
@@ -106,9 +106,9 @@ public static class SecretProtector
         public nint pbData;
     }
 
-    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [LibraryImport("crypt32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CryptProtectData(
+    private static partial bool CryptProtectData(
         ref DATA_BLOB pDataIn,
         string? szDataDescr,
         nint pOptionalEntropy,
@@ -117,9 +117,9 @@ public static class SecretProtector
         uint dwFlags,
         out DATA_BLOB pDataOut);
 
-    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [LibraryImport("crypt32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CryptUnprotectData(
+    private static partial bool CryptUnprotectData(
         ref DATA_BLOB pDataIn,
         nint ppszDataDescr,
         nint pOptionalEntropy,
@@ -128,6 +128,6 @@ public static class SecretProtector
         uint dwFlags,
         out DATA_BLOB pDataOut);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern nint LocalFree(nint hMem);
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint LocalFree(nint hMem);
 }
