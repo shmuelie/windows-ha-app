@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace HAWindows.Sensors;
 
-public sealed class ActiveWindowSensor : ISensor
+public sealed partial class ActiveWindowSensor : ISensor
 {
     public string UniqueId => "active_window";
     public string Name => "Active Window";
@@ -19,7 +19,7 @@ public sealed class ActiveWindowSensor : ISensor
         try
         {
             var hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero) return Task.FromResult<object?>("unknown");
+            if (hwnd == 0) return Task.FromResult<object?>("unknown");
 
             GetWindowThreadProcessId(hwnd, out uint pid);
             if (pid == 0) return Task.FromResult<object?>("unknown");
@@ -38,7 +38,7 @@ public sealed class ActiveWindowSensor : ISensor
         try
         {
             var hwnd = GetForegroundWindow();
-            if (hwnd == IntPtr.Zero) return Task.FromResult<Dictionary<string, object>?>(null);
+            if (hwnd == 0) return Task.FromResult<Dictionary<string, object>?>(null);
 
             var titleLength = GetWindowTextLength(hwnd);
             if (titleLength > 0)
@@ -58,20 +58,20 @@ public sealed class ActiveWindowSensor : ISensor
         return Task.FromResult<Dictionary<string, object>?>(null);
     }
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
 
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hWnd, out uint processId);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr hWnd, char[] text, int count);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetWindowText(nint hWnd, Span<char> text, int count);
 
-    [DllImport("user32.dll")]
-    private static extern int GetWindowTextLength(IntPtr hWnd);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+    private static partial int GetWindowTextLength(nint hWnd);
 }
 
-public sealed class ScreenStateSensor : ISensor
+public sealed partial class ScreenStateSensor : ISensor
 {
     private const uint DESKTOP_READOBJECTS = 0x0001;
 
@@ -103,14 +103,15 @@ public sealed class ScreenStateSensor : ISensor
     private static bool IsWorkstationLocked()
     {
         var desktop = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
-        if (desktop == IntPtr.Zero) return true;
+        if (desktop == 0) return true;
         CloseDesktop(desktop);
         return false;
     }
 
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial nint OpenInputDesktop(uint dwFlags, [MarshalAs(UnmanagedType.Bool)] bool fInherit, uint dwDesiredAccess);
 
-    [DllImport("user32.dll")]
-    private static extern bool CloseDesktop(IntPtr hDesktop);
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseDesktop(nint hDesktop);
 }

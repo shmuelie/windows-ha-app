@@ -114,8 +114,8 @@ public sealed partial class AudioVolumeSensor : ISensor
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
 
-    [DllImport("ole32.dll")]
-    private static extern int CoCreateInstance(
+    [LibraryImport("ole32.dll")]
+    private static partial int CoCreateInstance(
         in Guid rclsid,
         nint pUnkOuter,
         uint dwClsContext,
