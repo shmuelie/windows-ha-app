@@ -69,6 +69,14 @@
                     AutomationProperties.AutomationId="StartOnBootToggle"
                     Header="Launch on Windows Startup"
                     Toggled="StartOnBootToggle_Toggled" />
+
+                <TextBlock
+                    x:Name="StartupTaskStatusText"
+                    AutomationProperties.AutomationId="StartupTaskStatusText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
             </StackPanel>
 
             <!-- Sensors -->

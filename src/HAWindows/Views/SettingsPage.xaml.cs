@@ -36,33 +36,59 @@ public sealed partial class SettingsPage : Page
         await LoadStartupTaskStateAsync();
     }
 
+    private void ApplyStartupTaskState(StartupTaskState state)
+    {
+        switch (state)
+        {
+            case StartupTaskState.Enabled:
+                StartOnBootToggle.IsOn = true;
+                StartOnBootToggle.IsEnabled = true;
+                SetStartupTaskStatus(null);
+                break;
+            case StartupTaskState.EnabledByPolicy:
+                StartOnBootToggle.IsOn = true;
+                StartOnBootToggle.IsEnabled = false;
+                SetStartupTaskStatus("Managed by your organization's policy.");
+                break;
+            case StartupTaskState.Disabled:
+                StartOnBootToggle.IsOn = false;
+                StartOnBootToggle.IsEnabled = true;
+                SetStartupTaskStatus(null);
+                break;
+            case StartupTaskState.DisabledByUser:
+                StartOnBootToggle.IsOn = false;
+                StartOnBootToggle.IsEnabled = false;
+                SetStartupTaskStatus("Disabled in Windows Settings (Startup Apps) or Task Manager. Re-enable it there to launch on startup.");
+                break;
+            case StartupTaskState.DisabledByPolicy:
+                StartOnBootToggle.IsOn = false;
+                StartOnBootToggle.IsEnabled = false;
+                SetStartupTaskStatus("Disabled by your organization's policy.");
+                break;
+        }
+    }
+
+    private void SetStartupTaskStatus(string? message)
+    {
+        StartupTaskStatusText.Text = message ?? "";
+        StartupTaskStatusText.Visibility = string.IsNullOrEmpty(message)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
     private async Task LoadStartupTaskStateAsync()
     {
         _updatingStartupToggle = true;
         try
         {
             var startupTask = await StartupTask.GetAsync("HAWindowsStartup");
-            switch (startupTask.State)
-            {
-                case StartupTaskState.Enabled:
-                case StartupTaskState.EnabledByPolicy:
-                    StartOnBootToggle.IsOn = true;
-                    StartOnBootToggle.IsEnabled = startupTask.State == StartupTaskState.Enabled;
-                    break;
-                case StartupTaskState.Disabled:
-                    StartOnBootToggle.IsOn = false;
-                    StartOnBootToggle.IsEnabled = true;
-                    break;
-                case StartupTaskState.DisabledByUser:
-                case StartupTaskState.DisabledByPolicy:
-                    StartOnBootToggle.IsOn = false;
-                    StartOnBootToggle.IsEnabled = false;
-                    break;
-            }
+            ApplyStartupTaskState(startupTask.State);
         }
         catch
         {
+            StartOnBootToggle.IsOn = false;
             StartOnBootToggle.IsEnabled = false;
+            SetStartupTaskStatus("Startup launch is only available when installed as an MSIX package.");
         }
         finally
         {
@@ -81,11 +107,12 @@ public sealed partial class SettingsPage : Page
             if (StartOnBootToggle.IsOn)
             {
                 var state = await startupTask.RequestEnableAsync();
-                StartOnBootToggle.IsOn = state is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+                ApplyStartupTaskState(state);
             }
             else
             {
                 startupTask.Disable();
+                ApplyStartupTaskState(startupTask.State);
             }
         }
         catch
