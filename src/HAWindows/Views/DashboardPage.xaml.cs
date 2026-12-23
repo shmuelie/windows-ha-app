@@ -67,6 +67,7 @@ public sealed partial class DashboardPage : Page
         {
             System.Diagnostics.Debug.WriteLine($"WebView init failed: {ex.Message}");
             LoadingOverlay.Visibility = Visibility.Collapsed;
+            UpdateConnectionStatus($"WebView2 error: {ex.Message}");
         }
     }
 
