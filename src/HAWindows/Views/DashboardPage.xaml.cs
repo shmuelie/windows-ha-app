@@ -319,8 +319,7 @@ public sealed partial class DashboardPage : Page
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            LoadingOverlay.Visibility = ViewModel.IsLoading ? Visibility.Visible : Visibility.Collapsed;
-            ConnectionStatus.Text = ViewModel.ConnectionStatus;
+            Bindings.Update();
         });
     }
 

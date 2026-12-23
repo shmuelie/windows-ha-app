@@ -9,8 +9,23 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <SolidColorBrush x:Key="HaPrimaryBrush" Color="#03A9F4" />
-            <SolidColorBrush x:Key="HaSecondaryBrush" Color="#0288D1" />
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#0288D1" />
+                    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="{ThemeResource LayerFillColorDefault}" />
+                    <SolidColorBrush x:Key="ToolbarStatusForegroundBrush" Color="{ThemeResource TextFillColorSecondary}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#29B6F6" />
+                    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="{ThemeResource LayerFillColorDefault}" />
+                    <SolidColorBrush x:Key="ToolbarStatusForegroundBrush" Color="{ThemeResource TextFillColorSecondary}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ToolbarStatusForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

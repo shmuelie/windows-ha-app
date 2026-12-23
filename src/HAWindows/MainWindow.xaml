@@ -8,36 +8,55 @@
     Title="HA Windows">
 
     <Grid x:Name="RootGrid" ActualThemeChanged="RootGrid_ActualThemeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Padding="16,0"
+            VerticalAlignment="Stretch">
+            <TextBlock
+                x:Uid="AppTitleText"
+                Text="HA Windows"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                VerticalAlignment="Center" />
+        </Grid>
+
         <tb:TaskbarIcon
             x:Name="TrayIcon"
+            x:Uid="Tray_Tooltip"
             ToolTipText="HA Windows - Home Assistant"
             IconSource="ms-appx:///Assets/trayicon.ico"
             LeftClickCommand="{x:Bind ShowWindowCommand}"
             NoLeftClickDelay="True">
             <tb:TaskbarIcon.ContextFlyout>
                 <MenuFlyout>
-                    <MenuFlyoutItem Text="Show" Command="{x:Bind ShowWindowCommand}" />
-                    <MenuFlyoutItem Text="Dashboard" Command="{x:Bind NavigateDashboardCommand}" />
-                    <MenuFlyoutItem Text="Settings" Command="{x:Bind NavigateSettingsCommand}" />
+                    <MenuFlyoutItem x:Uid="Tray_Show" Text="Show" Command="{x:Bind ShowWindowCommand}" />
+                    <MenuFlyoutItem x:Uid="Tray_Dashboard" Text="Dashboard" Command="{x:Bind NavigateDashboardCommand}" />
+                    <MenuFlyoutItem x:Uid="Tray_Settings" Text="Settings" Command="{x:Bind NavigateSettingsCommand}" />
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem Text="Exit" Command="{x:Bind ExitCommand}" />
+                    <MenuFlyoutItem x:Uid="Tray_Exit" Text="Exit" Command="{x:Bind ExitCommand}" />
                 </MenuFlyout>
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
 
         <NavigationView
             x:Name="NavView"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             PaneDisplayMode="LeftCompact"
             IsSettingsVisible="True"
             SelectionChanged="NavView_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="DashboardNavItem" Content="Dashboard" Tag="dashboard" AutomationProperties.AutomationId="DashboardNavItem">
+                <NavigationViewItem x:Name="DashboardNavItem" x:Uid="Nav_Dashboard" Content="Dashboard" Tag="dashboard" AutomationProperties.AutomationId="DashboardNavItem">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem x:Name="SensorsNavItem" Content="Sensors" Tag="sensors" AutomationProperties.AutomationId="SensorsNavItem">
+                <NavigationViewItem x:Name="SensorsNavItem" x:Uid="Nav_Sensors" Content="Sensors" Tag="sensors" AutomationProperties.AutomationId="SensorsNavItem">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE957;" />
                     </NavigationViewItem.Icon>

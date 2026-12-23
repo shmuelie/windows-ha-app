@@ -4,179 +4,309 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <ScrollViewer Padding="24,24,24,48">
-        <StackPanel Spacing="8" MaxWidth="700" HorizontalAlignment="Left">
+    <ScrollViewer
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled"
+        Padding="24,24,24,48">
+        <StackPanel Spacing="6" MaxWidth="820" HorizontalAlignment="Stretch">
 
-            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
+            <TextBlock
+                x:Uid="Settings_Title"
+                Text="Settings"
+                Style="{StaticResource TitleTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level1"
+                Margin="0,0,0,12" />
 
             <!-- Connection -->
-            <TextBlock Text="Connection" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,8,0,4" />
+            <TextBlock
+                x:Uid="Settings_ConnectionSection"
+                Text="Connection"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,8,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="12">
-
-                <TextBlock>
-                    <Run Text="Server: " FontWeight="SemiBold" />
-                    <Run x:Name="ServerUrlText" Text="Not connected" />
-                </TextBlock>
-
-                <TextBlock>
-                    <Run Text="Device Name: " FontWeight="SemiBold" />
-                    <Run x:Name="DeviceNameText" Text="Unknown" />
-                </TextBlock>
-
-                <TextBlock>
-                    <Run Text="Webhook ID: " FontWeight="SemiBold" />
-                    <Run x:Name="WebhookIdText" Text="Not registered" />
-                </TextBlock>
-
+            <ctk:SettingsExpander
+                x:Uid="Settings_ConnectionCard"
+                Header="Home Assistant Server"
+                Description="Connected server, registered device name, and webhook status"
+                IsExpanded="True">
+                <ctk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE701;" />
+                </ctk:SettingsExpander.HeaderIcon>
                 <Button
                     x:Name="DisconnectButton"
+                    x:Uid="Settings_DisconnectButton"
                     AutomationProperties.AutomationId="DisconnectButton"
                     Content="Disconnect and Reset"
                     Click="DisconnectButton_Click" />
-            </StackPanel>
+                <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard Header="Server">
+                        <TextBlock x:Name="ServerUrlText" Text="Not connected" TextWrapping="Wrap" />
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard Header="Device Name">
+                        <TextBlock x:Name="DeviceNameText" Text="Unknown" />
+                    </ctk:SettingsCard>
+                    <ctk:SettingsCard Header="Webhook ID">
+                        <TextBlock x:Name="WebhookIdText" Text="Not registered" />
+                    </ctk:SettingsCard>
+                </ctk:SettingsExpander.Items>
+            </ctk:SettingsExpander>
 
             <!-- General -->
-            <TextBlock Text="General" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <TextBlock
+                x:Uid="Settings_GeneralSection"
+                Text="General"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="12">
+            <ctk:SettingsCard
+                x:Uid="Settings_ThemeCard"
+                Header="App Theme"
+                Description="Choose how HA Windows appears across light and dark modes">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="ThemeComboBox"
+                    AutomationProperties.AutomationId="ThemeComboBox"
+                    AutomationProperties.Name="App Theme"
+                    MinWidth="180"
+                    SelectionChanged="ThemeComboBox_SelectionChanged">
+                    <ComboBoxItem x:Uid="Settings_ThemeSystem" Tag="System" Content="Use system setting" />
+                    <ComboBoxItem x:Uid="Settings_ThemeLight" Tag="Light" Content="Light" />
+                    <ComboBoxItem x:Uid="Settings_ThemeDark" Tag="Dark" Content="Dark" />
+                </ComboBox>
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_MinimizeToTrayCard"
+                Header="Minimize to System Tray"
+                Description="Keep sensors and notifications running in the tray when closing the window">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE737;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <ToggleSwitch
                     x:Name="MinimizeToTrayToggle"
                     AutomationProperties.AutomationId="MinimizeToTrayToggle"
-                    Header="Minimize to System Tray"
+                    AutomationProperties.Name="Minimize to System Tray"
                     Toggled="MinimizeToTrayToggle_Toggled" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_StartMinimizedCard"
+                Header="Start Minimized"
+                Description="Start hidden in the system tray when already signed in">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE921;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <ToggleSwitch
                     x:Name="StartMinimizedToggle"
                     AutomationProperties.AutomationId="StartMinimizedToggle"
-                    Header="Start Minimized"
+                    AutomationProperties.Name="Start Minimized"
                     Toggled="StartMinimizedToggle_Toggled" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_StartOnBootCard"
+                Header="Launch on Windows Startup"
+                Description="Automatically start HA Windows when you sign in to Windows">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7E8;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <ToggleSwitch
                     x:Name="StartOnBootToggle"
                     AutomationProperties.AutomationId="StartOnBootToggle"
-                    Header="Launch on Windows Startup"
+                    AutomationProperties.Name="Launch on Windows Startup"
                     Toggled="StartOnBootToggle_Toggled" />
+            </ctk:SettingsCard>
 
-                <TextBlock
-                    x:Name="StartupTaskStatusText"
-                    AutomationProperties.AutomationId="StartupTaskStatusText"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    TextWrapping="Wrap"
-                    Visibility="Collapsed" />
-            </StackPanel>
+            <TextBlock
+                x:Name="StartupTaskStatusText"
+                AutomationProperties.AutomationId="StartupTaskStatusText"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Margin="4,2,4,0"
+                Visibility="Collapsed" />
 
             <!-- Sensors -->
-            <TextBlock Text="Sensors" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <TextBlock
+                x:Uid="Settings_SensorsSection"
+                Text="Sensors"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="12">
-
+            <ctk:SettingsCard
+                x:Uid="Settings_SensorIntervalCard"
+                Header="Sensor Update Interval"
+                Description="How often enabled Windows sensors push updates to Home Assistant (seconds)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE916;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <NumberBox
                     x:Name="SensorIntervalBox"
                     AutomationProperties.AutomationId="SensorIntervalBox"
-                    Header="Sensor Update Interval (seconds)"
+                    AutomationProperties.Name="Sensor Update Interval (seconds)"
                     Minimum="15"
                     Maximum="3600"
+                    MinWidth="140"
                     SpinButtonPlacementMode="Inline"
                     ValueChanged="SensorIntervalBox_ValueChanged" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_ManageSensorsCard"
+                Header="Manage Sensors"
+                Description="Enable, disable, and inspect live readings for all 24 Windows sensors">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE957;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <Button
                     x:Name="ManageSensorsButton"
+                    x:Uid="Settings_ManageSensorsButton"
                     AutomationProperties.AutomationId="ManageSensorsButton"
-                    Content="Manage Sensors →"
+                    Content="Open Sensors"
                     Click="ManageSensorsButton_Click" />
-            </StackPanel>
+            </ctk:SettingsCard>
 
             <!-- Location -->
-            <TextBlock Text="Location" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <TextBlock
+                x:Uid="Settings_LocationSection"
+                Text="Location"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="12">
-
+            <ctk:SettingsCard
+                x:Uid="Settings_LocationTrackingCard"
+                Header="Enable Location Tracking"
+                Description="Periodically send Windows Geolocation updates to Home Assistant">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE707;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <ToggleSwitch
                     x:Name="LocationTrackingToggle"
                     AutomationProperties.AutomationId="LocationTrackingToggle"
-                    Header="Enable Location Tracking"
+                    AutomationProperties.Name="Enable Location Tracking"
                     Toggled="LocationTrackingToggle_Toggled" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_HomeWifiCard"
+                Header="Home Wi-Fi SSID"
+                Description="Use local server URL on this network and remote UI URL elsewhere">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE701;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <TextBox
                     x:Name="HomeWifiBox"
+                    x:Uid="Settings_HomeWifiBox"
                     AutomationProperties.AutomationId="HomeWifiBox"
-                    Header="Home WiFi SSID (for local/remote URL switching)"
+                    AutomationProperties.Name="Home Wi-Fi SSID"
                     PlaceholderText="MyHomeWiFi"
+                    MinWidth="220"
                     LostFocus="HomeWifiBox_LostFocus" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_SendLocationCard"
+                Header="Manual Location Update"
+                Description="Send your current GPS coordinates to Home Assistant immediately">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81D;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <Button
                     x:Name="SendLocationButton"
+                    x:Uid="Settings_SendLocationButton"
                     AutomationProperties.AutomationId="SendLocationButton"
                     Content="Send Location Now"
                     Click="SendLocationButton_Click" />
-            </StackPanel>
+            </ctk:SettingsCard>
 
             <!-- Notifications -->
-            <TextBlock Text="Notifications" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <TextBlock
+                x:Uid="Settings_NotificationsSection"
+                Text="Notifications"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="12">
-
+            <ctk:SettingsCard
+                x:Uid="Settings_NotificationsCard"
+                Header="Enable Push Notifications"
+                Description="Receive real-time Home Assistant alerts as Windows toast notifications">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xEA8F;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <ToggleSwitch
                     x:Name="NotificationsToggle"
                     AutomationProperties.AutomationId="NotificationsToggle"
-                    Header="Enable Push Notifications"
+                    AutomationProperties.Name="Enable Push Notifications"
                     Toggled="NotificationsToggle_Toggled" />
+            </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                x:Uid="Settings_TestNotificationCard"
+                Header="Test Notification"
+                Description="Verify Windows notification delivery for HA Windows">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7E7;" />
+                </ctk:SettingsCard.HeaderIcon>
                 <Button
                     x:Name="TestNotificationButton"
+                    x:Uid="Settings_TestNotificationButton"
                     AutomationProperties.AutomationId="TestNotificationButton"
-                    Content="Test Notification"
+                    Content="Send Test"
                     Click="TestNotificationButton_Click" />
-            </StackPanel>
+            </ctk:SettingsCard>
 
             <!-- About -->
-            <TextBlock Text="About" Style="{StaticResource SubtitleTextBlockStyle}" Margin="0,16,0,4" />
+            <TextBlock
+                x:Uid="Settings_AboutSection"
+                Text="About"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
 
-            <StackPanel
-                Padding="16"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                CornerRadius="8"
-                Spacing="8">
-
-                <TextBlock x:Name="AppVersionText" Text="{x:Bind ViewModel.AppVersionDisplay}" />
-                <TextBlock Text="Home Assistant Companion for Windows" Opacity="0.7" />
-                <HyperlinkButton
-                    x:Name="GitHubLink"
-                    AutomationProperties.AutomationId="GitHubLink"
-                    Content="GitHub Repository"
-                    NavigateUri="https://github.com/shmuelie/windows-ha-app" />
-                <HyperlinkButton
-                    x:Name="PrivacyPolicyLink"
-                    AutomationProperties.AutomationId="PrivacyPolicyLink"
-                    Content="Privacy Policy"
-                    NavigateUri="https://shmuelie.github.io/windows-ha-app/privacy.html" />
-            </StackPanel>
+            <ctk:SettingsExpander
+                x:Uid="Settings_AboutCard"
+                Header="{x:Bind ViewModel.AppVersionDisplay}"
+                Description="Home Assistant Companion for Windows"
+                IsExpanded="True">
+                <ctk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </ctk:SettingsExpander.HeaderIcon>
+                <TextBlock
+                    x:Name="AppVersionText"
+                    AutomationProperties.AutomationId="AppVersionText"
+                    Text="{x:Bind ViewModel.AppVersionDisplay}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard>
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <HyperlinkButton
+                                x:Name="GitHubLink"
+                                x:Uid="Settings_GitHubLink"
+                                AutomationProperties.AutomationId="GitHubLink"
+                                Content="GitHub Repository"
+                                NavigateUri="https://github.com/shmuelie/windows-ha-app" />
+                            <HyperlinkButton
+                                x:Name="PrivacyPolicyLink"
+                                x:Uid="Settings_PrivacyPolicyLink"
+                                AutomationProperties.AutomationId="PrivacyPolicyLink"
+                                Content="Privacy Policy"
+                                NavigateUri="https://shmuelie.github.io/windows-ha-app/privacy.html" />
+                        </StackPanel>
+                    </ctk:SettingsCard>
+                </ctk:SettingsExpander.Items>
+            </ctk:SettingsExpander>
         </StackPanel>
     </ScrollViewer>
 </Page>

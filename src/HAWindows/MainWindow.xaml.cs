@@ -1,12 +1,15 @@
 using System.Runtime.InteropServices;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Windowing;
 using HAWindows.Helpers;
+using HAWindows.Platform;
 using HAWindows.Views;
 using HAWindows.Services;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
+using Windows.UI;
 using WinRT.Interop;
 
 namespace HAWindows;
@@ -49,6 +52,8 @@ public sealed partial class MainWindow : Window
         this.InitializeComponent();
 
         Title = "HA Windows";
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
         _hWnd = WindowNative.GetWindowHandle(this);
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -207,8 +212,35 @@ public sealed partial class MainWindow : Window
 
     private void ApplyTitleBarTheme()
     {
-        int useDark = RootGrid.ActualTheme == ElementTheme.Dark ? 1 : 0;
+        bool isDark = RootGrid.ActualTheme == ElementTheme.Dark;
+        int useDark = isDark ? 1 : 0;
         _ = DwmSetWindowAttribute(_hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
+
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+            return;
+
+        var titleBar = _appWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        if (isDark)
+        {
+            titleBar.ButtonForegroundColor = Colors.White;
+            titleBar.ButtonHoverForegroundColor = Colors.White;
+            titleBar.ButtonPressedForegroundColor = Colors.White;
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF);
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF);
+        }
+        else
+        {
+            titleBar.ButtonForegroundColor = Colors.Black;
+            titleBar.ButtonHoverForegroundColor = Colors.Black;
+            titleBar.ButtonPressedForegroundColor = Colors.Black;
+            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0x00, 0x00, 0x00);
+            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x14, 0x00, 0x00, 0x00);
+            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x22, 0x00, 0x00, 0x00);
+        }
     }
 
     private void UpdateNavigationAvailability(bool isAuthenticated)
@@ -257,8 +289,8 @@ public sealed partial class MainWindow : Window
                 if (!registered)
                 {
                     ShowBackgroundError(
-                        "Device registration failed",
-                        "Could not register this PC with Home Assistant. Please sign in again.");
+                        ResourceStrings.Get("Error_RegistrationFailedTitle", "Device registration failed"),
+                        ResourceStrings.Get("Error_RegistrationFailedMessage", "Could not register this PC with Home Assistant. Please sign in again."));
                     DispatcherQueue.TryEnqueue(NavigateToSetup);
                     return;
                 }
@@ -287,7 +319,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             ShowBackgroundError(
-                "Background services error",
+                ResourceStrings.Get("Error_BackgroundServicesTitle", "Background services error"),
                 $"Failed to start background services: {ex.Message}");
         }
         finally
@@ -315,15 +347,15 @@ public sealed partial class MainWindow : Window
             else
             {
                 ShowBackgroundError(
-                    "Home Assistant registration expired",
-                    "This device registration was removed from Home Assistant and could not be restored. Please reconnect.");
+                    ResourceStrings.Get("Error_RegistrationExpiredTitle", "Home Assistant registration expired"),
+                    ResourceStrings.Get("Error_RegistrationExpiredMessage", "This device registration was removed from Home Assistant and could not be restored. Please reconnect."));
                 DispatcherQueue.TryEnqueue(NavigateToSetup);
             }
         }
         catch (Exception ex)
         {
             ShowBackgroundError(
-                "Re-registration failed",
+                ResourceStrings.Get("Error_ReRegistrationFailedTitle", "Re-registration failed"),
                 $"Could not restore Home Assistant device registration: {ex.Message}");
             DispatcherQueue.TryEnqueue(NavigateToSetup);
         }

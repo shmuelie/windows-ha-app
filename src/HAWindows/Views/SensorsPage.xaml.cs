@@ -1,4 +1,6 @@
+using CommunityToolkit.WinUI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -8,11 +10,14 @@ namespace HAWindows.Views;
 
 public sealed partial class SensorsPage : Page
 {
+    private readonly DispatcherQueueTimer _searchTimer;
+
     public SensorsViewModel ViewModel { get; }
 
     public SensorsPage()
     {
         ViewModel = App.Current.Services.GetRequiredService<SensorsViewModel>();
+        _searchTimer = DispatcherQueue.CreateTimer();
         this.InitializeComponent();
     }
 
@@ -20,6 +25,18 @@ public sealed partial class SensorsPage : Page
     {
         base.OnNavigatedTo(e);
         await ViewModel.InitializeAsync();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        _searchTimer.Stop();
+    }
+
+    private void SensorSearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        var query = sender.Text;
+        _searchTimer.Debounce(() => ViewModel.ApplyFilter(query), TimeSpan.FromMilliseconds(200));
     }
 
     private async void SensorToggle_Toggled(object sender, RoutedEventArgs e)
