@@ -1,0 +1,4 @@
+- name: Building & Testing
+  href: index.md
+- name: Architecture & API Reference
+  href: architecture.md

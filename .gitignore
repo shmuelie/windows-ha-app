@@ -31,3 +31,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# DocFX
+_site/
+docs/_site/
+docs/api/
+

@@ -1,0 +1,8 @@
+- name: Overview
+  href: index.md
+- name: Windows Device Sensors
+  href: sensors.md
+- name: Push Notifications
+  href: notifications.md
+- name: Location Tracking
+  href: location.md

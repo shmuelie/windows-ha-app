@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "build": {
+    "content": [
+      {
+        "files": [
+          "**/*.md",
+          "**/toc.yml"
+        ],
+        "exclude": [
+          "_site/**"
+        ]
+      },
+      {
+        "src": "..",
+        "files": [
+          "CHANGELOG.md"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "src": "../assets",
+        "files": [
+          "icon.svg",
+          "favicon.ico",
+          "social-preview.png"
+        ],
+        "dest": "images"
+      }
+    ],
+    "output": "_site",
+    "template": [
+      "default",
+      "modern",
+      "template"
+    ],
+    "globalMetadata": {
+      "_appName": "HA Windows",
+      "_appTitle": "HA Windows",
+      "_appLogoPath": "images/icon.svg",
+      "_appFaviconPath": "images/icon.svg",
+      "_siteBaseUrl": "https://shmuelie.github.io/windows-ha-app/",
+      "_defaultDescription": "Native WinUI 3 Home Assistant companion app for Windows with 24 device sensors, WebSocket push notifications, location tracking, and system tray support.",
+      "_socialImagePath": "images/social-preview.png",
+      "_socialImageAlt": "HA Windows — Native Home Assistant Companion for Windows",
+      "_appFooter": "HA Windows — MIT License",
+      "_enableSearch": true,
+      "_enableNewTab": true,
+      "_disableContribution": false,
+      "_gitContribute": {
+        "repo": "https://github.com/shmuelie/windows-ha-app",
+        "branch": "main"
+      },
+      "_gitUrlPattern": "github"
+    }
+  }
+}

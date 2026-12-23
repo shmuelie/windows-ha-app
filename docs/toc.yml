@@ -1,0 +1,16 @@
+- name: Home
+  href: index.md
+- name: Getting Started
+  href: getting-started/
+- name: Features
+  href: features/
+- name: Troubleshooting
+  href: troubleshooting.md
+- name: Development
+  href: development/
+- name: Privacy
+  href: privacy.md
+- name: Changelog
+  href: ../CHANGELOG.md
+- name: GitHub
+  href: https://github.com/shmuelie/windows-ha-app
