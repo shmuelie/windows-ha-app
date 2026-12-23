@@ -24,6 +24,12 @@ public sealed class AppSettings
     public int SensorUpdateIntervalSeconds { get; set; } = 60;
     public bool NotificationsEnabled { get; set; } = true;
 
+    // Persisted window bounds (screen pixels)
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
+    public int? WindowWidth { get; set; }
+    public int? WindowHeight { get; set; }
+
     // Sensor enable/disable map
     public Dictionary<string, bool> EnabledSensors { get; set; } = CreateDefaultEnabledSensors();
 

@@ -44,7 +44,23 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <Frame x:Name="ContentFrame" />
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <InfoBar
+                    x:Name="StatusBanner"
+                    Grid.Row="0"
+                    AutomationProperties.AutomationId="MainStatusBanner"
+                    AutomationProperties.LiveSetting="Polite"
+                    IsOpen="False"
+                    IsClosable="True"
+                    Severity="Error" />
+
+                <Frame x:Name="ContentFrame" Grid.Row="1" />
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

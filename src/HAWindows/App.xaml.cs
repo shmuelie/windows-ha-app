@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
+using HAWindows.Helpers;
 using HAWindows.Services;
-using Windows.ApplicationModel;
+using Microsoft.Windows.AppLifecycle;
 
 namespace HAWindows;
 
@@ -8,6 +9,9 @@ public partial class App : Application
 {
     public static new App Current => (App)Application.Current;
     public MainWindow? MainWindow { get; private set; }
+
+    private readonly AppInstance? _mainInstance;
+    private readonly bool _startMinimized;
 
     // Services (simple service locator for this app)
     public SettingsService Settings { get; } = new();
@@ -20,8 +24,14 @@ public partial class App : Application
     public NotificationService Notifications { get; private set; } = null!;
     public LocationService Location { get; private set; } = null!;
 
-    public App()
+    public App() : this(null, false)
     {
+    }
+
+    public App(AppInstance? mainInstance, bool startMinimized)
+    {
+        _mainInstance = mainInstance;
+        _startMinimized = startMinimized;
         this.InitializeComponent();
         this.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -59,11 +69,11 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Claim single-instance ownership before registering COM notification handlers
-        var mainInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey("HAWindowsMain");
+        // Program.cs claims single-instance ownership before XAML init; fallback if launched directly
+        var mainInstance = _mainInstance ?? AppInstance.FindOrRegisterForKey(LaunchArguments.SingleInstanceKey);
         if (!mainInstance.IsCurrent)
         {
-            var redirectArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+            var redirectArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
             await mainInstance.RedirectActivationToAsync(redirectArgs);
             Environment.Exit(0);
             return;
@@ -72,7 +82,7 @@ public partial class App : Application
         // Register AppNotificationManager BEFORE GetActivatedEventArgs and Activated hook on the primary instance
         Notifications = new NotificationService();
         mainInstance.Activated += OnAppInstanceActivated;
-        var activationArgs = Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().GetActivatedEventArgs();
+        var activationArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
 
         // Load settings
         await Settings.LoadAsync();
@@ -87,7 +97,7 @@ public partial class App : Application
         Location = new LocationService(Webhook, Settings);
 
         var initialProtocolUri =
-            activationArgs.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
+            activationArgs.Kind == ExtendedActivationKind.Protocol &&
             activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs
                 ? protoArgs.Uri
                 : null;
@@ -105,8 +115,9 @@ public partial class App : Application
             _pendingBringToFront = false;
         }
 
+        var launchMinimized = _startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized);
         var shouldShowWindow = initialProtocolUri != null || pendingProtocolUri != null || pendingBringToFront;
-        if (!shouldShowWindow && Settings.IsAuthenticated && Settings.Data.StartMinimized)
+        if (!shouldShowWindow && launchMinimized)
         {
             MainWindow.EnsureTrayIconCreated();
         }

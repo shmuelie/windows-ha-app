@@ -133,6 +133,10 @@ public sealed class SettingsService
                 LocationTrackingEnabled = Data.LocationTrackingEnabled,
                 SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
+                WindowX = Data.WindowX,
+                WindowY = Data.WindowY,
+                WindowWidth = Data.WindowWidth,
+                WindowHeight = Data.WindowHeight,
                 EnabledSensors = new Dictionary<string, bool>(Data.EnabledSensors),
                 HomeWifiSsid = Data.HomeWifiSsid,
             };
