@@ -163,6 +163,11 @@
                     AutomationProperties.AutomationId="GitHubLink"
                     Content="GitHub Repository"
                     NavigateUri="https://github.com/shmuelie/windows-ha-app" />
+                <HyperlinkButton
+                    x:Name="PrivacyPolicyLink"
+                    AutomationProperties.AutomationId="PrivacyPolicyLink"
+                    Content="Privacy Policy"
+                    NavigateUri="https://shmuelie.github.io/windows-ha-app/privacy.html" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
