@@ -1,21 +1,24 @@
-using System.Security.Cryptography;
-using System.Text;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Navigation;
 using Microsoft.Web.WebView2.Core;
-using HAWindows.Services;
+using HAWindows.ViewModels;
 
 namespace HAWindows.Views;
 
 public sealed partial class SetupPage : Page
 {
-    private static readonly Uri OAuthCallbackUri = new($"{TokenService.ClientId}/auth/callback");
-    private string? _serverUrl;
-    private string? _oauthState;
+    public SetupViewModel ViewModel { get; }
+
+    private bool _initHandlerAttached;
+    private bool _authHandlerAttached;
+    private Exception? _webViewInitException;
 
     public SetupPage()
     {
+        ViewModel = App.Current.Services.GetRequiredService<SetupViewModel>();
         this.InitializeComponent();
     }
 
@@ -34,62 +37,26 @@ public sealed partial class SetupPage : Page
 
     private async Task StartConnectionAsync()
     {
-        var url = ServerUrlBox.Text.Trim().TrimEnd('/');
-        if (string.IsNullOrEmpty(url))
-        {
-            ShowError("Please enter a server URL");
-            return;
-        }
-
-        if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            url = $"http://{url}";
-        }
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) ||
-            parsedUri.Scheme is not ("http" or "https") ||
-            string.IsNullOrWhiteSpace(parsedUri.Host))
-        {
-            ShowError("Please enter a valid http:// or https:// server URL");
-            return;
-        }
-
-        url = parsedUri.GetLeftPart(UriPartial.Authority).TrimEnd('/') + parsedUri.AbsolutePath.TrimEnd('/');
-        _serverUrl = url;
+        ViewModel.ServerUrl = ServerUrlBox.Text;
         ConnectButton.IsEnabled = false;
         ErrorBar.IsOpen = false;
 
         try
         {
-            // Verify the server is reachable
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            using var response = await client.GetAsync($"{url}/api/config");
-
-            if (!response.IsSuccessStatusCode)
+            var authUrl = await ViewModel.ValidateAndBuildAuthUrlAsync();
+            SyncViewFromViewModel();
+            if (authUrl is not null)
             {
-                ShowError($"Could not connect to server (HTTP {(int)response.StatusCode})");
-                return;
+                await ShowAuthWebViewAsync(authUrl);
             }
-
-            // Show OAuth WebView
-            await ShowAuthWebViewAsync(url);
-        }
-        catch (Exception ex)
-        {
-            ShowError($"Connection failed: {ex.Message}");
         }
         finally
         {
-            ConnectButton.IsEnabled = true;
+            ConnectButton.IsEnabled = !ViewModel.IsConnecting;
         }
     }
 
-    private bool _initHandlerAttached;
-    private bool _authHandlerAttached;
-    private Exception? _webViewInitException;
-
-    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
         CleanupAuthWebView();
@@ -121,11 +88,8 @@ public sealed partial class SetupPage : Page
         catch { }
     }
 
-    private async Task ShowAuthWebViewAsync(string serverUrl)
+    private async Task ShowAuthWebViewAsync(string authUrl)
     {
-        ServerPanel.Visibility = Visibility.Collapsed;
-        AuthPanel.Visibility = Visibility.Visible;
-
         if (!_initHandlerAttached)
         {
             AuthWebView.CoreWebView2Initialized += OnCoreWebView2Initialized;
@@ -137,7 +101,8 @@ public sealed partial class SetupPage : Page
         if (AuthWebView.CoreWebView2 == null)
         {
             var reason = _webViewInitException?.Message ?? "Microsoft Edge WebView2 Runtime could not be initialized.";
-            ShowError($"Unable to open sign-in view: {reason}");
+            ViewModel.ShowError($"Unable to open sign-in view: {reason}");
+            SyncViewFromViewModel();
             return;
         }
 
@@ -147,135 +112,45 @@ public sealed partial class SetupPage : Page
             _authHandlerAttached = true;
         }
 
-        var clientId = Uri.EscapeDataString(TokenService.ClientId);
-        var redirectUri = Uri.EscapeDataString(OAuthCallbackUri.AbsoluteUri);
-        _oauthState = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        var state = Uri.EscapeDataString(_oauthState);
-
-        var authUrl = $"{serverUrl}/auth/authorize?client_id={clientId}&redirect_uri={redirectUri}&state={state}";
         AuthWebView.CoreWebView2.Navigate(authUrl);
     }
-
-    private static bool IsOAuthCallbackUri(Uri uri) =>
-        string.Equals(uri.Scheme, OAuthCallbackUri.Scheme, StringComparison.OrdinalIgnoreCase) &&
-        string.Equals(uri.Host, OAuthCallbackUri.Host, StringComparison.OrdinalIgnoreCase) &&
-        uri.Port == OAuthCallbackUri.Port &&
-        string.Equals(uri.AbsolutePath.TrimEnd('/'), OAuthCallbackUri.AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     private async void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
     {
         if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri))
             return;
 
-        // Check if this is our exact redirect URI
-        if (IsOAuthCallbackUri(uri))
+        if (!SetupViewModel.IsOAuthCallbackUri(uri))
+            return;
+
+        args.Cancel = true;
+        if (!ViewModel.TryValidateOAuthCallback(uri, out var code) || string.IsNullOrEmpty(code))
         {
-            args.Cancel = true;
-
-            var queryParams = ParseQueryString(uri.Query);
-            var returnedState = queryParams.GetValueOrDefault("state");
-            var expectedState = _oauthState;
-            _oauthState = null;
-
-            if (string.IsNullOrEmpty(expectedState) ||
-                string.IsNullOrEmpty(returnedState) ||
-                !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expectedState), Encoding.UTF8.GetBytes(returnedState)))
-            {
-                ShowError("Authentication failed: invalid or missing OAuth state parameter");
-                BackToServerEntry();
-                return;
-            }
-
-            var code = queryParams.GetValueOrDefault("code");
-
-            if (!string.IsNullOrEmpty(code) && _serverUrl != null)
-            {
-                await CompleteAuthAsync(code);
-            }
-            else
-            {
-                ShowError("Authentication failed: no authorization code received");
-                BackToServerEntry();
-            }
+            SyncViewFromViewModel();
+            return;
         }
-    }
 
-    private async Task CompleteAuthAsync(string code)
-    {
-        AuthPanel.Visibility = Visibility.Collapsed;
-        ProgressPanel.Visibility = Visibility.Visible;
-        ProgressText.Text = "Exchanging tokens...";
+        ViewModel.CurrentStep = SetupStep.Progress;
+        ViewModel.ProgressMessage = "Exchanging tokens...";
+        SyncViewFromViewModel();
 
-        try
-        {
-            var app = App.Current;
-            var tokenResponse = await app.TokenService.ExchangeCodeAsync(_serverUrl!, code);
-            if (tokenResponse == null)
-            {
-                ShowError("Failed to exchange authorization code for tokens");
-                BackToServerEntry();
-                return;
-            }
-
-            ProgressText.Text = "Registering device...";
-            var registered = await app.Registration.RegisterDeviceAsync();
-            if (!registered)
-            {
-                ShowError("Failed to register device with Home Assistant. Ensure mobile_app integration is loaded.");
-                BackToServerEntry();
-                return;
-            }
-
-            ProgressText.Text = "Connected!";
-
-            // Navigate to dashboard
-            await Task.Delay(500);
-            if (App.Current.MainWindow is MainWindow mainWindow)
-            {
-                mainWindow.NavigateToDashboard();
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowError($"Setup failed: {ex.Message}");
-            BackToServerEntry();
-        }
+        _ = await ViewModel.CompleteAuthAsync(code);
+        SyncViewFromViewModel();
     }
 
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {
-        BackToServerEntry();
+        ViewModel.BackToServerEntry();
+        SyncViewFromViewModel();
     }
 
-    private void BackToServerEntry()
+    private void SyncViewFromViewModel()
     {
-        AuthPanel.Visibility = Visibility.Collapsed;
-        ProgressPanel.Visibility = Visibility.Collapsed;
-        ServerPanel.Visibility = Visibility.Visible;
-    }
-
-    private void ShowError(string message)
-    {
-        AuthPanel.Visibility = Visibility.Collapsed;
-        ProgressPanel.Visibility = Visibility.Collapsed;
-        ServerPanel.Visibility = Visibility.Visible;
-        ErrorBar.Message = message;
-        ErrorBar.IsOpen = true;
-    }
-
-    private static Dictionary<string, string> ParseQueryString(string query)
-    {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrEmpty(query)) return result;
-
-        var q = query.TrimStart('?');
-        foreach (var pair in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var parts = pair.Split('=', 2);
-            var key = Uri.UnescapeDataString(parts[0]);
-            var value = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : "";
-            result[key] = value;
-        }
-        return result;
+        ServerPanel.Visibility = ViewModel.CurrentStep == SetupStep.ServerEntry ? Visibility.Visible : Visibility.Collapsed;
+        AuthPanel.Visibility = ViewModel.CurrentStep == SetupStep.OAuth ? Visibility.Visible : Visibility.Collapsed;
+        ProgressPanel.Visibility = ViewModel.CurrentStep == SetupStep.Progress ? Visibility.Visible : Visibility.Collapsed;
+        ProgressText.Text = ViewModel.ProgressMessage;
+        ErrorBar.Message = ViewModel.ErrorMessage;
+        ErrorBar.IsOpen = ViewModel.IsErrorOpen;
     }
 }

@@ -1,6 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using HAWindows.Helpers;
+using HAWindows.Platform;
 using HAWindows.Services;
+using HAWindows.ViewModels;
 using Microsoft.Windows.AppLifecycle;
 
 namespace HAWindows;
@@ -9,11 +12,12 @@ public partial class App : Application
 {
     public static new App Current => (App)Application.Current;
     public MainWindow? MainWindow { get; private set; }
+    public IServiceProvider Services { get; private set; } = null!;
 
     private readonly AppInstance? _mainInstance;
     private readonly bool _startMinimized;
 
-    // Services (simple service locator for this app)
+    // Convenience accessors backed by DI container
     public SettingsService Settings { get; } = new();
     public TokenService TokenService { get; private set; } = null!;
     public HaApiService HaApi { get; private set; } = null!;
@@ -87,14 +91,63 @@ public partial class App : Application
         // Load settings
         await Settings.LoadAsync();
 
-        // Initialize services
-        TokenService = new TokenService(Settings);
-        HaApi = new HaApiService(Settings, TokenService);
-        Webhook = new WebhookService(Settings, HaApi);
-        Registration = new RegistrationService(Settings, HaApi, Webhook);
-        SensorManager = new SensorManager(Webhook, Settings);
-        WebSocket = new WebSocketService(Settings, TokenService);
-        Location = new LocationService(Webhook, Settings);
+        // Build explicit AOT-safe DI container
+        var services = new ServiceCollection();
+        services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
+        services.AddSingleton(Settings);
+        services.AddSingleton(Notifications);
+        services.AddSingleton<INotificationHandler>(Notifications);
+        services.AddSingleton<IAppNotificationService>(Notifications);
+        services.AddSingleton<TokenService>(sp => new TokenService(sp.GetRequiredService<SettingsService>()));
+        services.AddSingleton<HaApiService>(sp => new HaApiService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>()));
+        services.AddSingleton<WebhookService>(sp => new WebhookService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<HaApiService>()));
+        services.AddSingleton<RegistrationService>(sp => new RegistrationService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<HaApiService>(),
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<IAppInfoProvider>()));
+        services.AddSingleton<SensorManager>(sp => new SensorManager(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>()));
+        services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>()));
+        services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>()));
+
+        services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
+        services.AddSingleton<IDialogService, WinUiDialogService>();
+        services.AddSingleton<IStartupTaskService, MsixStartupTaskService>();
+        services.AddSingleton<INavigationService, MainWindowNavigationService>();
+        services.AddSingleton<IThemeService, WinUiThemeService>();
+
+        services.AddTransient<SetupViewModel>(sp => new SetupViewModel(
+            sp.GetRequiredService<TokenService>(),
+            sp.GetRequiredService<RegistrationService>(),
+            sp.GetRequiredService<INavigationService>()));
+        services.AddTransient<DashboardViewModel>(sp => new DashboardViewModel(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<TokenService>()));
+        services.AddTransient<SensorsViewModel>(sp => new SensorsViewModel(
+            sp.GetRequiredService<SensorManager>(),
+            sp.GetRequiredService<IUiDispatcher>()));
+        services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<SensorManager>(),
+            sp.GetRequiredService<LocationService>(),
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<IAppNotificationService>(),
+            sp.GetRequiredService<IStartupTaskService>(),
+            sp.GetRequiredService<IDialogService>(),
+            sp.GetRequiredService<INavigationService>(),
+            sp.GetRequiredService<IAppInfoProvider>(),
+            sp.GetRequiredService<IThemeService>()));
+
+        Services = services.BuildServiceProvider();
+
+        // Populate convenience properties from DI
+        TokenService = Services.GetRequiredService<TokenService>();
+        HaApi = Services.GetRequiredService<HaApiService>();
+        Webhook = Services.GetRequiredService<WebhookService>();
+        Registration = Services.GetRequiredService<RegistrationService>();
+        SensorManager = Services.GetRequiredService<SensorManager>();
+        WebSocket = Services.GetRequiredService<WebSocketService>();
+        Location = Services.GetRequiredService<LocationService>();
 
         var initialProtocolUri =
             activationArgs.Kind == ExtendedActivationKind.Protocol &&

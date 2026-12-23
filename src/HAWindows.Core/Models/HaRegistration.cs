@@ -29,7 +29,7 @@ public sealed class RegistrationRequest
     public string AppName { get; set; } = "HA Windows";
 
     [JsonPropertyName("app_version")]
-    public string AppVersion { get; set; } = "1.0.0";
+    public string AppVersion { get; set; } = Services.AssemblyAppInfoProvider.Default.Version;
 
     [JsonPropertyName("device_name")]
     public string DeviceName { get; set; } = "";
