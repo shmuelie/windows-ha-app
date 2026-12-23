@@ -44,10 +44,26 @@ public sealed partial class SettingsPage : Page
             LocationTrackingToggle.IsOn = ViewModel.LocationTrackingEnabled;
             HomeWifiBox.Text = ViewModel.HomeWifiSsid;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
+
+            ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
+            {
+                "Light" => 1,
+                "Dark" => 2,
+                _ => 0,
+            };
         }
         finally
         {
             _syncingControls = false;
+        }
+    }
+
+    private async void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingControls) return;
+        if (ThemeComboBox.SelectedItem is ComboBoxItem { Tag: string theme })
+        {
+            await ViewModel.SetAppThemeAsync(theme);
         }
     }
 

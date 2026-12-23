@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <!-- Toolbar -->
-        <Grid Grid.Row="0" Padding="8,4" Background="{ThemeResource SystemControlBackgroundChromeMediumBrush}">
+        <Grid Grid.Row="0" Padding="12,6" Background="{ThemeResource ToolbarBackgroundBrush}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -24,14 +24,20 @@
 
             <TextBlock
                 x:Name="ConnectionStatus"
-                Text="Connected"
+                AutomationProperties.AutomationId="DashboardConnectionStatus"
+                AutomationProperties.LiveSetting="Polite"
+                Text="{x:Bind ViewModel.ConnectionStatus, Mode=OneWay}"
                 VerticalAlignment="Center"
                 Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+                Foreground="{ThemeResource ToolbarStatusForegroundBrush}" />
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
                 <Button
                     x:Name="RefreshButton"
+                    x:Uid="Dashboard_RefreshButton"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
                     AutomationProperties.Name="Refresh"
                     AutomationProperties.AutomationId="DashboardRefreshButton"
                     ToolTipService.ToolTip="Refresh"
@@ -40,6 +46,10 @@
                 </Button>
                 <Button
                     x:Name="BackButton"
+                    x:Uid="Dashboard_BackButton"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
                     AutomationProperties.Name="Back"
                     AutomationProperties.AutomationId="DashboardBackButton"
                     ToolTipService.ToolTip="Back"
@@ -48,6 +58,10 @@
                 </Button>
                 <Button
                     x:Name="ForwardButton"
+                    x:Uid="Dashboard_ForwardButton"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
                     AutomationProperties.Name="Forward"
                     AutomationProperties.AutomationId="DashboardForwardButton"
                     ToolTipService.ToolTip="Forward"
@@ -65,16 +79,16 @@
         <!-- Loading overlay -->
         <Grid
             x:Name="LoadingOverlay"
+            x:Load="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
             Grid.Row="0"
             Grid.RowSpan="2"
-            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-            Visibility="Visible">
+            Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
             <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Spacing="16">
                 <ProgressRing IsActive="True" Width="48" Height="48" />
-                <TextBlock Text="Loading dashboard..." HorizontalAlignment="Center" />
+                <TextBlock x:Uid="Dashboard_Loading" Text="Loading dashboard..." HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>
     </Grid>

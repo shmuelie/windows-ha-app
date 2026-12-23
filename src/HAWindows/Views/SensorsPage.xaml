@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
     xmlns:vm="using:HAWindows.ViewModels"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
@@ -16,19 +17,51 @@
         </Grid.RowDefinitions>
 
         <TextBlock
+            x:Uid="Sensors_Title"
             Text="Sensors"
             Style="{StaticResource TitleTextBlockStyle}"
-            Margin="0,0,0,8" />
+            AutomationProperties.HeadingLevel="Level1"
+            Margin="0,0,0,12" />
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,16">
-            <Button x:Name="UpdateAllButton" Content="Update All Now" Command="{x:Bind ViewModel.UpdateAllCommand}" />
-            <Button x:Name="EnableAllButton" Content="Enable All" Command="{x:Bind ViewModel.EnableAllCommand}" />
-            <Button x:Name="DisableAllButton" Content="Disable All" Command="{x:Bind ViewModel.DisableAllCommand}" />
-            <ProgressRing x:Name="LoadingRing" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Width="24" Height="24" VerticalAlignment="Center" />
-        </StackPanel>
+        <ctk:WrapPanel Grid.Row="1" HorizontalSpacing="8" VerticalSpacing="8" Margin="0,0,0,16">
+            <AutoSuggestBox
+                x:Name="SensorSearchBox"
+                x:Uid="Sensors_SearchBox"
+                AutomationProperties.AutomationId="SensorSearchBox"
+                AutomationProperties.Name="Filter sensors"
+                QueryIcon="Find"
+                PlaceholderText="Filter sensors by name or ID..."
+                MinWidth="240"
+                TextChanged="SensorSearchBox_TextChanged" />
+            <Button
+                x:Name="UpdateAllButton"
+                x:Uid="Sensors_UpdateAllButton"
+                AutomationProperties.AutomationId="UpdateAllButton"
+                Content="Update All Now"
+                Command="{x:Bind ViewModel.UpdateAllCommand}" />
+            <Button
+                x:Name="EnableAllButton"
+                x:Uid="Sensors_EnableAllButton"
+                AutomationProperties.AutomationId="EnableAllButton"
+                Content="Enable All"
+                Command="{x:Bind ViewModel.EnableAllCommand}" />
+            <Button
+                x:Name="DisableAllButton"
+                x:Uid="Sensors_DisableAllButton"
+                AutomationProperties.AutomationId="DisableAllButton"
+                Content="Disable All"
+                Command="{x:Bind ViewModel.DisableAllCommand}" />
+            <ProgressRing
+                x:Name="LoadingRing"
+                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                Width="24"
+                Height="24"
+                VerticalAlignment="Center" />
+        </ctk:WrapPanel>
 
         <ListView
             x:Name="SensorList"
+            AutomationProperties.AutomationId="SensorList"
             Grid.Row="2"
             ItemsSource="{x:Bind ViewModel.FilteredSensors}"
             IsEnabled="{x:Bind ViewModel.IsNotBusy, Mode=OneWay}"

@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- MainWindow & Navigation -->
+  <data name="AppTitleText.Text" xml:space="preserve">
+    <value>HA Windows</value>
+  </data>
+  <data name="Tray_Tooltip.ToolTipText" xml:space="preserve">
+    <value>HA Windows - Home Assistant</value>
+  </data>
+  <data name="Tray_Show.Text" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Tray_Dashboard.Text" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Tray_Settings.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Tray_Exit.Text" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Nav_Dashboard.Content" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Nav_Sensors.Content" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
+
+  <!-- SetupPage -->
+  <data name="Setup_WelcomeTitle.Text" xml:space="preserve">
+    <value>Welcome to HA Windows</value>
+  </data>
+  <data name="Setup_WelcomeSubtitle.Text" xml:space="preserve">
+    <value>Connect to your Home Assistant instance</value>
+  </data>
+  <data name="Setup_ServerUrlBox.Header" xml:space="preserve">
+    <value>Server URL</value>
+  </data>
+  <data name="Setup_ServerUrlBox.PlaceholderText" xml:space="preserve">
+    <value>http://homeassistant.local:8123</value>
+  </data>
+  <data name="Setup_ConnectButton.Content" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="Setup_AuthBackButton.Content" xml:space="preserve">
+    <value>← Back</value>
+  </data>
+  <data name="Setup_AuthTitle.Text" xml:space="preserve">
+    <value>Sign in to Home Assistant</value>
+  </data>
+  <data name="Setup_ProgressConnecting.Text" xml:space="preserve">
+    <value>Connecting...</value>
+  </data>
+
+  <!-- DashboardPage -->
+  <data name="Dashboard_Loading.Text" xml:space="preserve">
+    <value>Loading dashboard...</value>
+  </data>
+  <data name="Dashboard_RefreshButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Dashboard_BackButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Dashboard_ForwardButton.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+
+  <!-- SensorsPage -->
+  <data name="Sensors_Title.Text" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
+  <data name="Sensors_SearchBox.PlaceholderText" xml:space="preserve">
+    <value>Filter sensors by name or ID...</value>
+  </data>
+  <data name="Sensors_UpdateAllButton.Content" xml:space="preserve">
+    <value>Update All Now</value>
+  </data>
+  <data name="Sensors_EnableAllButton.Content" xml:space="preserve">
+    <value>Enable All</value>
+  </data>
+  <data name="Sensors_DisableAllButton.Content" xml:space="preserve">
+    <value>Disable All</value>
+  </data>
+
+  <!-- SettingsPage -->
+  <data name="Settings_Title.Text" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Settings_ConnectionSection.Text" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="Settings_ConnectionCard.Header" xml:space="preserve">
+    <value>Home Assistant Server</value>
+  </data>
+  <data name="Settings_ConnectionCard.Description" xml:space="preserve">
+    <value>Connected server, registered device name, and webhook status</value>
+  </data>
+  <data name="Settings_DisconnectButton.Content" xml:space="preserve">
+    <value>Disconnect and Reset</value>
+  </data>
+  <data name="Settings_GeneralSection.Text" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Settings_ThemeCard.Header" xml:space="preserve">
+    <value>App Theme</value>
+  </data>
+  <data name="Settings_ThemeCard.Description" xml:space="preserve">
+    <value>Choose how HA Windows appears across light and dark modes</value>
+  </data>
+  <data name="Settings_ThemeSystem.Content" xml:space="preserve">
+    <value>Use system setting</value>
+  </data>
+  <data name="Settings_ThemeLight.Content" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_ThemeDark.Content" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_MinimizeToTrayCard.Header" xml:space="preserve">
+    <value>Minimize to System Tray</value>
+  </data>
+  <data name="Settings_MinimizeToTrayCard.Description" xml:space="preserve">
+    <value>Keep sensors and notifications running in the tray when closing the window</value>
+  </data>
+  <data name="Settings_StartMinimizedCard.Header" xml:space="preserve">
+    <value>Start Minimized</value>
+  </data>
+  <data name="Settings_StartMinimizedCard.Description" xml:space="preserve">
+    <value>Start hidden in the system tray when already signed in</value>
+  </data>
+  <data name="Settings_StartOnBootCard.Header" xml:space="preserve">
+    <value>Launch on Windows Startup</value>
+  </data>
+  <data name="Settings_StartOnBootCard.Description" xml:space="preserve">
+    <value>Automatically start HA Windows when you sign in to Windows</value>
+  </data>
+  <data name="Settings_SensorsSection.Text" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
+  <data name="Settings_SensorIntervalCard.Header" xml:space="preserve">
+    <value>Sensor Update Interval</value>
+  </data>
+  <data name="Settings_SensorIntervalCard.Description" xml:space="preserve">
+    <value>How often enabled Windows sensors push updates to Home Assistant (seconds)</value>
+  </data>
+  <data name="Settings_ManageSensorsCard.Header" xml:space="preserve">
+    <value>Manage Sensors</value>
+  </data>
+  <data name="Settings_ManageSensorsCard.Description" xml:space="preserve">
+    <value>Enable, disable, and inspect live readings for all 24 Windows sensors</value>
+  </data>
+  <data name="Settings_ManageSensorsButton.Content" xml:space="preserve">
+    <value>Open Sensors</value>
+  </data>
+  <data name="Settings_LocationSection.Text" xml:space="preserve">
+    <value>Location</value>
+  </data>
+  <data name="Settings_LocationTrackingCard.Header" xml:space="preserve">
+    <value>Enable Location Tracking</value>
+  </data>
+  <data name="Settings_LocationTrackingCard.Description" xml:space="preserve">
+    <value>Periodically send Windows Geolocation updates to Home Assistant</value>
+  </data>
+  <data name="Settings_HomeWifiCard.Header" xml:space="preserve">
+    <value>Home Wi-Fi SSID</value>
+  </data>
+  <data name="Settings_HomeWifiCard.Description" xml:space="preserve">
+    <value>Use local server URL on this network and remote UI URL elsewhere</value>
+  </data>
+  <data name="Settings_HomeWifiBox.PlaceholderText" xml:space="preserve">
+    <value>MyHomeWiFi</value>
+  </data>
+  <data name="Settings_SendLocationCard.Header" xml:space="preserve">
+    <value>Manual Location Update</value>
+  </data>
+  <data name="Settings_SendLocationCard.Description" xml:space="preserve">
+    <value>Send your current GPS coordinates to Home Assistant immediately</value>
+  </data>
+  <data name="Settings_SendLocationButton.Content" xml:space="preserve">
+    <value>Send Location Now</value>
+  </data>
+  <data name="Settings_NotificationsSection.Text" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Settings_NotificationsCard.Header" xml:space="preserve">
+    <value>Enable Push Notifications</value>
+  </data>
+  <data name="Settings_NotificationsCard.Description" xml:space="preserve">
+    <value>Receive real-time Home Assistant alerts as Windows toast notifications</value>
+  </data>
+  <data name="Settings_TestNotificationCard.Header" xml:space="preserve">
+    <value>Test Notification</value>
+  </data>
+  <data name="Settings_TestNotificationCard.Description" xml:space="preserve">
+    <value>Verify Windows notification delivery for HA Windows</value>
+  </data>
+  <data name="Settings_TestNotificationButton.Content" xml:space="preserve">
+    <value>Send Test</value>
+  </data>
+  <data name="Settings_AboutSection.Text" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Settings_AboutCard.Description" xml:space="preserve">
+    <value>Home Assistant Companion for Windows</value>
+  </data>
+  <data name="Settings_GitHubLink.Content" xml:space="preserve">
+    <value>GitHub Repository</value>
+  </data>
+  <data name="Settings_PrivacyPolicyLink.Content" xml:space="preserve">
+    <value>Privacy Policy</value>
+  </data>
+  <data name="Error_RegistrationFailedTitle" xml:space="preserve">
+    <value>Device registration failed</value>
+  </data>
+  <data name="Error_RegistrationFailedMessage" xml:space="preserve">
+    <value>Could not register this PC with Home Assistant. Please sign in again.</value>
+  </data>
+  <data name="Error_BackgroundServicesTitle" xml:space="preserve">
+    <value>Background services error</value>
+  </data>
+  <data name="Error_RegistrationExpiredTitle" xml:space="preserve">
+    <value>Home Assistant registration expired</value>
+  </data>
+  <data name="Error_RegistrationExpiredMessage" xml:space="preserve">
+    <value>This device registration was removed from Home Assistant and could not be restored. Please reconnect.</value>
+  </data>
+  <data name="Error_ReRegistrationFailedTitle" xml:space="preserve">
+    <value>Re-registration failed</value>
+  </data>
+</root>

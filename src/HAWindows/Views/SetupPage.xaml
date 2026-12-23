@@ -18,24 +18,32 @@
             MaxWidth="500">
 
             <TextBlock
+                x:Uid="Setup_WelcomeTitle"
                 Text="Welcome to HA Windows"
                 Style="{StaticResource TitleTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level1"
                 HorizontalAlignment="Center" />
 
             <TextBlock
+                x:Uid="Setup_WelcomeSubtitle"
                 Text="Connect to your Home Assistant instance"
                 Style="{StaticResource SubtitleTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
                 HorizontalAlignment="Center"
-                Opacity="0.7" />
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
             <TextBox
                 x:Name="ServerUrlBox"
+                x:Uid="Setup_ServerUrlBox"
+                AutomationProperties.AutomationId="ServerUrlBox"
                 Header="Server URL"
                 PlaceholderText="http://homeassistant.local:8123"
                 KeyDown="ServerUrlBox_KeyDown" />
 
             <Button
                 x:Name="ConnectButton"
+                x:Uid="Setup_ConnectButton"
+                AutomationProperties.AutomationId="ConnectButton"
                 Content="Connect"
                 Style="{StaticResource AccentButtonStyle}"
                 HorizontalAlignment="Stretch"
@@ -43,6 +51,8 @@
 
             <InfoBar
                 x:Name="ErrorBar"
+                AutomationProperties.AutomationId="ErrorBar"
+                AutomationProperties.LiveSetting="Assertive"
                 IsOpen="False"
                 Severity="Error"
                 IsClosable="True" />
@@ -63,13 +73,16 @@
             <StackPanel Orientation="Horizontal" Spacing="8" Padding="12">
                 <Button
                     x:Name="AuthBackButton"
+                    x:Uid="Setup_AuthBackButton"
                     AutomationProperties.AutomationId="AuthBackButton"
                     AutomationProperties.Name="Back to server URL"
                     Content="← Back"
                     Click="BackButton_Click" />
                 <TextBlock
+                    x:Uid="Setup_AuthTitle"
                     Text="Sign in to Home Assistant"
                     Style="{StaticResource SubtitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level2"
                     VerticalAlignment="Center" />
             </StackPanel>
 
@@ -91,7 +104,9 @@
             <ProgressRing IsActive="True" Width="60" Height="60" />
             <TextBlock
                 x:Name="ProgressText"
+                x:Uid="Setup_ProgressConnecting"
                 Text="Connecting..."
+                AutomationProperties.LiveSetting="Polite"
                 Style="{StaticResource SubtitleTextBlockStyle}"
                 HorizontalAlignment="Center" />
         </StackPanel>
