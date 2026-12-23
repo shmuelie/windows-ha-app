@@ -1,16 +1,16 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace HAWindows.Services;
 
 /// <summary>
 /// HTTP client for Home Assistant REST API with automatic token management.
 /// </summary>
-public sealed class HaApiService : IDisposable
+public sealed partial class HaApiService : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
@@ -57,28 +57,28 @@ public sealed class HaApiService : IDisposable
         return request;
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
-    public async Task<T?> GetAsync<T>(string path) where T : class
+    public async Task<T?> GetAsync<T>(string path, JsonTypeInfo<T> responseTypeInfo) where T : class
     {
         using var response = await SendAuthenticatedWithRetryAsync(
             token => BuildRequest(HttpMethod.Get, $"{BaseUrl}{path}", token));
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<T>(json, AppJsonContext.Default.Options);
+        return JsonSerializer.Deserialize(json, responseTypeInfo);
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Types registered in AppJsonContext")]
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "JsonSerializerIsReflectionEnabledByDefault=true")]
-    public async Task<TResponse?> PostAsync<TRequest, TResponse>(string path, TRequest data)
+    public async Task<TResponse?> PostAsync<TRequest, TResponse>(
+        string path,
+        TRequest data,
+        JsonTypeInfo<TRequest> requestTypeInfo,
+        JsonTypeInfo<TResponse> responseTypeInfo)
         where TResponse : class
     {
-        var json = JsonSerializer.Serialize(data, AppJsonContext.Default.Options);
+        var json = JsonSerializer.Serialize(data, requestTypeInfo);
         using var response = await SendAuthenticatedWithRetryAsync(
             token => BuildRequest(HttpMethod.Post, $"{BaseUrl}{path}", token, json));
         response.EnsureSuccessStatusCode();
         var responseJson = await response.Content.ReadAsStringAsync();
-        return JsonSerializer.Deserialize<TResponse>(responseJson, AppJsonContext.Default.Options);
+        return JsonSerializer.Deserialize(responseJson, responseTypeInfo);
     }
 
     public async Task<HttpResponseMessage> PostRawAsync(string url, string json)

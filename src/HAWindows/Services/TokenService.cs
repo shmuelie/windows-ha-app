@@ -7,7 +7,7 @@ namespace HAWindows.Services;
 /// <summary>
 /// Manages OAuth2 tokens: storage, refresh, and revocation.
 /// </summary>
-public sealed class TokenService : IDisposable
+public sealed partial class TokenService : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly HttpClient _httpClient;

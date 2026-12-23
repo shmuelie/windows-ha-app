@@ -11,10 +11,15 @@ public partial class SensorViewModel : ObservableObject
     public string Name { get; init; } = "";
 
     [ObservableProperty]
-    private bool _isEnabled;
+    public partial bool IsEnabled { get; set; }
 
     [ObservableProperty]
-    private string _currentState = "...";
+    public partial string CurrentState { get; set; }
+
+    public SensorViewModel()
+    {
+        CurrentState = "...";
+    }
 }
 
 public sealed partial class SensorsPage : Page
