@@ -1,125 +1,184 @@
 {
+  "$schema": "./listing.schema.json",
   "schemaVersion": 1,
-  "productId": "9N36V4TCWQ7S",
-  "packageIdentityName": "56889Shmuelie.HomeAssistantAppforWindows",
-  "publisherDisplayName": "Shmuelie",
-  "language": "en-US",
-  "title": "Home Assistant App for Windows",
-  "shortTitle": "HA Windows",
-  "shortDescription": "Native Windows 11 companion app for Home Assistant with embedded dashboard, 24 Windows device sensors, real-time WebSocket push notifications, and opt-in GPS location tracking.",
-  "description": "Home Assistant App for Windows is an open-source, native WinUI 3 companion application for your Home Assistant smart home.\n\nConnect directly to your self-hosted Home Assistant server (or Home Assistant Cloud / Nabu Casa remote URL) using OAuth2 and bring the full companion experience to Windows 10 and Windows 11.\n\nEMBEDDED DASHBOARD\nBrowse and control your Home Assistant dashboards in a native Fluent window powered by Microsoft Edge WebView2, with external app authentication, back/forward navigation, and automatic URL fallback between local, remote UI, and cloudhook endpoints.\n\n24 WINDOWS DEVICE, SYSTEM & PRIVACY SENSORS\nExpose your PC's status to Home Assistant automations with individually toggleable sensors:\n- Power & Battery: battery level, charging state, charge rate, power save mode, AC/battery power source\n- Hardware & System: CPU usage, processor details, memory usage, storage free space, uptime, process count, current user\n- Connectivity & Peripherals: network type, Wi-Fi SSID & signal strength, IP address, Bluetooth radio state, display count/resolution, audio output device & volume\n- Activity & Privacy: active foreground window, screen lock state, Windows light/dark theme, and microphone/camera in-use binary sensors (reads Windows CapabilityAccessManager state only; never records audio or video)\n\nREAL-TIME PUSH NOTIFICATIONS\nReceive instant Home Assistant alerts as native Windows toast notifications over WebSocket with no third-party cloud push relay required. Supports actionable buttons, image attachments, grouping, tagging, clearing, click-to-navigate URLs, and device commands (screen on, workstation lock, force sensor update).\n\nSYSTEM TRAY & STARTUP INTEGRATION\nMinimize to the Windows system tray to keep sensors and notifications active quietly in the background, optionally launch on Windows sign-in, and deep-link dashboards via the hawindows:// protocol.\n\nPRIVACY FIRST\nZero developer or third-party telemetry, analytics, or crash uploads. All communication happens strictly between your Windows PC and your configured Home Assistant server. OAuth2 tokens and webhook credentials are encrypted at rest with Windows DPAPI.",
-  "features": [
-    "Native WinUI 3 & Fluent Windows 11 interface packaged as self-contained Native AOT MSIX for x64 and ARM64",
-    "Full embedded Home Assistant dashboard via WebView2 with OAuth2 authentication and externalApp bridge",
-    "24 individually toggleable Windows device, hardware, network, audio, display, activity, and privacy sensors",
-    "Real-time WebSocket push notifications with Windows toast action buttons, images, tags, and device commands",
-    "Optional Windows Geolocation GPS tracking for Home Assistant zone automations (disabled by default)",
-    "System tray background mode, single-instance activation, optional startup task, and hawindows:// deep links",
-    "Automatic webhook URL fallback across cloudhook, remote UI, and local server endpoints",
-    "Zero telemetry and DPAPI CurrentUser encryption at rest for OAuth2 tokens and webhook secrets"
-  ],
-  "searchTerms": [
-    "Home Assistant",
-    "Smart Home",
-    "Home Automation",
-    "Companion App",
-    "IoT",
-    "Sensors",
-    "Notifications"
-  ],
-  "category": "Utilities & tools",
-  "subcategory": "Home automation",
-  "privacyPolicyUrl": "https://shmuelie.github.io/windows-ha-app/privacy.html",
-  "privacyPolicyTextPath": "store/privacy-policy.txt",
-  "supportUrl": "https://github.com/shmuelie/windows-ha-app/issues",
-  "websiteUrl": "https://shmuelie.github.io/windows-ha-app/",
-  "licenseTermsUrl": "https://github.com/shmuelie/windows-ha-app/blob/main/LICENSE",
-  "copyrightAndTrademarkInfo": "Copyright (c) Shmuelie. Open source under the MIT License.",
-  "releaseNotesPath": "store/release-notes/v1.0.0.txt",
-  "notesForCertification": "This app is a companion client for a user's self-hosted Home Assistant server (https://www.home-assistant.io/). During Setup, enter any reachable Home Assistant URL (for example a local instance at http://homeassistant.local:8123 or a demo/test instance) and sign in via Home Assistant's standard OAuth2 flow. No developer-hosted account is required. All capabilities (runFullTrust, privateNetworkClientServer, location, bluetooth) support local-network server connectivity and user-toggleable Windows device sensors.",
-  "capabilityJustifications": {
-    "runFullTrust": "Required for a WinUI 3 desktop application to run system-tray background integration, read Win32/COM/Registry hardware and privacy sensors (CPU, memory, displays, audio endpoint volume, foreground window, workstation lock state, CapabilityAccessManager mic/camera status), and encrypt stored OAuth2 tokens with Windows DPAPI.",
-    "privateNetworkClientServer": "Required to connect directly to a user's self-hosted Home Assistant server running on their local home or LAN network (such as http://homeassistant.local:8123 or RFC 1918 IP addresses) over HTTP/HTTPS and WebSocket.",
-    "location": "Required only when the user explicitly opts in to GPS location tracking in Settings so the app can report device coordinates via Windows.Devices.Geolocation to the user's own Home Assistant instance for zone automations. Disabled by default.",
-    "bluetooth": "Required to query the Windows Bluetooth radio power state (Windows.Devices.Radios) for the user-toggleable Bluetooth sensor reported to Home Assistant. The app does not pair or exchange data with Bluetooth devices."
+  "product": {
+    "storeProductId": "9N36V4TCWQ7S",
+    "packageIdentityName": "56889Shmuelie.HomeAssistantAppforWindows",
+    "publisher": "CN=B6D01DFD-4799-4299-9BB8-DC2EB384E18C",
+    "publisherDisplayName": "Shmuelie",
+    "phonePublisherId": "B6D01DFD-4799-4299-9BB8-DC2EB384E18C",
+    "manifestDisplayName": "Home Assistant App for Windows",
+    "executionAlias": "hawindows.exe",
+    "targetDeviceFamily": "Windows.Desktop",
+    "minOsVersion": "10.0.19041.0",
+    "architectures": [
+      "x64",
+      "ARM64"
+    ]
   },
-  "ageRating": {
-    "category": "Utility / Productivity",
-    "hasUserInteraction": false,
-    "sharesPersonalInfo": false,
-    "sharesLocation": true,
-    "hasDigitalPurchases": false,
-    "notes": "Location sharing is strictly opt-in (disabled by default) and transmitted only to the user's own self-hosted Home Assistant server, never to the developer or third parties."
+  "properties": {
+    "applicationCategory": "UtilitiesAndTools_HomeAutomation",
+    "primaryCategory": "Utilities & tools",
+    "subcategory": "Home automation",
+    "pricing": {
+      "tier": "Free",
+      "freeTrial": false
+    },
+    "websiteUrl": "https://shmuelie.github.io/windows-ha-app/",
+    "supportUrl": "https://github.com/shmuelie/windows-ha-app/issues",
+    "privacyPolicyUrl": "https://shmuelie.github.io/windows-ha-app/privacy.html",
+    "privacyPolicyFile": "store/privacy-policy.txt",
+    "collectsPersonalInformation": false,
+    "capabilities": [
+      "internetClient",
+      "privateNetworkClientServer",
+      "runFullTrust",
+      "location",
+      "bluetooth"
+    ],
+    "appExtensions": [
+      {
+        "category": "windows.protocol",
+        "value": "hawindows"
+      },
+      {
+        "category": "windows.startupTask",
+        "value": "HAWindowsStartup"
+      },
+      {
+        "category": "windows.appExecutionAlias",
+        "value": "hawindows.exe"
+      }
+    ]
   },
-  "assets": {
-    "Icon": {
-      "path": "store/assets/Icon.png",
-      "width": 300,
-      "height": 300,
-      "imageType": "BoxArt"
-    },
-    "StoreLogoSquare": {
-      "path": "store/assets/StoreLogoSquare.png",
-      "width": 1080,
-      "height": 1080,
-      "imageType": "SquareTile1080x1080"
-    },
-    "StoreLogo9x16": {
-      "path": "store/assets/StoreLogo9x16.png",
-      "width": 1440,
-      "height": 2160,
-      "imageType": "PosterArt"
-    },
-    "PromotionalArt16x9": {
-      "path": "store/assets/PromotionalArt16x9.png",
-      "width": 1920,
-      "height": 1080,
-      "imageType": "PromotionalArt16x9"
-    },
-    "BoxArt": {
-      "path": "store/assets/BoxArt.png",
-      "width": 358,
-      "height": 358,
-      "imageType": "PromotionalSquare358x358"
-    },
-    "FeatureBanner": {
-      "path": "store/assets/FeatureBanner.png",
-      "width": 1000,
-      "height": 800,
-      "imageType": "FeatureArt"
-    },
-    "CompactBanner": {
-      "path": "store/assets/CompactBanner.png",
-      "width": 414,
-      "height": 180,
-      "imageType": "PromotionalWide414x180"
+  "notesForCertification": "Home Assistant App for Windows (HA Windows) is an open-source native WinUI 3 companion client for a user's self-hosted Home Assistant server (https://www.home-assistant.io/). No developer-hosted account or cloud relay is required.\n\nCapability justifications:\n- runFullTrust: Required for a WinUI 3 desktop app to provide system-tray background integration, read Win32/COM/Registry hardware and privacy sensors (CPU, memory, displays, audio endpoint volume, active foreground window, workstation lock state, and Windows CapabilityAccessManager microphone/camera in-use status without ever recording audio or video), and encrypt stored OAuth2 tokens and webhook credentials at rest with Windows DPAPI (CurrentUser).\n- privateNetworkClientServer: Required to connect directly to a user's self-hosted Home Assistant server running on their local home or LAN network (such as http://homeassistant.local:8123 or RFC 1918 IP addresses) over HTTP/HTTPS and WebSocket.\n- location: Strictly opt-in (disabled by default). Used only when the user enables GPS location tracking in Settings to report device coordinates via Windows.Devices.Geolocation exclusively to their own Home Assistant instance for zone automations.\n- bluetooth: Required to query the Windows Bluetooth radio power state (Windows.Devices.Radios) for the user-toggleable Bluetooth sensor. The app does not pair or exchange data with Bluetooth devices.\n\nHow to test:\n1. Launch Home Assistant App for Windows from Start or run \"hawindows.exe\".\n2. On the Setup page, enter any reachable Home Assistant server URL (for example a local instance at http://homeassistant.local:8123 or a demo/test server) and click Connect.\n3. Sign in using Home Assistant's standard OAuth2 web flow; the app registers as a mobile_app device and loads the embedded Dashboard.\n4. Open Sensors in the left NavigationView to inspect live Windows sensor readings, search/filter sensors, and toggle individual sensors on or off.\n5. Open Settings to configure Fluent light/dark theme, system tray minimization, startup task, sensor update interval, opt-in GPS tracking, and test Windows toast notifications.",
+  "listings": {
+    "en-US": {
+      "title": "Home Assistant App for Windows",
+      "shortTitle": "HA Windows",
+      "sortTitle": "Home Assistant App for Windows",
+      "shortDescription": "Native Windows 11 companion app for Home Assistant with embedded dashboard, 24 Windows device sensors, real-time WebSocket push notifications, and opt-in GPS location tracking.",
+      "description": "Home Assistant App for Windows is an open-source, native WinUI 3 companion application for your Home Assistant smart home.\n\nConnect directly to your self-hosted Home Assistant server (or Home Assistant Cloud / Nabu Casa remote URL) using OAuth2 and bring the full companion experience to Windows 10 and Windows 11.\n\nEMBEDDED DASHBOARD\nBrowse and control your Home Assistant dashboards in a native Fluent window powered by Microsoft Edge WebView2, with external app authentication, back/forward navigation, and automatic URL fallback between local, remote UI, and cloudhook endpoints.\n\n24 WINDOWS DEVICE, SYSTEM & PRIVACY SENSORS\nExpose your PC's status to Home Assistant automations with individually toggleable sensors:\n- Power & Battery: battery level, charging state, charge rate, power save mode, AC/battery power source\n- Hardware & System: CPU usage, processor details, memory usage, storage free space, uptime, process count, current user\n- Connectivity & Peripherals: network type, Wi-Fi SSID & signal strength, IP address, Bluetooth radio state, display count/resolution, audio output device & volume\n- Activity & Privacy: active foreground window, screen lock state, Windows light/dark theme, and microphone/camera in-use binary sensors (reads Windows CapabilityAccessManager state only; never records audio or video)\n\nREAL-TIME PUSH NOTIFICATIONS\nReceive instant Home Assistant alerts as native Windows toast notifications over WebSocket with no third-party cloud push relay required. Supports actionable buttons, image attachments, grouping, tagging, clearing, click-to-navigate URLs, and device commands (screen on, workstation lock, force sensor update).\n\nSYSTEM TRAY & STARTUP INTEGRATION\nMinimize to the Windows system tray to keep sensors and notifications active quietly in the background, optionally launch on Windows sign-in, and deep-link dashboards via the hawindows:// protocol.\n\nPRIVACY FIRST\nZero developer or third-party telemetry, analytics, or crash uploads. All communication happens strictly between your Windows PC and your configured Home Assistant server. OAuth2 tokens and webhook credentials are encrypted at rest with Windows DPAPI.",
+      "features": [
+        "Native WinUI 3 & Fluent Windows 11 interface packaged as self-contained Native AOT MSIX for x64 and ARM64",
+        "Full embedded Home Assistant dashboard via WebView2 with OAuth2 authentication and externalApp bridge",
+        "24 individually toggleable Windows device, hardware, network, audio, display, activity, and privacy sensors",
+        "Real-time WebSocket push notifications with Windows toast action buttons, images, tags, and device commands",
+        "Optional Windows Geolocation GPS tracking for Home Assistant zone automations (disabled by default)",
+        "System tray background mode, single-instance activation, optional startup task, and hawindows:// deep links",
+        "Automatic webhook URL fallback across cloudhook, remote UI, and local server endpoints",
+        "Zero telemetry and DPAPI CurrentUser encryption at rest for OAuth2 tokens and webhook secrets"
+      ],
+      "keywords": [
+        "Home Assistant",
+        "Smart Home",
+        "Home Automation",
+        "Companion App",
+        "IoT",
+        "Sensors",
+        "Notifications"
+      ],
+      "copyrightAndTrademarkInfo": "Copyright (c) Shmueli Englard. Licensed under the MIT License.",
+      "licenseTerms": "",
+      "minimumHardware": [
+        "Windows 10 version 2004 (build 19041) or later on x64 or ARM64",
+        "Reachable Home Assistant server on your local network or remote URL"
+      ],
+      "recommendedHardware": [
+        "Windows 11 on x64 or ARM64",
+        "Microsoft Edge WebView2 Runtime (preinstalled on Windows 11)"
+      ],
+      "images": [
+        {
+          "file": "store/assets/store-logo-300x300.png",
+          "imageType": "Icon",
+          "description": "Home Assistant App for Windows 1:1 Store app icon"
+        },
+        {
+          "file": "store/assets/poster-art-1440x2160.png",
+          "imageType": "StoreLogo9x16",
+          "description": "Home Assistant App for Windows 2:3 Store poster art"
+        },
+        {
+          "file": "store/assets/box-art-1080x1080.png",
+          "imageType": "StoreLogoSquare",
+          "description": "Home Assistant App for Windows 1:1 Store box art"
+        },
+        {
+          "file": "store/assets/super-hero-1920x1080.png",
+          "imageType": "PromotionalArt16x9",
+          "description": "Home Assistant App for Windows 16:9 super hero promotional art"
+        },
+        {
+          "file": "store/assets/square-icon-358x358.png",
+          "imageType": "SquareIcon358X358",
+          "description": "Home Assistant App for Windows 358x358 square promotional icon"
+        },
+        {
+          "file": "store/assets/background-1000x800.png",
+          "imageType": "BackgroundImage1000X800",
+          "description": "Home Assistant App for Windows 1000x800 background artwork"
+        },
+        {
+          "file": "store/assets/promotional-414x180.png",
+          "imageType": "PromotionalArtwork414X180",
+          "description": "Home Assistant App for Windows 414x180 compact promotional banner"
+        },
+        {
+          "file": "store/screenshots/01-dashboard.png",
+          "imageType": "Screenshot",
+          "description": "Embedded Home Assistant dashboard in a native Fluent dark-mode Windows 11 window."
+        },
+        {
+          "file": "store/screenshots/02-dashboard-light.png",
+          "imageType": "Screenshot",
+          "description": "Embedded Home Assistant dashboard adapting cleanly to Windows 11 Fluent light mode."
+        },
+        {
+          "file": "store/screenshots/03-sensors.png",
+          "imageType": "Screenshot",
+          "description": "Live readings and individual toggles for 24 Windows device, hardware, network, and audio sensors."
+        },
+        {
+          "file": "store/screenshots/04-sensors-privacy-filter.png",
+          "imageType": "Screenshot",
+          "description": "Instant sensor search filtering for privacy and activity sensors including microphone and camera in-use status."
+        },
+        {
+          "file": "store/screenshots/05-notifications.png",
+          "imageType": "Screenshot",
+          "description": "Real-time actionable Windows toast notifications delivered directly over Home Assistant WebSocket."
+        },
+        {
+          "file": "store/screenshots/06-system-tray.png",
+          "imageType": "Screenshot",
+          "description": "System tray background mode with quick actions to restore the dashboard, open settings, or exit."
+        },
+        {
+          "file": "store/screenshots/07-settings-connection.png",
+          "imageType": "Screenshot",
+          "description": "Fluent Settings page showing server connection details, app theme, tray behavior, and Windows startup controls."
+        },
+        {
+          "file": "store/screenshots/08-settings-location-notifications.png",
+          "imageType": "Screenshot",
+          "description": "Configure sensor update intervals, opt-in GPS tracking with Home Wi-Fi detection, push notifications, and About links."
+        },
+        {
+          "file": "store/screenshots/09-setup-connect.png",
+          "imageType": "Screenshot",
+          "description": "Guided Setup page for connecting to a local or remote Home Assistant server using OAuth2."
+        }
+      ],
+      "trailers": [
+        {
+          "title": "Home Assistant App for Windows Overview",
+          "videoFile": "store/trailers/01-ha-windows-overview.mp4",
+          "thumbnailFile": "store/trailers/01-ha-windows-overview-thumbnail.png",
+          "thumbnailDescription": "Overview trailer showcasing the embedded Home Assistant dashboard, 24 Windows sensors, WebSocket toast notifications, and Fluent settings.",
+          "closedCaptionsFile": "store/trailers/01-ha-windows-overview.en-US.vtt"
+        }
+      ]
     }
-  },
-  "screenshots": [
-    {
-      "path": "store/screenshots/01-dashboard.png",
-      "caption": "Control your smart home with the embedded Home Assistant dashboard in a native Fluent Windows 11 window.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/02-sensors.png",
-      "caption": "Enable and monitor 24 Windows device, hardware, network, audio, display, and privacy sensors.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/03-notifications.png",
-      "caption": "Receive real-time actionable Windows toast notifications over WebSocket and stay tucked in the system tray.",
-      "width": 1920,
-      "height": 1080
-    },
-    {
-      "path": "store/screenshots/04-settings.png",
-      "caption": "Configure theme, startup behavior, sensor update intervals, opt-in location tracking, and encrypted server credentials.",
-      "width": 1920,
-      "height": 1080
-    }
-  ],
-  "trailers": []
+  }
 }

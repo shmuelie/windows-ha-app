@@ -126,6 +126,18 @@ try {
         $fs.Dispose()
     }
 
+    # Verify assembled .msixupload contains exactly 1 .msixbundle and 2 .appxsym entries
+    $verifyZip = [System.IO.Compression.ZipFile]::OpenRead($uploadPath)
+    try {
+        $bundleEntries = @($verifyZip.Entries | Where-Object { $_.FullName -like '*.msixbundle' })
+        $symEntries = @($verifyZip.Entries | Where-Object { $_.FullName -like '*.appxsym' })
+        if ($bundleEntries.Count -ne 1 -or $symEntries.Count -ne 2 -or $verifyZip.Entries.Count -ne 3) {
+            throw "Unexpected .msixupload contents: expected 1 .msixbundle + 2 .appxsym (total 3), got bundle=$($bundleEntries.Count), appxsym=$($symEntries.Count), total=$($verifyZip.Entries.Count)."
+        }
+    } finally {
+        $verifyZip.Dispose()
+    }
+
     # Also copy standalone per-arch .msix into OutputDir for GitHub Release convenience
     Copy-Item -LiteralPath $x64Msix -Destination (Join-Path $outFull $x64Name) -Force
     Copy-Item -LiteralPath $arm64Msix -Destination (Join-Path $outFull $arm64Name) -Force
