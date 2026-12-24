@@ -1,0 +1,10 @@
+Initial Microsoft Store release of Home Assistant App for Windows (v1.0.0).
+
+Highlights:
+- Native WinUI 3 companion app for Windows 10 and Windows 11 (x64 and ARM64) packaged as a self-contained Native AOT MSIX.
+- Embedded Home Assistant dashboard via Microsoft Edge WebView2 with native OAuth2 sign-in and automatic local, remote UI, and cloudhook URL fallback.
+- 24 individually toggleable Windows device, system, network, audio, display, activity, and privacy sensors (including microphone and camera in-use status).
+- Real-time WebSocket push notifications as native Windows toasts with action buttons, inline images, tags/groups, click-to-navigate, and device commands.
+- Optional Windows Geolocation GPS tracking for zone automations (disabled by default).
+- System tray background mode, single-instance activation, optional Windows startup task, light/dark Fluent theming, and hawindows:// protocol support.
+- Privacy-first design with zero telemetry and Windows DPAPI encryption at rest for OAuth2 tokens and webhook credentials.

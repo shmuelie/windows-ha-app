@@ -1,0 +1,298 @@
+name: Release & Store Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 1.0.0) for dry-run packaging'
+        required: false
+        type: string
+      full_listing_bundle:
+        description: 'Force a full baseline Store submission bundle instead of delta-only'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.parity.outputs.version }}
+      release_notes_path: ${{ steps.parity.outputs.release_notes_path }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enforce 3-way version parity and release notes contract
+        id: parity
+        shell: pwsh
+        run: |
+          [xml]$csproj = Get-Content -LiteralPath src\HAWindows\HAWindows.csproj -Raw
+          $csprojVer = $csproj.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+
+          [xml]$manifest = Get-Content -LiteralPath src\HAWindows\Package.appxmanifest -Raw
+          $ns = New-Object System.Xml.XmlNamespaceManager($manifest.NameTable)
+          $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+          $manifestVer = $manifest.SelectSingleNode('/m:Package/m:Identity', $ns).GetAttribute('Version').Trim()
+
+          if ('${{ github.event_name }}' -eq 'push') {
+            $tagName = '${{ github.ref_name }}'
+            if ($tagName -notmatch '^v(\d+\.\d+\.\d+)$') {
+              throw "Release tag '$tagName' must match vX.Y.Z (3-part SemVer)."
+            }
+            $expectedVer = $Matches[1]
+          } elseif ('${{ inputs.version }}') {
+            $expectedVer = '${{ inputs.version }}'.TrimStart('v')
+          } else {
+            $expectedVer = $csprojVer
+          }
+
+          if ($csprojVer -cne $expectedVer) {
+            throw "Version parity mismatch: tag/input='$expectedVer' vs HAWindows.csproj <Version>='$csprojVer'."
+          }
+          $expectedManifestVer = "$expectedVer.0"
+          if ($manifestVer -cne $expectedManifestVer) {
+            throw "Version parity mismatch: expected Package.appxmanifest Version='$expectedManifestVer', got '$manifestVer'."
+          }
+
+          $notesPath = "store/release-notes/v$expectedVer.txt"
+          if (-not (Test-Path -LiteralPath $notesPath)) {
+            throw "Missing plain-text Store release notes: $notesPath"
+          }
+          $notesText = ((Get-Content -LiteralPath $notesPath -Raw) -replace "`r`n", "`n").Trim()
+          if ($notesText.Length -eq 0 -or $notesText.Length -gt 1500) {
+            throw "Release notes $notesPath must be 1..1,500 characters (got $($notesText.Length))."
+          }
+
+          Write-Host "3-way version parity passed: v$expectedVer == csproj($csprojVer) == manifest($manifestVer), notes=$($notesText.Length) chars"
+          "version=$expectedVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "release_notes_path=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Validate Store listing and bundler self-tests (PS 7 & PS 5.1)
+        shell: pwsh
+        run: |
+          $notes = '${{ steps.parity.outputs.release_notes_path }}'
+          & scripts\Test-StoreListing.ps1 -ReleaseNotesPath $notes
+          & scripts\Test-StoreListing.ps1 -SelfTest
+          & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Test-StoreListing.ps1 -ReleaseNotesPath $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  build:
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        platform: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Add VS Installer to PATH for Native AOT
+        shell: pwsh
+        run: echo "C:\Program Files (x86)\Microsoft Visual Studio\Installer" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Ensure ARM64 MSVC build tools for Native AOT
+        if: matrix.platform == 'arm64'
+        shell: pwsh
+        run: |
+          $vsPath = & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $arm64Link = Get-ChildItem (Join-Path $vsPath 'VC\Tools\MSVC') -Filter link.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like '*\Hostx64\arm64\link.exe' } |
+            Select-Object -First 1
+          if (-not $arm64Link) {
+            Write-Host 'Installing Microsoft.VisualStudio.Component.VC.Tools.ARM64...'
+            & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "$vsPath" --add Microsoft.VisualStudio.Component.VC.Tools.ARM64 --quiet --norestart --nocache
+            if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) {
+              throw "vs_installer failed installing VC.Tools.ARM64 with exit code $LASTEXITCODE"
+            }
+          }
+
+      - name: Restore & Test (x64)
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          dotnet restore HAWindows.slnx
+          msbuild tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 -p:Configuration=Release -verbosity:minimal
+          dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -c Release -p:Platform=x64 --no-build --verbosity normal
+
+      - name: Publish Self-Contained Native AOT MSIX
+        shell: pwsh
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}\nuget
+          TEMP: ${{ runner.temp }}\tmp
+          TMP: ${{ runner.temp }}\tmp
+        run: |
+          New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
+          dotnet restore src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }}
+          msbuild src\HAWindows\HAWindows.csproj -p:Platform=${{ matrix.platform }} -p:Configuration=Release -p:RuntimeIdentifier=win-${{ matrix.platform }} -p:SelfContained=true -p:WindowsAppSDKSelfContained=true -p:ContinuousIntegrationBuild=true -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never -p:AppxPackageSigningEnabled=false -p:UapAppxPackageBuildMode=SideloadOnly -verbosity:minimal
+
+      - name: Stage and Verify Native AOT MSIX + Publish PDB
+        shell: pwsh
+        run: |
+          $ver = '${{ needs.validate.outputs.version }}'
+          $arch = '${{ matrix.platform }}'
+          $msix = Get-ChildItem src\HAWindows\AppPackages -Filter *.msix -Recurse | Select-Object -First 1
+          if (-not $msix) { throw "No .msix produced for $arch" }
+
+          $pdb = Get-ChildItem "src\HAWindows\bin\$arch\Release" -Filter HAWindows.pdb -Recurse |
+            Where-Object { $_.FullName -like '*\native\HAWindows.pdb' } |
+            Select-Object -First 1
+          if (-not $pdb) {
+            $pdb = Get-ChildItem "src\HAWindows\bin\$arch\Release" -Filter HAWindows.pdb -Recurse |
+              Sort-Object Length -Descending |
+              Select-Object -First 1
+          }
+          if (-not $pdb) { throw "Native AOT publish PDB (HAWindows.pdb) not found for $arch" }
+
+          & scripts\Verify-Msix.ps1 -MsixPath $msix.FullName -ExpectedArch $arch -PdbPath $pdb.FullName -ExpectNativeAot -ExpectSelfContained
+
+          $outDir = "artifacts\$arch"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          Copy-Item -LiteralPath $msix.FullName -Destination (Join-Path $outDir "HAWindows_${ver}.0_${arch}.msix") -Force
+          Copy-Item -LiteralPath $pdb.FullName -Destination (Join-Path $outDir 'HAWindows.pdb') -Force
+
+      - name: Upload per-arch MSIX and publish PDB
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.platform }}
+          path: artifacts/${{ matrix.platform }}/*
+          retention-days: 7
+          if-no-files-found: error
+
+  package-and-release:
+    needs: [validate, build]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download x64 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-x64
+          path: staging/x64
+
+      - name: Download arm64 build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-arm64
+          path: staging/arm64
+
+      - name: Pack dual-arch .msixbundle, .appxsym, and .msixupload
+        shell: pwsh
+        run: |
+          $ver = '${{ needs.validate.outputs.version }}'
+          & scripts\New-MsixUpload.ps1 `
+            -Version $ver `
+            -X64MsixPath "staging\x64\HAWindows_${ver}.0_x64.msix" `
+            -Arm64MsixPath "staging\arm64\HAWindows_${ver}.0_arm64.msix" `
+            -X64PdbPath 'staging\x64\HAWindows.pdb' `
+            -Arm64PdbPath 'staging\arm64\HAWindows.pdb' `
+            -OutputDir 'release-assets'
+
+      - name: Build Store submission bundle (delta from prior stable release if available)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = '${{ needs.validate.outputs.version }}'
+          $forceFull = '${{ inputs.full_listing_bundle }}' -eq 'true'
+          $prevZip = ''
+
+          if (-not $forceFull) {
+            try {
+              $releases = gh release list --limit 30 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
+              $currentSemVer = [version]$ver
+              $prior = $releases |
+                Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v(\d+\.\d+\.\d+)$' } |
+                ForEach-Object { [pscustomobject]@{ Tag = $_.tagName; Ver = [version]$Matches[1] } } |
+                Where-Object { $_.Ver -lt $currentSemVer } |
+                Sort-Object Ver -Descending |
+                Select-Object -First 1
+
+              if ($prior) {
+                $prevDir = Join-Path $env:RUNNER_TEMP 'prev-store-listing'
+                New-Item -ItemType Directory -Path $prevDir -Force | Out-Null
+                gh release download $prior.Tag --pattern '*_store-listing.zip' --dir $prevDir 2>$null
+                $found = Get-ChildItem $prevDir -Filter '*_store-listing.zip' | Select-Object -First 1
+                if ($found) {
+                  $prevZip = $found.FullName
+                  Write-Host "Using prior stable Store listing baseline from $($prior.Tag): $prevZip"
+                }
+              }
+            } catch {
+              Write-Warning "Could not fetch prior Store listing baseline; building full bundle: $($_.Exception.Message)"
+            }
+          }
+
+          $bundleArgs = @{ Version = $ver; OutputDir = 'release-assets' }
+          if ($forceFull -or -not $prevZip) {
+            $bundleArgs.Full = $true
+          } else {
+            $bundleArgs.PreviousStatePath = $prevZip
+          }
+          & scripts\Build-StoreSubmissionBundle.ps1 @bundleArgs
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem 'release-assets' -File | Sort-Object Name -CaseSensitive
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($f.Name)"
+          }
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path 'release-assets').Path 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"), $utf8NoBom)
+          Get-Content 'release-assets\SHA256SUMS.txt'
+
+      - name: Attest SLSA build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-assets/*.msixupload
+            release-assets/*.msixbundle
+            release-assets/*.msix
+            release-assets/*_store-listing.zip
+            release-assets/SHA256SUMS.txt
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HAWindows-release-v${{ needs.validate.outputs.version }}
+          path: release-assets/*
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $notes = '${{ needs.validate.outputs.release_notes_path }}'
+          $assets = @(Get-ChildItem 'release-assets' -File | ForEach-Object { $_.FullName })
+          gh release create $tag @assets --title "Home Assistant App for Windows $tag" --notes-file $notes

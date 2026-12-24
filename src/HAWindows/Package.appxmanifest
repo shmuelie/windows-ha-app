@@ -3,19 +3,21 @@
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  IgnorableNamespaces="uap uap5 uap17 rescap desktop">
+  IgnorableNamespaces="uap uap5 uap10 uap17 rescap desktop">
 
   <Identity
-    Name="HAWindows"
-    Publisher="CN=HAWindows"
-    Version="1.0.0.0" />
+    Name="56889Shmuelie.HomeAssistantAppforWindows"
+    Publisher="CN=B6D01DFD-4799-4299-9BB8-DC2EB384E18C"
+    Version="1.0.0.0"
+    ProcessorArchitecture="neutral" />
 
   <Properties>
-    <DisplayName>HA Windows</DisplayName>
-    <PublisherDisplayName>shmuelie</PublisherDisplayName>
+    <DisplayName>Home Assistant App for Windows</DisplayName>
+    <PublisherDisplayName>Shmuelie</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <uap17:UpdateWhileInUse>defer</uap17:UpdateWhileInUse>
   </Properties>
@@ -31,9 +33,11 @@
   <Applications>
     <Application Id="App"
       Executable="$targetnametoken$.exe"
-      EntryPoint="$targetentrypoint$">
+      EntryPoint="$targetentrypoint$"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="packagedClassicApp">
       <uap:VisualElements
-        DisplayName="HA Windows"
+        DisplayName="Home Assistant App for Windows"
         Description="Home Assistant Companion for Windows"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -45,13 +49,13 @@
       <Extensions>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="hawindows">
-            <uap:DisplayName>HA Windows Protocol</uap:DisplayName>
+            <uap:DisplayName>Home Assistant App for Windows Protocol</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
-        <desktop:Extension Category="windows.startupTask" Executable="HAWindows.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="HAWindowsStartup" Enabled="false" DisplayName="HA Windows" />
+        <desktop:Extension Category="windows.startupTask">
+          <desktop:StartupTask TaskId="HAWindowsStartup" Enabled="false" DisplayName="Home Assistant App for Windows" />
         </desktop:Extension>
-        <uap5:Extension Category="windows.appExecutionAlias" Executable="HAWindows.exe" EntryPoint="Windows.FullTrustApplication">
+        <uap5:Extension Category="windows.appExecutionAlias">
           <uap5:AppExecutionAlias>
             <uap5:ExecutionAlias Alias="hawindows.exe" />
           </uap5:AppExecutionAlias>
