@@ -47,7 +47,7 @@ jobs:
           & scripts\New-StoreReleaseNotes.ps1 -SelfTest
           & scripts\Test-StoreListing.ps1
           & scripts\Test-StoreListing.ps1 -SelfTest
-          $ps5Out = (& scripts\Build-StoreSubmissionBundle.ps1 -SelfTest) -join "`n"
+          $ps5Out = & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest 6>&1 | Out-String
           Write-Host $ps5Out
           $h5 = ([regex]::Match($ps5Out, 'SHA256=([0-9a-f]+)')).Groups[1].Value
           if ($h5 -cne $env:PS7_STATE_SHA256) {

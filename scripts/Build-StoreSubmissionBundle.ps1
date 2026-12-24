@@ -921,7 +921,7 @@ function Invoke-SelfTest {
             throw "SelfTest -Full override failed: Mode=$($b6.Mode), Media=$($b6.StagedMediaCount)"
         }
 
-        Write-Host "Build-StoreSubmissionBundle.ps1 -SelfTest: ALL PASSED SHA256=$($b1.StateSha256)"
+        Write-Output "Build-StoreSubmissionBundle.ps1 -SelfTest: ALL PASSED SHA256=$($b1.StateSha256)"
     } finally {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
