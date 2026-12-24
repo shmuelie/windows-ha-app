@@ -598,7 +598,7 @@ function Invoke-SelfTests {
         if ($delta1.PendingDeletes -ne 1) { throw "Expected 1 pending delete, got $($delta1.PendingDeletes)" }
         if ($delta1.MetadataChanges -ne 1) { throw "Expected 1 metadata change (releaseNotes), got $($delta1.MetadataChanges)" }
 
-        Write-Host "All Build-StoreSubmissionBundle.ps1 self-tests passed! Canonical state SHA256=$($fullRes.StateSha256)"
+        Write-Output "All Build-StoreSubmissionBundle.ps1 self-tests passed! Canonical state SHA256=$($fullRes.StateSha256)"
     } finally {
         if (Test-Path -LiteralPath $tmp) {
             Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
