@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.500
+Home Assistant App for Windows -- a native WinUI 3 companion for your smart home.
+
+00:00:02.500 --> 00:00:06.000
+Control lights, climate, energy, and security from an embedded Home Assistant dashboard.
+
+00:00:06.000 --> 00:00:09.000
+Adapts seamlessly to Windows 11 Fluent dark and light themes.
+
+00:00:09.000 --> 00:00:12.500
+Expose 24 individually toggleable Windows battery, hardware, network, display, and audio sensors.
+
+00:00:12.500 --> 00:00:15.500
+Filter live sensors and report microphone, camera, and active-window state to automations.
+
+00:00:15.500 --> 00:00:19.000
+Receive real-time actionable Windows toast notifications over Home Assistant WebSocket.
+
+00:00:19.000 --> 00:00:21.500
+Keep sensors and alerts running quietly in the Windows system tray.
+
+00:00:21.500 --> 00:00:24.500
+Configure startup tasks, update intervals, and DPAPI-encrypted server credentials.
+
+00:00:24.500 --> 00:00:28.000
+Connect directly to your local or remote Home Assistant server with OAuth2 and zero telemetry.

@@ -51,6 +51,26 @@ try {
         if ($manifestText -notmatch 'UpdateWhileInUse>defer<') {
             $failures.Add('AppxManifest.xml is missing UpdateWhileInUse=defer.')
         }
+
+        $phoneMatch = [regex]::Match($manifestText, '<(?:[a-zA-Z0-9_]+:)?PhoneIdentity\b([^>]*)/?>')
+        if ($phoneMatch.Success) {
+            $attrs = $phoneMatch.Groups[1].Value
+            $ppId = [regex]::Match($attrs, 'PhoneProductId="([^"]*)"')
+            $pPubId = [regex]::Match($attrs, 'PhonePublisherId="([^"]*)"')
+            $guidRegex = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            $zeroGuid = '00000000-0000-0000-0000-000000000000'
+            if (-not $ppId.Success -or $ppId.Groups[1].Value -notmatch $guidRegex -or $ppId.Groups[1].Value -eq $zeroGuid) {
+                $failures.Add('AppxManifest.xml PhoneIdentity has missing, invalid, or all-zero PhoneProductId.')
+            }
+            if (-not $pPubId.Success -or $pPubId.Groups[1].Value -notmatch $guidRegex -or $pPubId.Groups[1].Value -eq $zeroGuid) {
+                $failures.Add('AppxManifest.xml PhoneIdentity has missing, invalid, or all-zero PhonePublisherId.')
+            } else {
+                $pubMatch = [regex]::Match($manifestText, '<Identity\b[^>]*\bPublisher="CN=([^"]+)"')
+                if ($pubMatch.Success -and ($pPubId.Groups[1].Value -ine $pubMatch.Groups[1].Value)) {
+                    $failures.Add("AppxManifest.xml PhonePublisherId ('$($pPubId.Groups[1].Value)') does not match Identity Publisher GUID ('$($pubMatch.Groups[1].Value)').")
+                }
+            }
+        }
     }
 
     # 2. Inspect HAWindows.exe PE header & leaked paths

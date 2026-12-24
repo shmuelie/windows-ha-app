@@ -1,140 +1,80 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="Home Assistant App for Windows promotional artwork">
   <defs>
     <linearGradient id="bg-grad" x1="0" y1="0" x2="1920" y2="1080" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#071B2E" />
+      <stop offset="0%" stop-color="#061728" />
       <stop offset="48%" stop-color="#0B2E4E" />
-      <stop offset="100%" stop-color="#06223C" />
+      <stop offset="100%" stop-color="#051B30" />
     </linearGradient>
-    <radialGradient id="center-glow" cx="960" cy="540" r="560" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#29B6F6" stop-opacity="0.34" />
-      <stop offset="55%" stop-color="#0288D1" stop-opacity="0.12" />
+    <radialGradient id="center-glow" cx="960" cy="390" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#29B6F6" stop-opacity="0.38" />
+      <stop offset="52%" stop-color="#0288D1" stop-opacity="0.14" />
       <stop offset="100%" stop-color="#0288D1" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="corner-glow-l" cx="260" cy="220" r="420" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4FC3F7" stop-opacity="0.18" />
+    <radialGradient id="corner-glow-l" cx="280" cy="210" r="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4FC3F7" stop-opacity="0.20" />
       <stop offset="100%" stop-color="#4FC3F7" stop-opacity="0" />
     </radialGradient>
-    <radialGradient id="corner-glow-r" cx="1660" cy="860" r="460" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#03A9F4" stop-opacity="0.2" />
+    <radialGradient id="corner-glow-r" cx="1640" cy="260" r="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#03A9F4" stop-opacity="0.18" />
       <stop offset="100%" stop-color="#03A9F4" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="badge-bg" x1="750" y1="330" x2="1170" y2="750" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bottom-fade" x1="0" y1="680" x2="0" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#04101D" stop-opacity="0" />
+      <stop offset="55%" stop-color="#04101D" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#030B14" stop-opacity="0.92" />
+    </linearGradient>
+    <linearGradient id="badge-bg" x1="780" y1="210" x2="1140" y2="570" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#29B6F6" />
       <stop offset="100%" stop-color="#0277BD" />
     </linearGradient>
-    <linearGradient id="badge-highlight" x1="960" y1="310" x2="960" y2="540" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+    <linearGradient id="badge-highlight" x1="960" y1="190" x2="960" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
     </linearGradient>
-    <linearGradient id="card-fill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.11" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04" />
-    </linearGradient>
-    <filter id="badge-shadow" x="640" y="240" width="640" height="640" filterUnits="userSpaceOnUse">
-      <feDropShadow dx="0" dy="24" stdDeviation="34" flood-color="#02101D" flood-opacity="0.55" />
+    <filter id="badge-shadow" x="660" y="110" width="600" height="600" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="24" stdDeviation="32" flood-color="#02101D" flood-opacity="0.58" />
     </filter>
   </defs>
 
-  <!-- Fluent dark-ocean background -->
+  <!-- Ambient Fluent ocean canvas (strictly text-free and UI-free) -->
   <rect width="1920" height="1080" fill="url(#bg-grad)" />
   <rect width="1920" height="1080" fill="url(#center-glow)" />
   <rect width="1920" height="1080" fill="url(#corner-glow-l)" />
   <rect width="1920" height="1080" fill="url(#corner-glow-r)" />
 
-  <!-- Subtle concentric connectivity rings -->
+  <!-- Subtle abstract geometric connectivity arcs and nodes in upper two-thirds -->
   <g fill="none" stroke="#4FC3F7" stroke-linecap="round">
-    <circle cx="960" cy="540" r="300" stroke-opacity="0.18" stroke-width="2" />
-    <circle cx="960" cy="540" r="415" stroke-opacity="0.12" stroke-width="2" stroke-dasharray="14 14" />
-    <circle cx="960" cy="540" r="535" stroke-opacity="0.08" stroke-width="2" />
+    <circle cx="960" cy="390" r="256" stroke-opacity="0.22" stroke-width="2" />
+    <circle cx="960" cy="390" r="364" stroke-opacity="0.14" stroke-width="2" stroke-dasharray="14 14" />
+    <circle cx="960" cy="390" r="484" stroke-opacity="0.09" stroke-width="2" />
+    <circle cx="960" cy="390" r="640" stroke-opacity="0.05" stroke-width="1.5" />
+    <path d="M 160 440 Q 520 220 960 390 T 1760 340" stroke-opacity="0.10" stroke-width="2" />
+    <path d="M 220 250 Q 610 470 960 390 T 1710 510" stroke-opacity="0.08" stroke-width="1.5" />
   </g>
 
-  <!-- Left decorative Fluent sensor cards (pure iconography, text-free) -->
-  <g transform="translate(150, 260)">
-    <rect x="0" y="0" width="350" height="170" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
-    <rect x="30" y="34" width="46" height="46" rx="12" fill="#29B6F6" fill-opacity="0.22" />
-    <!-- Battery glyph -->
-    <rect x="40" y="49" width="22" height="14" rx="3" fill="none" stroke="#81D4FA" stroke-width="2.5" />
-    <rect x="44" y="53" width="12" height="6" rx="1" fill="#81D4FA" />
-    <rect x="63" y="53" width="3" height="6" rx="1" fill="#81D4FA" />
-    <!-- Metric bars -->
-    <rect x="96" y="42" width="132" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.72" />
-    <rect x="96" y="66" width="84" height="10" rx="5" fill="#81D4FA" fill-opacity="0.45" />
-    <rect x="30" y="112" width="290" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.12" />
-    <rect x="30" y="112" width="228" height="14" rx="7" fill="#29B6F6" fill-opacity="0.88" />
+  <!-- Abstract geometric diamond / node accents (upper two-thirds safe zone) -->
+  <g fill="#81D4FA">
+    <circle cx="482" cy="318" r="7" fill-opacity="0.45" />
+    <circle cx="482" cy="318" r="18" fill-opacity="0.10" />
+    <circle cx="628" cy="212" r="5" fill-opacity="0.38" />
+    <circle cx="1438" cy="312" r="7" fill-opacity="0.45" />
+    <circle cx="1438" cy="312" r="18" fill-opacity="0.10" />
+    <circle cx="1296" cy="204" r="5" fill-opacity="0.36" />
+    <circle cx="344" cy="492" r="5" fill-opacity="0.28" />
+    <circle cx="1584" cy="486" r="5" fill-opacity="0.28" />
+  </g>
+  <g fill="none" stroke="#81D4FA" stroke-opacity="0.14" stroke-width="1.5">
+    <rect x="260" y="210" width="96" height="96" rx="18" transform="rotate(14 308 258)" />
+    <rect x="1556" y="220" width="88" height="88" rx="16" transform="rotate(-12 1600 264)" />
+    <rect x="400" y="458" width="54" height="54" rx="12" transform="rotate(-18 427 485)" />
+    <rect x="1474" y="466" width="58" height="58" rx="12" transform="rotate(16 1503 495)" />
   </g>
 
-  <g transform="translate(190, 470)">
-    <rect x="0" y="0" width="330" height="170" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
-    <rect x="30" y="34" width="46" height="46" rx="12" fill="#4DD0E1" fill-opacity="0.22" />
-    <!-- Signal arcs glyph -->
-    <path d="M41 62 a16 16 0 0 1 24 0" fill="none" stroke="#80DEEA" stroke-width="2.5" stroke-linecap="round" />
-    <path d="M46 67 a9 9 0 0 1 14 0" fill="none" stroke="#80DEEA" stroke-width="2.5" stroke-linecap="round" />
-    <circle cx="53" cy="72" r="2.5" fill="#80DEEA" />
-    <rect x="96" y="42" width="150" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.72" />
-    <rect x="96" y="66" width="102" height="10" rx="5" fill="#80DEEA" fill-opacity="0.45" />
-    <!-- Sparkline -->
-    <polyline points="32,138 78,122 126,130 174,104 224,116 268,94 298,108" fill="none" stroke="#4DD0E1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-  </g>
-
-  <g transform="translate(130, 680)">
-    <rect x="0" y="0" width="340" height="130" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
-    <circle cx="54" cy="65" r="22" fill="#29B6F6" fill-opacity="0.24" />
-    <circle cx="54" cy="65" r="9" fill="#4FC3F7" />
-    <rect x="96" y="48" width="118" height="13" rx="6.5" fill="#FFFFFF" fill-opacity="0.65" />
-    <rect x="96" y="72" width="76" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.28" />
-    <!-- Toggle switch ON -->
-    <rect x="244" y="48" width="66" height="34" rx="17" fill="#29B6F6" />
-    <circle cx="293" cy="65" r="12" fill="#FFFFFF" />
-  </g>
-
-  <!-- Right decorative Fluent notification & dashboard cards (text-free) -->
-  <g transform="translate(1410, 270)">
-    <rect x="0" y="0" width="360" height="156" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
-    <rect x="30" y="34" width="46" height="46" rx="12" fill="#29B6F6" fill-opacity="0.25" />
-    <!-- Bell glyph -->
-    <path d="M53 45 a9 9 0 0 0 -9 9 v7 l-3 4 h24 l-3 -4 v-7 a9 9 0 0 0 -9 -9 z" fill="#81D4FA" />
-    <circle cx="53" cy="69" r="3" fill="#81D4FA" />
-    <rect x="96" y="40" width="186" height="14" rx="7" fill="#FFFFFF" fill-opacity="0.74" />
-    <rect x="96" y="64" width="136" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.34" />
-    <rect x="30" y="102" width="138" height="28" rx="10" fill="#29B6F6" fill-opacity="0.82" />
-    <rect x="182" y="102" width="138" height="28" rx="10" fill="#FFFFFF" fill-opacity="0.14" />
-  </g>
-
-  <g transform="translate(1390, 468)">
-    <rect x="0" y="0" width="350" height="196" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" />
-    <!-- 2x2 Fluent dashboard tiles -->
-    <rect x="28" y="28" width="138" height="62" rx="14" fill="#29B6F6" fill-opacity="0.24" stroke="#81D4FA" stroke-opacity="0.35" />
-    <circle cx="56" cy="59" r="12" fill="#4FC3F7" />
-    <rect x="80" y="52" width="64" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.72" />
-
-    <rect x="184" y="28" width="138" height="62" rx="14" fill="#FFFFFF" fill-opacity="0.08" />
-    <circle cx="212" cy="59" r="12" fill="#80DEEA" fill-opacity="0.7" />
-    <rect x="236" y="52" width="62" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.45" />
-
-    <rect x="28" y="106" width="138" height="62" rx="14" fill="#FFFFFF" fill-opacity="0.08" />
-    <circle cx="56" cy="137" r="12" fill="#81D4FA" fill-opacity="0.7" />
-    <rect x="80" y="130" width="58" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.45" />
-
-    <rect x="184" y="106" width="138" height="62" rx="14" fill="#29B6F6" fill-opacity="0.2" stroke="#81D4FA" stroke-opacity="0.28" />
-    <circle cx="212" cy="137" r="12" fill="#29B6F6" />
-    <rect x="236" y="130" width="66" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.72" />
-  </g>
-
-  <g transform="translate(1430, 704)">
-    <rect x="0" y="0" width="320" height="114" rx="22" fill="url(#card-fill)" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
-    <!-- Location pin glyph -->
-    <circle cx="54" cy="57" r="22" fill="#29B6F6" fill-opacity="0.22" />
-    <path d="M54 43 a10 10 0 0 0 -10 10 c0 8 10 18 10 18 s10 -10 10 -18 a10 10 0 0 0 -10 -10 z" fill="#81D4FA" />
-    <circle cx="54" cy="53" r="3.5" fill="#0B2E4E" />
-    <rect x="96" y="42" width="150" height="12" rx="6" fill="#FFFFFF" fill-opacity="0.65" />
-    <rect x="96" y="64" width="104" height="10" rx="5" fill="#81D4FA" fill-opacity="0.4" />
-  </g>
-
-  <!-- Centered hero app badge (matches assets/icon.svg) -->
+  <!-- Centered hero app badge in upper two-thirds safe zone (cy = 390) -->
   <g filter="url(#badge-shadow)">
-    <circle cx="960" cy="540" r="212" fill="url(#badge-bg)" />
-    <circle cx="960" cy="540" r="207" fill="none" stroke="url(#badge-highlight)" stroke-width="10" />
-    <g transform="translate(728, 308) scale(9.666667)">
+    <circle cx="960" cy="390" r="184" fill="url(#badge-bg)" />
+    <circle cx="960" cy="390" r="179.5" fill="none" stroke="url(#badge-highlight)" stroke-width="9" />
+    <g transform="translate(758.5, 188.5) scale(8.395833)">
       <path d="M24 10.5L10.5 23.2c-.6.6-.2 1.8.7 1.8H15v10.5c0 .8.7 1.5 1.5 1.5h15c.8 0 1.5-.7 1.5-1.5V25h3.8c.9 0 1.3-1.2.7-1.8L24 10.5z" fill="#FFFFFF" />
       <rect x="19.5" y="23.5" width="4" height="4" rx="0.7" fill="#0288D1" />
       <rect x="24.5" y="23.5" width="4" height="4" rx="0.7" fill="#0288D1" />
@@ -142,4 +82,7 @@
       <rect x="24.5" y="28.5" width="4" height="4" rx="0.7" fill="#0288D1" />
     </g>
   </g>
+
+  <!-- Bottom-third dark gradient fade for Microsoft Store UI overlays -->
+  <rect x="0" y="680" width="1920" height="400" fill="url(#bottom-fade)" />
 </svg>

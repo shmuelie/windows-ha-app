@@ -15,6 +15,16 @@ on:
         required: false
         default: false
         type: boolean
+      submit_to_store:
+        description: 'Explicitly opt in to submit to Microsoft Store Partner Center on manual dispatch'
+        required: false
+        default: false
+        type: boolean
+      replace_pending_store_draft:
+        description: 'Delete an uncommitted or failed Partner Center draft before creating a new submission'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -77,14 +87,25 @@ jobs:
           "version=$expectedVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "release_notes_path=$notesPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
-      - name: Validate Store listing and bundler self-tests (PS 7 & PS 5.1)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate Store listing, release notes, bundler, and API client tests (PS 7, PS 5.1, Node)
         shell: pwsh
         run: |
+          $ver = '${{ steps.parity.outputs.version }}'
           $notes = '${{ steps.parity.outputs.release_notes_path }}'
-          & scripts\Test-StoreListing.ps1 -ReleaseNotesPath $notes
+          node --test scripts/Ci/Submit-MicrosoftStore.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & scripts\New-StoreReleaseNotes.ps1 -SelfTest
+          & scripts\Test-StoreListing.ps1 -Version $ver -ReleaseNotesPath $notes
           & scripts\Test-StoreListing.ps1 -SelfTest
           & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Test-StoreListing.ps1 -ReleaseNotesPath $notes
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\New-StoreReleaseNotes.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Test-StoreListing.ps1 -Version $ver -ReleaseNotesPath $notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -213,23 +234,54 @@ jobs:
             -Arm64PdbPath 'staging\arm64\HAWindows.pdb' `
             -OutputDir 'release-assets'
 
-      - name: Build Store submission bundle (delta from prior stable release if available)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Store submission bundle (delta from paginated prior stable release) and compute IS_LATEST_STABLE
+        id: store-bundle
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ver = '${{ needs.validate.outputs.version }}'
+          $notes = '${{ needs.validate.outputs.release_notes_path }}'
           $forceFull = '${{ inputs.full_listing_bundle }}' -eq 'true'
           $prevZip = ''
+          $isLatestStable = $true
 
-          if (-not $forceFull) {
-            try {
-              $releases = gh release list --limit 30 --json tagName,isDraft,isPrerelease | ConvertFrom-Json
-              $currentSemVer = [version]$ver
-              $prior = $releases |
-                Where-Object { -not $_.isDraft -and -not $_.isPrerelease -and $_.tagName -match '^v(\d+\.\d+\.\d+)$' } |
-                ForEach-Object { [pscustomobject]@{ Tag = $_.tagName; Ver = [version]$Matches[1] } } |
-                Where-Object { $_.Ver -lt $currentSemVer } |
+          try {
+            $rawPages = gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100"
+            $releases = @()
+            if ($rawPages) {
+              $parsed = $rawPages | ConvertFrom-Json
+              foreach ($page in @($parsed)) {
+                if ($page -is [System.Array]) { $releases += $page } else { $releases += @($page) }
+              }
+            }
+
+            $currentSemVer = [version]$ver
+            $stableReleases = @(
+              $releases |
+                Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v(\d+\.\d+\.\d+)$' } |
+                ForEach-Object {
+                  $hasListingZip = @($_.assets | Where-Object { $_.name -like '*_store-listing.zip' }).Count -gt 0
+                  [pscustomobject]@{
+                    Tag           = [string]$_.tag_name
+                    Ver           = [version]$Matches[1]
+                    HasListingZip = $hasListingZip
+                  }
+                }
+            )
+
+            if (@($stableReleases | Where-Object { $_.Ver -gt $currentSemVer }).Count -gt 0) {
+              $isLatestStable = $false
+            }
+
+            if (-not $forceFull) {
+              $prior = $stableReleases |
+                Where-Object { $_.Ver -lt $currentSemVer -and $_.HasListingZip } |
                 Sort-Object Ver -Descending |
                 Select-Object -First 1
 
@@ -243,18 +295,26 @@ jobs:
                   Write-Host "Using prior stable Store listing baseline from $($prior.Tag): $prevZip"
                 }
               }
-            } catch {
-              Write-Warning "Could not fetch prior Store listing baseline; building full bundle: $($_.Exception.Message)"
             }
+          } catch {
+            Write-Warning "Could not query prior GitHub Releases; defaulting to full bundle: $($_.Exception.Message)"
           }
 
-          $bundleArgs = @{ Version = $ver; OutputDir = 'release-assets' }
+          $bundleArgs = @{
+            Version          = $ver
+            OutputDir        = 'release-assets'
+            ReleaseNotesPath = $notes
+            NoSaveState      = $true
+          }
           if ($forceFull -or -not $prevZip) {
             $bundleArgs.Full = $true
           } else {
             $bundleArgs.PreviousStatePath = $prevZip
           }
-          & scripts\Build-StoreSubmissionBundle.ps1 @bundleArgs
+          $bundleRes = & scripts\Build-StoreSubmissionBundle.ps1 @bundleArgs
+
+          "is_latest_stable=$($isLatestStable.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "store_listing_zip=$($bundleRes.ZipPath)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Generate SHA256SUMS.txt
         shell: pwsh
@@ -296,3 +356,41 @@ jobs:
           $notes = '${{ needs.validate.outputs.release_notes_path }}'
           $assets = @(Get-ChildItem 'release-assets' -File | ForEach-Object { $_.FullName })
           gh release create $tag @assets --title "Home Assistant App for Windows $tag" --notes-file $notes
+
+      - name: Evaluate Microsoft Store submission gate
+        id: store-gate
+        shell: pwsh
+        env:
+          IS_PRERELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') }}
+          IS_LATEST_STABLE: ${{ steps.store-bundle.outputs.is_latest_stable }}
+          SUBMIT_TO_STORE: ${{ inputs.submit_to_store || 'false' }}
+        run: node scripts/Ci/Submit-MicrosoftStore.mjs --evaluate-gate
+
+      - name: Submit to Microsoft Store Partner Center (targetPublishMode=Manual)
+        if: steps.store-gate.outputs.should_submit == 'true'
+        shell: pwsh
+        env:
+          IS_PRERELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-') }}
+          IS_LATEST_STABLE: ${{ steps.store-bundle.outputs.is_latest_stable }}
+          SUBMIT_TO_STORE: ${{ inputs.submit_to_store || 'false' }}
+          REPLACE_PENDING_STORE_DRAFT: ${{ inputs.replace_pending_store_draft || 'false' }}
+          STORE_LISTING_JSON: store/listing.json
+          RELEASE_MSIXUPLOAD: release-assets/HAWindows_${{ needs.validate.outputs.version }}.0_x64_arm64.msixupload
+          RELEASE_STORE_LISTING_ZIP: ${{ steps.store-bundle.outputs.store_listing_zip }}
+          APP_PACKAGE_VERSION: ${{ needs.validate.outputs.version }}.0
+          STORE_APP_ID: ${{ secrets.STORE_APP_ID }}
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          $hasCreds = (-not [string]::IsNullOrWhiteSpace($env:STORE_TENANT_ID)) -and
+                      (-not [string]::IsNullOrWhiteSpace($env:STORE_CLIENT_ID)) -and
+                      (-not [string]::IsNullOrWhiteSpace($env:STORE_CLIENT_SECRET))
+          if (-not $hasCreds) {
+            if ('${{ inputs.submit_to_store }}' -eq 'true') {
+              throw 'Manual submit_to_store=true requested, but STORE_TENANT_ID / STORE_CLIENT_ID / STORE_CLIENT_SECRET secrets are not configured.'
+            }
+            Write-Warning 'Skipping automated Partner Center submission because STORE_TENANT_ID / STORE_CLIENT_ID / STORE_CLIENT_SECRET secrets are not configured yet.'
+            exit 0
+          }
+          node scripts/Ci/Submit-MicrosoftStore.mjs
