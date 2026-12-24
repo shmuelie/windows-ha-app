@@ -39,6 +39,18 @@ try {
         if ($ExpectSelfContained -and ($manifestText -match '<PackageDependency\b[^>]*WindowsAppRuntime')) {
             $failures.Add('AppxManifest.xml still contains a WindowsAppRuntime PackageDependency despite self-contained packaging.')
         }
+
+        if ($manifestText -match '\$(targetnametoken|targetentrypoint)\$') {
+            $failures.Add('AppxManifest.xml contains unexpanded MSBuild manifest tokens ($targetnametoken$ or $targetentrypoint$).')
+        }
+
+        if ($manifestText -match '<Identity\b[^>]*\bName="HAWindows"' -or $manifestText -match '<Identity\b[^>]*\bPublisher="CN=HAWindows"') {
+            $failures.Add('AppxManifest.xml still uses placeholder Identity Name or Publisher.')
+        }
+
+        if ($manifestText -notmatch 'UpdateWhileInUse>defer<') {
+            $failures.Add('AppxManifest.xml is missing UpdateWhileInUse=defer.')
+        }
     }
 
     # 2. Inspect HAWindows.exe PE header & leaked paths
