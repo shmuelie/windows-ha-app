@@ -19,28 +19,46 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate Store listing and bundle scripts (PowerShell 7)
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Partner Center API client unit tests
+        run: node --test scripts/Ci/Submit-MicrosoftStore.test.mjs
+
+      - name: Validate Store listing, release notes, and bundle scripts (PowerShell 7)
         shell: pwsh
         run: |
+          & scripts\New-StoreReleaseNotes.ps1 -SelfTest
           & scripts\Test-StoreListing.ps1
           & scripts\Test-StoreListing.ps1 -SelfTest
-          $ps7Out = & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
-          $ps7Out
-          $h7 = ($ps7Out | Select-String 'SHA256=([0-9a-f]+)').Matches[0].Groups[1].Value
+          $ps7Out = & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest 6>&1 | Out-String
+          Write-Host $ps7Out
+          $h7 = ([regex]::Match($ps7Out, 'SHA256=([0-9a-f]+)')).Groups[1].Value
+          $smokeDir = Join-Path $env:RUNNER_TEMP 'store-smoke-ps7'
+          $smoke7 = & scripts\Build-StoreSubmissionBundle.ps1 -OutputDir $smokeDir -Full -NoSaveState
           "PS7_STATE_SHA256=$h7" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PS7_SMOKE_SHA256=$($smoke7.StateSha256)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Validate Store listing and bundle scripts (Windows PowerShell 5.1)
+      - name: Validate Store listing, release notes, and bundle scripts (Windows PowerShell 5.1)
         shell: powershell
         run: |
+          & scripts\New-StoreReleaseNotes.ps1 -SelfTest
           & scripts\Test-StoreListing.ps1
           & scripts\Test-StoreListing.ps1 -SelfTest
-          $ps5Out = & scripts\Build-StoreSubmissionBundle.ps1 -SelfTest
-          $ps5Out
-          $h5 = ($ps5Out | Select-String 'SHA256=([0-9a-f]+)').Matches[0].Groups[1].Value
+          $ps5Out = (& scripts\Build-StoreSubmissionBundle.ps1 -SelfTest) -join "`n"
+          Write-Host $ps5Out
+          $h5 = ([regex]::Match($ps5Out, 'SHA256=([0-9a-f]+)')).Groups[1].Value
           if ($h5 -cne $env:PS7_STATE_SHA256) {
-            throw "Canonical listing-state.json hash mismatch: PS7=$($env:PS7_STATE_SHA256) vs PS5.1=$h5"
+            throw "Canonical SelfTest listing-state.json hash mismatch: PS7=$($env:PS7_STATE_SHA256) vs PS5.1=$h5"
           }
-          Write-Host "Cross-PowerShell canonical state parity verified: $h5"
+          $smokeDir = Join-Path $env:RUNNER_TEMP 'store-smoke-ps5'
+          $smoke5 = & scripts\Build-StoreSubmissionBundle.ps1 -OutputDir $smokeDir -Full -NoSaveState
+          if ($smoke5.StateSha256 -cne $env:PS7_SMOKE_SHA256) {
+            throw "Canonical smoke listing-state.json hash mismatch: PS7=$($env:PS7_SMOKE_SHA256) vs PS5.1=$($smoke5.StateSha256)"
+          }
+          Write-Host "Cross-PowerShell canonical state parity verified: selftest=$h5, smoke=$($smoke5.StateSha256)"
 
   build:
     strategy:
