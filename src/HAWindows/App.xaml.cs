@@ -149,11 +149,12 @@ public partial class App : Application
         WebSocket = Services.GetRequiredService<WebSocketService>();
         Location = Services.GetRequiredService<LocationService>();
 
-        var initialProtocolUri =
-            activationArgs.Kind == ExtendedActivationKind.Protocol &&
-            activationArgs.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs
-                ? protoArgs.Uri
-                : null;
+        var initialProtocolUri = TryExtractNavigationUri(activationArgs);
+        if (initialProtocolUri == null &&
+            LaunchArguments.TryParseNavigationUri(Environment.GetCommandLineArgs().Skip(1), out var cliNavUri))
+        {
+            initialProtocolUri = cliNavUri;
+        }
 
         MainWindow = new MainWindow();
 
@@ -201,15 +202,15 @@ public partial class App : Application
             return;
         }
 
-        if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol &&
-            args.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs)
+        var navigationUri = TryExtractNavigationUri(args);
+        if (navigationUri != null)
         {
             MainWindow? window;
             lock (_activationLock)
             {
                 if (!_windowReady || MainWindow == null)
                 {
-                    _pendingProtocolUri = protoArgs.Uri;
+                    _pendingProtocolUri = navigationUri;
                     _pendingBringToFront = true;
                     return;
                 }
@@ -219,7 +220,7 @@ public partial class App : Application
             window.DispatcherQueue.TryEnqueue(() =>
             {
                 window.BringToFront();
-                window.HandleProtocolUri(protoArgs.Uri);
+                window.HandleProtocolUri(navigationUri);
             });
             return;
         }
@@ -236,5 +237,23 @@ public partial class App : Application
         }
 
         targetWindow.DispatcherQueue.TryEnqueue(targetWindow.BringToFront);
+    }
+
+    private static Uri? TryExtractNavigationUri(Microsoft.Windows.AppLifecycle.AppActivationArguments args)
+    {
+        if (args.Kind == ExtendedActivationKind.Protocol &&
+            args.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protoArgs)
+        {
+            return protoArgs.Uri;
+        }
+
+        if (args.Kind == ExtendedActivationKind.Launch &&
+            args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launchArgs &&
+            LaunchArguments.TryParseNavigationUri(launchArgs.Arguments, out var launchUri))
+        {
+            return launchUri;
+        }
+
+        return null;
     }
 }

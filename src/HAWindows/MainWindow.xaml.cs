@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
 
     public ICommand ShowWindowCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
+    public ICommand NavigateSensorsCommand { get; }
     public ICommand NavigateSettingsCommand { get; }
     public ICommand ExitCommand { get; }
 
@@ -46,6 +47,7 @@ public sealed partial class MainWindow : Window
     {
         ShowWindowCommand = new RelayCommand(BringToFront);
         NavigateDashboardCommand = new RelayCommand(() => NavigateTo("dashboard"));
+        NavigateSensorsCommand = new RelayCommand(() => NavigateTo("sensors"));
         NavigateSettingsCommand = new RelayCommand(() => NavigateTo("settings"));
         ExitCommand = new RelayCommand(ExitApp);
 
@@ -196,13 +198,23 @@ public sealed partial class MainWindow : Window
 
     public void ApplyRequestedTheme(string? theme)
     {
-        RootGrid.RequestedTheme = theme?.Trim().ToLowerInvariant() switch
+        var requested = theme?.Trim().ToLowerInvariant() switch
         {
             "light" => ElementTheme.Light,
             "dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+        RootGrid.RequestedTheme = requested;
+        TrayIcon.RequestedTheme = requested;
         ApplyTitleBarTheme();
+    }
+
+    private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args)
+    {
+        if (NavView.IsPaneVisible)
+        {
+            NavView.IsPaneOpen = !NavView.IsPaneOpen;
+        }
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -247,12 +259,16 @@ public sealed partial class MainWindow : Window
     {
         NavView.IsPaneVisible = isAuthenticated;
         NavView.IsSettingsVisible = isAuthenticated;
+        AppTitleBar.IsPaneToggleButtonVisible = isAuthenticated;
         if (!isAuthenticated)
         {
+            NavView.IsPaneOpen = false;
             _suppressNavSelection = true;
             try { NavView.SelectedItem = null; }
             finally { _suppressNavSelection = false; }
         }
+
+        _ = JumpListService.UpdateAsync(isAuthenticated);
     }
 
     private void NavigateFrameWithSelection(Type pageType, object? navItem)

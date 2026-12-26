@@ -36,6 +36,34 @@ public class WindowLifecycleTests : IDisposable
         Assert.False(LaunchArguments.HasMinimizedFlag(null));
     }
 
+    [Theory]
+    [InlineData("hawindows://dashboard", "hawindows://dashboard/")]
+    [InlineData("hawindows://sensors", "hawindows://sensors/")]
+    [InlineData("hawindows://settings", "hawindows://settings/")]
+    [InlineData("--navigate sensors", "hawindows://sensors/")]
+    [InlineData("--navigate=settings", "hawindows://settings/")]
+    [InlineData("--minimized \"hawindows://navigate/lovelace/0\"", "hawindows://navigate/lovelace/0")]
+    [InlineData("--navigate /lovelace/overview", "hawindows://navigate/lovelace/overview")]
+    public void TryParseNavigationUri_ValidArguments_ReturnsExpectedUri(string rawArgs, string expectedAbsoluteUri)
+    {
+        Assert.True(LaunchArguments.TryParseNavigationUri(rawArgs, out var uri));
+        Assert.NotNull(uri);
+        Assert.Equal(expectedAbsoluteUri, uri!.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("--minimized")]
+    [InlineData("https://example.com")]
+    [InlineData("--navigate unknown")]
+    public void TryParseNavigationUri_InvalidOrMissingArguments_ReturnsFalse(string? rawArgs)
+    {
+        Assert.False(LaunchArguments.TryParseNavigationUri(rawArgs, out var uri));
+        Assert.Null(uri);
+    }
+
     [Fact]
     public void ResolveRestoredBounds_ValidBoundsOnPrimary_RestoresExactBounds()
     {

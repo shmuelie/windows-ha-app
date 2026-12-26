@@ -7,6 +7,11 @@ public static class LaunchArguments
 {
     public const string SingleInstanceKey = "shmuelie.HAWindows.MainInstance";
     public const string MinimizedFlag = "--minimized";
+    public const string NavigateFlag = "--navigate";
+
+    public const string DashboardUri = "hawindows://dashboard";
+    public const string SensorsUri = "hawindows://sensors";
+    public const string SettingsUri = "hawindows://settings";
 
     public static bool HasMinimizedFlag(IEnumerable<string>? args)
     {
@@ -20,5 +25,120 @@ public static class LaunchArguments
         }
 
         return false;
+    }
+
+    public static bool TryParseNavigationUri(string? rawArguments, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(rawArguments))
+            return false;
+
+        var tokens = SplitArguments(rawArguments);
+        return TryParseNavigationUri(tokens, out uri);
+    }
+
+    public static bool TryParseNavigationUri(IEnumerable<string>? args, out Uri? uri)
+    {
+        uri = null;
+        if (args is null)
+            return false;
+
+        var list = args as IList<string> ?? args.ToList();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var token = list[i]?.Trim().Trim('"');
+            if (string.IsNullOrEmpty(token))
+                continue;
+
+            if (TryCreateProtocolUri(token, out uri))
+                return true;
+
+            if (string.Equals(token, NavigateFlag, StringComparison.OrdinalIgnoreCase) && i + 1 < list.Count)
+            {
+                var target = list[i + 1]?.Trim().Trim('"');
+                if (TryBuildNavigationUriFromTarget(target, out uri))
+                    return true;
+            }
+            else if (token.StartsWith($"{NavigateFlag}=", StringComparison.OrdinalIgnoreCase))
+            {
+                var target = token[(NavigateFlag.Length + 1)..].Trim().Trim('"');
+                if (TryBuildNavigationUriFromTarget(target, out uri))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryCreateProtocolUri(string? candidate, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(candidate))
+            return false;
+
+        if (Uri.TryCreate(candidate, UriKind.Absolute, out var parsed) &&
+            string.Equals(parsed.Scheme, "hawindows", StringComparison.OrdinalIgnoreCase))
+        {
+            uri = parsed;
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryBuildNavigationUriFromTarget(string? target, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(target))
+            return false;
+
+        if (TryCreateProtocolUri(target, out uri))
+            return true;
+
+        var normalized = target.Trim().ToLowerInvariant();
+        if (normalized is "dashboard" or "sensors" or "settings")
+        {
+            uri = new Uri($"hawindows://{normalized}");
+            return true;
+        }
+
+        if (target.StartsWith('/'))
+        {
+            return Uri.TryCreate($"hawindows://navigate{target}", UriKind.Absolute, out uri);
+        }
+
+        return false;
+    }
+
+    private static List<string> SplitArguments(string rawArguments)
+    {
+        var tokens = new List<string>();
+        var current = new System.Text.StringBuilder();
+        bool inQuotes = false;
+
+        foreach (char c in rawArguments)
+        {
+            if (c == '"')
+            {
+                inQuotes = !inQuotes;
+            }
+            else if (char.IsWhiteSpace(c) && !inQuotes)
+            {
+                if (current.Length > 0)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                }
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        if (current.Length > 0)
+            tokens.Add(current.ToString());
+
+        return tokens;
     }
 }
