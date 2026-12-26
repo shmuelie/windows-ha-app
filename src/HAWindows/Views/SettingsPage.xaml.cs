@@ -127,6 +127,11 @@ public sealed partial class SettingsPage : Page
         ViewModel.ManageSensorsCommand.Execute(null);
     }
 
+    private void OpenTroubleshootingButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.OpenTroubleshootingCommand.Execute(null);
+    }
+
     private async void DisconnectButton_Click(object sender, RoutedEventArgs e)
     {
         await ViewModel.DisconnectCommand.ExecuteAsync(null);

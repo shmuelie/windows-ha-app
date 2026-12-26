@@ -10,6 +10,7 @@ public sealed partial class SensorManager : IDisposable
 {
     private readonly WebhookService _webhook;
     private readonly SettingsService _settings;
+    private readonly AppLogger _logger;
     private readonly List<ISensor> _allSensors;
     private Timer? _updateTimer;
     private bool _initialized;
@@ -18,11 +19,25 @@ public sealed partial class SensorManager : IDisposable
     private readonly SemaphoreSlim _updateLock = new(1, 1);
 
     public IReadOnlyList<ISensor> AllSensors => _allSensors;
+    public DateTimeOffset? LastSuccessfulUpdateUtc { get; private set; }
+    public string? LastError { get; private set; }
 
-    public SensorManager(WebhookService webhook, SettingsService settings)
+    public int RegisteredSensorCount
+    {
+        get
+        {
+            lock (_registeredSensors)
+            {
+                return _registeredSensors.Count;
+            }
+        }
+    }
+
+    public SensorManager(WebhookService webhook, SettingsService settings, AppLogger? logger = null)
     {
         _webhook = webhook;
         _settings = settings;
+        _logger = logger ?? AppLogger.Shared;
 
         _allSensors =
         [
@@ -285,6 +300,8 @@ public sealed partial class SensorManager : IDisposable
                     var results = await _webhook.UpdateSensorsAsync(updates);
                     if (results != null)
                     {
+                        LastSuccessfulUpdateUtc = DateTimeOffset.UtcNow;
+                        LastError = null;
                         bool changed = false;
                         foreach (var (uniqueId, result) in results)
                         {
@@ -314,7 +331,8 @@ public sealed partial class SensorManager : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Failed to update sensors: {ex.Message}");
+                    LastError = ex.Message;
+                    _logger.Error("Sensors", "Failed to update sensors", ex);
                 }
             }
         }

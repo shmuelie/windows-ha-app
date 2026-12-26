@@ -10,15 +10,19 @@ public sealed class LocationService
 {
     private readonly WebhookService _webhook;
     private readonly SettingsService _settings;
+    private readonly AppLogger _logger;
     private Geolocator? _geolocator;
     private Timer? _periodicTimer;
 
     public bool IsTracking { get; private set; }
+    public DateTimeOffset? LastLocationSentUtc { get; private set; }
+    public string? LastError { get; private set; }
 
-    public LocationService(WebhookService webhook, SettingsService settings)
+    public LocationService(WebhookService webhook, SettingsService settings, AppLogger? logger = null)
     {
         _webhook = webhook;
         _settings = settings;
+        _logger = logger ?? AppLogger.Shared;
     }
 
     public async Task<bool> StartTrackingAsync()
@@ -137,11 +141,15 @@ public sealed class LocationService
             };
 
             await _webhook.UpdateLocationAsync(data);
+            LastLocationSentUtc = DateTimeOffset.UtcNow;
+            LastError = null;
+            _logger.Info("Location", "Sent location update to Home Assistant.");
             return true;
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to send location: {ex.Message}");
+            LastError = ex.Message;
+            _logger.Error("Location", "Failed to send location", ex);
             return false;
         }
     }

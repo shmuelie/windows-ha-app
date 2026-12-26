@@ -259,6 +259,54 @@
   <data name="Settings_TestNotificationButton.Content" xml:space="preserve">
     <value>Send Test</value>
   </data>
+  <data name="Settings_DiagnosticsSection.Text" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Settings_TroubleshootingCard.Header" xml:space="preserve">
+    <value>Troubleshooting &amp; Logs</value>
+  </data>
+  <data name="Settings_TroubleshootingCard.Description" xml:space="preserve">
+    <value>Inspect connection diagnostics, view/export redacted logs, clear WebView cache, or force sensor sync</value>
+  </data>
+  <data name="Settings_OpenTroubleshootingButton.Content" xml:space="preserve">
+    <value>Open Troubleshooting</value>
+  </data>
+  <data name="Troubleshooting_Title.Text" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="Troubleshooting_TitleText" xml:space="preserve">
+    <value>Troubleshooting</value>
+  </data>
+  <data name="Troubleshooting_DiagnosticsCard.Header" xml:space="preserve">
+    <value>Connection &amp; Service Diagnostics</value>
+  </data>
+  <data name="Troubleshooting_DiagnosticsCard.Description" xml:space="preserve">
+    <value>Live WebSocket, webhook, registration, sensor, and location status</value>
+  </data>
+  <data name="Troubleshooting_RefreshButton.Content" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Troubleshooting_ClearCacheButton.Content" xml:space="preserve">
+    <value>Clear WebView Cache</value>
+  </data>
+  <data name="Troubleshooting_ForceReRegisterButton.Content" xml:space="preserve">
+    <value>Force Re-register &amp; Sync Sensors</value>
+  </data>
+  <data name="Troubleshooting_OpenLogFolderButton.Content" xml:space="preserve">
+    <value>Open Log Folder</value>
+  </data>
+  <data name="Troubleshooting_LogsHeading.Text" xml:space="preserve">
+    <value>Diagnostic Logs</value>
+  </data>
+  <data name="Troubleshooting_CopyLogsButton.Content" xml:space="preserve">
+    <value>Copy Logs</value>
+  </data>
+  <data name="Troubleshooting_ExportLogsButton.Content" xml:space="preserve">
+    <value>Export Logs...</value>
+  </data>
+  <data name="Troubleshooting_ClearLogsButton.Content" xml:space="preserve">
+    <value>Clear</value>
+  </data>
   <data name="Settings_AboutSection.Text" xml:space="preserve">
     <value>About</value>
   </data>

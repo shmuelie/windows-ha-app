@@ -56,6 +56,7 @@ public class ViewModelTests
         public void NavigateToDashboard() => Events.Add("dashboard");
         public void NavigateToSensors() => Events.Add("sensors");
         public void NavigateToSettings() => Events.Add("settings");
+        public void NavigateToTroubleshooting() => Events.Add("troubleshooting");
         public Task DisconnectAsync() { Events.Add("disconnect"); return Task.CompletedTask; }
     }
 

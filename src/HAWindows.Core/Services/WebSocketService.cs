@@ -11,6 +11,7 @@ public sealed partial class WebSocketService : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
+    private readonly AppLogger _logger;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private ClientWebSocket? _ws;
@@ -26,11 +27,14 @@ public sealed partial class WebSocketService : IDisposable
     public event Action<bool>? ConnectionStateChanged;
 
     public bool IsConnected => _ws?.State == WebSocketState.Open && _authenticated;
+    public string? LastError { get; private set; }
+    public DateTimeOffset? LastConnectedUtc { get; private set; }
 
-    public WebSocketService(SettingsService settings, TokenService tokenService)
+    public WebSocketService(SettingsService settings, TokenService tokenService, AppLogger? logger = null)
     {
         _settings = settings;
         _tokenService = tokenService;
+        _logger = logger ?? AppLogger.Shared;
     }
 
     internal static Uri? BuildWebSocketUri(string? serverUrl)
@@ -87,11 +91,13 @@ public sealed partial class WebSocketService : IDisposable
             try
             {
                 await ws.ConnectAsync(wsUri, cts.Token);
+                _logger.Info("WebSocket", $"Connected to {wsUri.GetLeftPart(UriPartial.Authority)}/api/websocket");
                 _ = ReceiveLoopAsync(ws, cts.Token, generation);
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"WebSocket connect failed: {ex.Message}");
+                LastError = ex.Message;
+                _logger.Warning("WebSocket", $"Connect failed: {ex.Message}");
                 ConnectionStateChanged?.Invoke(false);
                 if (!_intentionalDisconnect && !cts.IsCancellationRequested &&
                     Interlocked.Read(ref _connectionGeneration) == generation)
@@ -178,12 +184,17 @@ public sealed partial class WebSocketService : IDisposable
 
                 case "auth_ok":
                     _authenticated = true;
+                    LastConnectedUtc = DateTimeOffset.UtcNow;
+                    LastError = null;
+                    _logger.Info("WebSocket", "WebSocket authenticated.");
                     ConnectionStateChanged?.Invoke(true);
                     await ResubscribeNotificationsAsync();
                     break;
 
                 case "auth_invalid":
                     _authenticated = false;
+                    LastError = "Authentication rejected by Home Assistant";
+                    _logger.Warning("WebSocket", "WebSocket auth_invalid; refreshing access token.");
                     ConnectionStateChanged?.Invoke(false);
                     // HA closes the socket after auth_invalid; refresh token and let reconnect open a fresh socket
                     await _tokenService.RefreshAccessTokenAsync(forceRefresh: true);

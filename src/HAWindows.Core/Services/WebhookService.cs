@@ -13,19 +13,26 @@ public sealed class WebhookService
 {
     private readonly SettingsService _settings;
     private readonly HaApiService _api;
+    private readonly AppLogger _logger;
     private string? _activeWebhookUrl;
 
     public event Action? RegistrationExpired;
 
-    public WebhookService(SettingsService settings, HaApiService api)
+    public string? ActiveWebhookUrl => _activeWebhookUrl;
+    public DateTimeOffset? LastSuccessUtc { get; private set; }
+    public string? LastError { get; private set; }
+
+    public WebhookService(SettingsService settings, HaApiService api, AppLogger? logger = null)
     {
         _settings = settings;
         _api = api;
+        _logger = logger ?? AppLogger.Shared;
     }
 
     public void Reset()
     {
         _activeWebhookUrl = null;
+        LastError = null;
     }
 
     internal List<string> GetWebhookUrls()
@@ -98,10 +105,16 @@ public sealed class WebhookService
             {
                 using var response = await _api.PostRawAsync(cachedUrl, json);
                 if (response.IsSuccessStatusCode)
+                {
+                    LastSuccessUtc = DateTimeOffset.UtcNow;
+                    LastError = null;
                     return await response.Content.ReadAsStringAsync();
+                }
 
                 if (response.StatusCode == HttpStatusCode.Gone)
                 {
+                    LastError = "Registration deleted (HTTP 410)";
+                    _logger.Warning("Webhook", $"Webhook '{type}' returned HTTP 410 Gone; registration deleted.");
                     await HandleRegistrationDeletedAsync(sentWebhookId);
                     throw new InvalidOperationException("Registration deleted (410). Re-register required.");
                 }
@@ -109,6 +122,8 @@ public sealed class WebhookService
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
                 _activeWebhookUrl = null;
+                LastError = ex.Message;
+                _logger.Warning("Webhook", $"Cached webhook URL failed for '{type}': {ex.Message}");
             }
         }
         else if (cachedUrl != null)
@@ -129,21 +144,28 @@ public sealed class WebhookService
                 {
                     if (string.Equals(_settings.Data.WebhookId, sentWebhookId, StringComparison.Ordinal))
                         _activeWebhookUrl = url;
+                    LastSuccessUtc = DateTimeOffset.UtcNow;
+                    LastError = null;
                     return await response.Content.ReadAsStringAsync();
                 }
 
                 if (response.StatusCode == HttpStatusCode.Gone)
                 {
+                    LastError = "Registration deleted (HTTP 410)";
+                    _logger.Warning("Webhook", $"Webhook '{type}' returned HTTP 410 Gone; registration deleted.");
                     await HandleRegistrationDeletedAsync(sentWebhookId);
                     throw new InvalidOperationException("Registration deleted (410). Re-register required.");
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
+                LastError = ex.Message;
+                _logger.Warning("Webhook", $"Webhook URL failed for '{type}': {ex.Message}");
                 continue;
             }
         }
 
+        _logger.Error("Webhook", $"All webhook URLs failed for '{type}'.");
         return null;
     }
 
