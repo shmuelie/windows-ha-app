@@ -186,8 +186,50 @@ public class SensorManagerTests
 
         sentDisabledStates.Clear();
         await mgr.SetAllSensorsEnabledAsync(true);
-        Assert.Equal(24, sentDisabledStates.Count);
+        Assert.Equal(mgr.AllSensors.Count, sentDisabledStates.Count);
         Assert.All(sentDisabledStates, x => Assert.False(x.Disabled));
+    }
+
+    [Fact]
+    public async Task UpdateAllSensorsAsync_ChangeOnlyDiffing_SkipsUnchangedUntilForceAll()
+    {
+        using var scope = new TempSettingsScope();
+        await scope.Settings.LoadAsync();
+        ConfigureRegistered(scope, "current_user", "app_version");
+
+        int updateCalls = 0;
+        using var handler = new MockHttpMessageHandler((_, body, _) =>
+        {
+            using var doc = JsonDocument.Parse(body!);
+            var type = doc.RootElement.GetProperty("type").GetString();
+            if (type == "get_config")
+                return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{}"""));
+            if (type == "register_sensor")
+                return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{"success":true}"""));
+            if (type == "update_sensor_states")
+            {
+                Interlocked.Increment(ref updateCalls);
+                return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{"current_user":{"success":true},"app_version":{"success":true}}"""));
+            }
+            return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{}"""));
+        });
+
+        using var tokenSvc = new TokenService(scope.Settings, handler);
+        using var api = new HaApiService(scope.Settings, tokenSvc, handler);
+        var webhook = new WebhookService(scope.Settings, api);
+        using var mgr = new SensorManager(webhook, scope.Settings);
+
+        await mgr.InitializeAsync();
+        await mgr.UpdateAllSensorsAsync(forceAll: false);
+        Assert.Equal(1, updateCalls);
+
+        // Second call with unchanged sensor values should not POST again
+        await mgr.UpdateAllSensorsAsync(forceAll: false);
+        Assert.Equal(1, updateCalls);
+
+        // ForceAll bypasses diffing and sends all enabled sensors
+        await mgr.UpdateAllSensorsAsync(forceAll: true);
+        Assert.Equal(2, updateCalls);
     }
 
     private sealed class AsyncSensorManagerHolder(SensorManager manager) : IAsyncDisposable

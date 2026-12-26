@@ -116,14 +116,15 @@ public class ViewModelTests
         var vm = new SensorsViewModel(manager, new ImmediateDispatcher());
         await vm.InitializeAsync();
 
-        Assert.Equal(24, vm.FilteredSensors.Count);
+        var expectedTotal = manager.AllSensors.Count;
+        Assert.Equal(expectedTotal, vm.FilteredSensors.Count);
 
         vm.ApplyFilter("battery");
         Assert.Equal(2, vm.FilteredSensors.Count);
         Assert.All(vm.FilteredSensors, s => Assert.Contains("battery", s.UniqueId, StringComparison.OrdinalIgnoreCase));
 
         vm.ApplyFilter("");
-        Assert.Equal(24, vm.FilteredSensors.Count);
+        Assert.Equal(expectedTotal, vm.FilteredSensors.Count);
 
         await vm.DisableAllCommand.ExecuteAsync(null);
         Assert.All(vm.FilteredSensors, s => Assert.False(s.IsEnabled));

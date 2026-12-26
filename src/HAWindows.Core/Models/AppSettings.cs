@@ -62,6 +62,7 @@ public sealed class AppSettings
     public bool StartMinimized { get; set; }
     public bool LocationTrackingEnabled { get; set; }
     public int SensorUpdateIntervalSeconds { get; set; } = 60;
+    public int UserIdleThresholdSeconds { get; set; } = 300;
     public bool NotificationsEnabled { get; set; } = true;
     public string AppTheme { get; set; } = "System";
 
@@ -89,14 +90,20 @@ public sealed class AppSettings
         ["display_count"] = true,
         ["primary_display_resolution"] = true,
         ["bluetooth_state"] = true,
+        ["bluetooth_connected_devices"] = true,
         ["audio_output"] = true,
+        ["audio_input"] = true,
         ["audio_volume"] = true,
+        ["audio_muted"] = true,
         ["active_window"] = true,
         ["screen_state"] = true,
+        ["user_active"] = true,
+        ["focus_assist"] = true,
         ["power_source"] = true,
         ["uptime"] = true,
         ["process_count"] = true,
         ["current_user"] = true,
+        ["app_version"] = true,
         ["microphone_in_use"] = true,
         ["camera_in_use"] = true,
         ["system_theme"] = true,

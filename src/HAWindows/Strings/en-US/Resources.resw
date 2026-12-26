@@ -218,7 +218,7 @@
     <value>Manage Sensors</value>
   </data>
   <data name="Settings_ManageSensorsCard.Description" xml:space="preserve">
-    <value>Enable, disable, and inspect live readings for all 24 Windows sensors</value>
+    <value>Enable, disable, and inspect live readings for all 30 Windows sensors</value>
   </data>
   <data name="Settings_ManageSensorsButton.Content" xml:space="preserve">
     <value>Open Sensors</value>

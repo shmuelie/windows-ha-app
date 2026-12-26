@@ -79,7 +79,7 @@ public class SettingsServiceTests : IDisposable
 
         Assert.True(File.Exists(path + ".corrupt"));
         Assert.NotNull(service.Data.DeviceId);
-        Assert.Equal(24, service.Data.EnabledSensors.Count);
+        Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, service.Data.EnabledSensors.Count);
 
         var reloaded = JsonSerializer.Deserialize(await File.ReadAllTextAsync(path), SettingsJsonContext.Default.AppSettings);
         Assert.NotNull(reloaded);

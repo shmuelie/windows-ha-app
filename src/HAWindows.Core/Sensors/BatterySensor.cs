@@ -14,6 +14,18 @@ public sealed class BatteryLevelSensor : ISensor
     public string? StateClass => "measurement";
     public string? EntityCategory => "diagnostic";
 
+    public bool IsAvailableOnDevice()
+    {
+        try
+        {
+            return Battery.AggregateBattery.GetReport().Status != BatteryStatus.NotPresent;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public Task<object?> GetStateAsync()
     {
         try
@@ -46,6 +58,18 @@ public sealed class BatteryStateSensor : ISensor
     public string? UnitOfMeasurement => null;
     public string? StateClass => null;
     public string? EntityCategory => "diagnostic";
+
+    public bool IsAvailableOnDevice()
+    {
+        try
+        {
+            return Battery.AggregateBattery.GetReport().Status != BatteryStatus.NotPresent;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public Task<object?> GetStateAsync()
     {

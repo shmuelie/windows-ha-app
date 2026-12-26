@@ -357,6 +357,7 @@ public sealed class SettingsService
                 StartMinimized = Data.StartMinimized,
                 LocationTrackingEnabled = Data.LocationTrackingEnabled,
                 SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
+                UserIdleThresholdSeconds = Data.UserIdleThresholdSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
                 AppTheme = Data.AppTheme,
                 WindowX = Data.WindowX,

@@ -275,8 +275,11 @@ public class DscResourceTests : IDisposable
         Assert.Equal(false, sensorSchema["additionalProperties"]?.GetValue<bool>());
         Assert.Contains("uniqueId", sensorSchema["required"]!.AsArray().Select(n => n?.GetValue<string>()));
         var enumIds = sensorSchema["properties"]!["uniqueId"]!["enum"]!.AsArray().Select(n => n?.GetValue<string>()).ToList();
-        Assert.Equal(24, enumIds.Count);
+        Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, enumIds.Count);
         Assert.Contains("battery_level", enumIds);
+        Assert.Contains("user_active", enumIds);
+        Assert.Contains("focus_assist", enumIds);
+        Assert.Contains("app_version", enumIds);
     }
 
     [Fact]

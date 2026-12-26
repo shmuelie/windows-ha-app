@@ -31,6 +31,12 @@ public interface ISensor
     /// <summary>Entity category (diagnostic, config, or null).</summary>
     string? EntityCategory { get; }
 
+    /// <summary>Logical UI grouping category for Sensors settings.</summary>
+    string Category => SensorCategories.FromUniqueId(UniqueId);
+
+    /// <summary>Whether the underlying hardware/capability is present on this device.</summary>
+    bool IsAvailableOnDevice() => true;
+
     /// <summary>Reads the current sensor state (null indicates unknown for numeric sensors).</summary>
     Task<object?> GetStateAsync();
 
@@ -67,4 +73,24 @@ public interface ISensor
             Attributes = await GetAttributesAsync(),
         };
     }
+}
+
+public static class SensorCategories
+{
+    public const string BatteryAndPower = "Battery & Power";
+    public const string Network = "Network";
+    public const string Hardware = "Hardware & Performance";
+    public const string DisplayAndAudio = "Display & Audio";
+    public const string PrivacyAndActivity = "Privacy & Activity";
+    public const string System = "System";
+
+    public static string FromUniqueId(string uniqueId) => uniqueId switch
+    {
+        "battery_level" or "battery_state" or "power_source" => BatteryAndPower,
+        "network_type" or "wifi_ssid" or "wifi_signal" or "bluetooth_state" or "bluetooth_connected_devices" => Network,
+        "cpu_usage" or "memory_usage" or "memory_available" or "storage_free" or "storage_used_percent" => Hardware,
+        "display_count" or "primary_display_resolution" or "audio_output" or "audio_input" or "audio_volume" or "audio_muted" => DisplayAndAudio,
+        "active_window" or "screen_state" or "user_active" or "focus_assist" or "microphone_in_use" or "camera_in_use" => PrivacyAndActivity,
+        _ => System,
+    };
 }

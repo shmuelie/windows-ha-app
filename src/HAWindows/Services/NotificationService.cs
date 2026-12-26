@@ -475,7 +475,7 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                     break;
 
                 case "command_update_sensors":
-                    _ = App.Current.SensorManager.UpdateAllSensorsAsync();
+                    _ = App.Current.SensorManager.UpdateAllSensorsAsync(forceAll: true);
                     break;
 
                 case "command_app_lock":
