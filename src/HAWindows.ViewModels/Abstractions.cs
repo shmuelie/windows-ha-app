@@ -30,10 +30,13 @@ public interface IStartupTaskService
 public interface INavigationService
 {
     void NavigateToSetup();
+    void NavigateToAddServer();
     void NavigateToDashboard();
     void NavigateToSensors();
     void NavigateToSettings();
     void NavigateToTroubleshooting();
+    Task SwitchServerAsync(string serverId);
+    Task RemoveServerAsync(string serverId);
     Task DisconnectAsync();
 }
 

@@ -15,11 +15,54 @@ public sealed partial class SetupPage : Page
     private bool _initHandlerAttached;
     private bool _authHandlerAttached;
     private Exception? _webViewInitException;
+    private CancellationTokenSource? _discoveryCts;
 
     public SetupPage()
     {
         ViewModel = App.Current.Services.GetRequiredService<SetupViewModel>();
         this.InitializeComponent();
+    }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        ViewModel.IsAddingAdditionalServer = e.Parameter is string p &&
+            string.Equals(p, "add-server", StringComparison.OrdinalIgnoreCase);
+        CancelAddServerButton.Visibility = ViewModel.IsAddingAdditionalServer
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        await RunDiscoveryAsync();
+    }
+
+    private async Task RunDiscoveryAsync()
+    {
+        _discoveryCts?.Cancel();
+        _discoveryCts?.Dispose();
+        _discoveryCts = new CancellationTokenSource();
+        await ViewModel.DiscoverLocalServersAsync(_discoveryCts.Token);
+    }
+
+    private async void RescanButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RunDiscoveryAsync();
+    }
+
+    private async void DiscoveredServersList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is HAWindows.Services.DiscoveredHomeAssistantServer server)
+        {
+            ViewModel.SelectDiscoveredServer(server);
+            ServerUrlBox.Text = server.Url;
+            await StartConnectionAsync();
+        }
+    }
+
+    private void CancelAddServerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Current.MainWindow is MainWindow mw)
+        {
+            mw.NavigateToDashboard();
+        }
     }
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
@@ -59,6 +102,9 @@ public sealed partial class SetupPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        _discoveryCts?.Cancel();
+        _discoveryCts?.Dispose();
+        _discoveryCts = null;
         CleanupAuthWebView();
     }
 

@@ -52,6 +52,16 @@ public sealed class SettingsService
                     Data.RefreshToken = UnprotectSecret(Data.RefreshToken, ref needsSave);
                     Data.WebhookId = UnprotectSecret(Data.WebhookId, ref needsSave);
                     Data.WebhookSecret = UnprotectSecret(Data.WebhookSecret, ref needsSave);
+
+                    Data.Servers ??= new List<ServerProfile>();
+                    foreach (var srv in Data.Servers)
+                    {
+                        srv.AccessToken = UnprotectSecret(srv.AccessToken, ref needsSave);
+                        srv.RefreshToken = UnprotectSecret(srv.RefreshToken, ref needsSave);
+                        srv.WebhookId = UnprotectSecret(srv.WebhookId, ref needsSave);
+                        srv.WebhookSecret = UnprotectSecret(srv.WebhookSecret, ref needsSave);
+                        srv.HomeWifiSsids ??= new List<string>();
+                    }
                 }
                 catch (JsonException ex)
                 {
@@ -71,6 +81,8 @@ public sealed class SettingsService
                 }
             }
 
+            Data.Servers ??= new List<ServerProfile>();
+            Data.HomeWifiSsids ??= new List<string>();
             Data.EnabledSensors ??= new Dictionary<string, bool>();
             foreach (var (sensorId, defaultEnabled) in AppSettings.CreateDefaultEnabledSensors())
             {
@@ -87,6 +99,11 @@ public sealed class SettingsService
                 needsSave = true;
             }
 
+            if (MigrateLegacyServerIfNeeded())
+            {
+                needsSave = true;
+            }
+
             if (needsSave)
             {
                 await SaveUnlockedAsync();
@@ -96,6 +113,193 @@ public sealed class SettingsService
         {
             _ioLock.Release();
         }
+    }
+
+    private bool MigrateLegacyServerIfNeeded()
+    {
+        bool changed = false;
+        if (Data.Servers.Count == 0 && !string.IsNullOrWhiteSpace(Data.ServerUrl))
+        {
+            var ssids = ServerUrlResolver.ParseSsids(Data.HomeWifiSsid, Data.HomeWifiSsids).ToList();
+            var profile = new ServerProfile
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = DeriveServerName(Data.ServerUrl),
+                ServerUrl = Data.ServerUrl,
+                RemoteUiUrl = Data.RemoteUiUrl,
+                CloudhookUrl = Data.CloudhookUrl,
+                AccessToken = Data.AccessToken,
+                RefreshToken = Data.RefreshToken,
+                WebhookId = Data.WebhookId,
+                WebhookSecret = Data.WebhookSecret,
+                DeviceId = Data.DeviceId,
+                DeviceName = Data.DeviceName,
+                HomeWifiSsids = ssids,
+                PreferLocalOnEthernet = Data.PreferLocalOnEthernet,
+            };
+            Data.Servers.Add(profile);
+            Data.ActiveServerId = profile.Id;
+            changed = true;
+        }
+        else if (Data.Servers.Count > 0)
+        {
+            var active = Data.Servers.FirstOrDefault(s => s.Id == Data.ActiveServerId) ?? Data.Servers[0];
+            if (Data.ActiveServerId != active.Id)
+            {
+                Data.ActiveServerId = active.Id;
+                changed = true;
+            }
+            // Keep top-level legacy fields synchronized with active server when top-level is empty
+            if (string.IsNullOrEmpty(Data.ServerUrl) && !string.IsNullOrEmpty(active.ServerUrl))
+            {
+                ApplyServerToTopLevel(active);
+            }
+        }
+
+        return changed;
+    }
+
+    public static string DeriveServerName(string? serverUrl)
+    {
+        if (Uri.TryCreate(serverUrl, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+            return uri.Host;
+        return "Home Assistant";
+    }
+
+    public ServerProfile? GetActiveServer() =>
+        Data.Servers.FirstOrDefault(s => s.Id == Data.ActiveServerId) ?? Data.Servers.FirstOrDefault();
+
+    public void SyncTopLevelToActiveServer(string? displayName = null)
+    {
+        if (string.IsNullOrWhiteSpace(Data.ServerUrl))
+            return;
+
+        var active = Data.Servers.FirstOrDefault(s => s.Id == Data.ActiveServerId)
+            ?? Data.Servers.FirstOrDefault(s => string.Equals(s.ServerUrl, Data.ServerUrl, StringComparison.OrdinalIgnoreCase));
+
+        var ssids = ServerUrlResolver.ParseSsids(Data.HomeWifiSsid, Data.HomeWifiSsids).ToList();
+        if (active == null)
+        {
+            active = new ServerProfile
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = string.IsNullOrWhiteSpace(displayName) ? DeriveServerName(Data.ServerUrl) : displayName.Trim(),
+            };
+            Data.Servers.Add(active);
+        }
+        else if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            active.Name = displayName.Trim();
+        }
+
+        active.ServerUrl = Data.ServerUrl;
+        active.RemoteUiUrl = Data.RemoteUiUrl;
+        active.CloudhookUrl = Data.CloudhookUrl;
+        active.AccessToken = Data.AccessToken;
+        active.RefreshToken = Data.RefreshToken;
+        active.WebhookId = Data.WebhookId;
+        active.WebhookSecret = Data.WebhookSecret;
+        active.DeviceId = Data.DeviceId;
+        active.DeviceName = Data.DeviceName;
+        active.HomeWifiSsids = ssids;
+        active.PreferLocalOnEthernet = Data.PreferLocalOnEthernet;
+        Data.ActiveServerId = active.Id;
+    }
+
+    private void ApplyServerToTopLevel(ServerProfile? server)
+    {
+        if (server == null)
+        {
+            Data.ActiveServerId = null;
+            Data.ServerUrl = null;
+            Data.RemoteUiUrl = null;
+            Data.CloudhookUrl = null;
+            Data.AccessToken = null;
+            Data.RefreshToken = null;
+            Data.WebhookId = null;
+            Data.WebhookSecret = null;
+            Data.HomeWifiSsid = null;
+            Data.HomeWifiSsids = new List<string>();
+            return;
+        }
+
+        Data.ActiveServerId = server.Id;
+        Data.ServerUrl = server.ServerUrl;
+        Data.RemoteUiUrl = server.RemoteUiUrl;
+        Data.CloudhookUrl = server.CloudhookUrl;
+        Data.AccessToken = server.AccessToken;
+        Data.RefreshToken = server.RefreshToken;
+        Data.WebhookId = server.WebhookId;
+        Data.WebhookSecret = server.WebhookSecret;
+        Data.DeviceId = string.IsNullOrEmpty(server.DeviceId) ? (Data.DeviceId ?? Guid.NewGuid().ToString("N")) : server.DeviceId;
+        Data.DeviceName = server.DeviceName ?? Data.DeviceName;
+        Data.HomeWifiSsids = [.. server.HomeWifiSsids];
+        Data.HomeWifiSsid = server.HomeWifiSsids.Count > 0 ? string.Join(", ", server.HomeWifiSsids) : null;
+        Data.PreferLocalOnEthernet = server.PreferLocalOnEthernet;
+    }
+
+    public async Task<bool> SwitchActiveServerAsync(string serverId)
+    {
+        var target = Data.Servers.FirstOrDefault(s => s.Id == serverId);
+        if (target == null) return false;
+
+        SyncTopLevelToActiveServer();
+        ApplyServerToTopLevel(target);
+        await SaveAsync();
+        return true;
+    }
+
+    public async Task<bool> RemoveServerAsync(string serverId)
+    {
+        var index = Data.Servers.FindIndex(s => s.Id == serverId);
+        if (index < 0) return false;
+
+        var wasActive = string.Equals(Data.ActiveServerId, serverId, StringComparison.Ordinal);
+        Data.Servers.RemoveAt(index);
+
+        if (wasActive)
+        {
+            ApplyServerToTopLevel(Data.Servers.FirstOrDefault());
+        }
+
+        await SaveAsync();
+        return true;
+    }
+
+    public async Task SaveNewServerProfileAsync(string? displayName = null)
+    {
+        var ssids = ServerUrlResolver.ParseSsids(Data.HomeWifiSsid, Data.HomeWifiSsids).ToList();
+        var existing = Data.Servers.FirstOrDefault(s =>
+            string.Equals(s.ServerUrl, Data.ServerUrl, StringComparison.OrdinalIgnoreCase));
+
+        if (existing != null)
+        {
+            Data.ActiveServerId = existing.Id;
+            SyncTopLevelToActiveServer(displayName);
+        }
+        else
+        {
+            var profile = new ServerProfile
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = string.IsNullOrWhiteSpace(displayName) ? DeriveServerName(Data.ServerUrl) : displayName.Trim(),
+                ServerUrl = Data.ServerUrl,
+                RemoteUiUrl = Data.RemoteUiUrl,
+                CloudhookUrl = Data.CloudhookUrl,
+                AccessToken = Data.AccessToken,
+                RefreshToken = Data.RefreshToken,
+                WebhookId = Data.WebhookId,
+                WebhookSecret = Data.WebhookSecret,
+                DeviceId = Data.DeviceId ?? Guid.NewGuid().ToString("N"),
+                DeviceName = Data.DeviceName,
+                HomeWifiSsids = ssids,
+                PreferLocalOnEthernet = Data.PreferLocalOnEthernet,
+            };
+            Data.Servers.Add(profile);
+            Data.ActiveServerId = profile.Id;
+        }
+
+        await SaveAsync();
     }
 
     public async Task SaveAsync()
@@ -118,8 +322,28 @@ public sealed class SettingsService
         {
             using var _ = SettingsFileLock.Acquire(_settingsFile);
             Directory.CreateDirectory(_settingsFolder);
+            SyncTopLevelToActiveServer();
+            var persistedServers = Data.Servers.Select(s => new ServerProfile
+            {
+                Id = s.Id,
+                Name = s.Name,
+                ServerUrl = s.ServerUrl,
+                RemoteUiUrl = s.RemoteUiUrl,
+                CloudhookUrl = s.CloudhookUrl,
+                AccessToken = SecretProtector.Protect(s.AccessToken),
+                RefreshToken = SecretProtector.Protect(s.RefreshToken),
+                WebhookId = SecretProtector.Protect(s.WebhookId),
+                WebhookSecret = SecretProtector.Protect(s.WebhookSecret),
+                DeviceId = s.DeviceId,
+                DeviceName = s.DeviceName,
+                HomeWifiSsids = [.. s.HomeWifiSsids],
+                PreferLocalOnEthernet = s.PreferLocalOnEthernet,
+            }).ToList();
+
             var persisted = new AppSettings
             {
+                ActiveServerId = Data.ActiveServerId,
+                Servers = persistedServers,
                 ServerUrl = Data.ServerUrl,
                 AccessToken = SecretProtector.Protect(Data.AccessToken),
                 RefreshToken = SecretProtector.Protect(Data.RefreshToken),
@@ -141,6 +365,8 @@ public sealed class SettingsService
                 WindowHeight = Data.WindowHeight,
                 EnabledSensors = new Dictionary<string, bool>(Data.EnabledSensors),
                 HomeWifiSsid = Data.HomeWifiSsid,
+                HomeWifiSsids = [.. Data.HomeWifiSsids],
+                PreferLocalOnEthernet = Data.PreferLocalOnEthernet,
             };
             var json = JsonSerializer.Serialize(persisted, SettingsJsonContext.Default.AppSettings);
             tempFile = Path.Combine(_settingsFolder, $"{Path.GetFileName(_settingsFile)}.{Guid.NewGuid():N}.tmp");

@@ -53,10 +53,13 @@ public class ViewModelTests
     {
         public List<string> Events { get; } = new();
         public void NavigateToSetup() => Events.Add("setup");
+        public void NavigateToAddServer() => Events.Add("add-server");
         public void NavigateToDashboard() => Events.Add("dashboard");
         public void NavigateToSensors() => Events.Add("sensors");
         public void NavigateToSettings() => Events.Add("settings");
         public void NavigateToTroubleshooting() => Events.Add("troubleshooting");
+        public Task SwitchServerAsync(string serverId) { Events.Add($"switch:{serverId}"); return Task.CompletedTask; }
+        public Task RemoveServerAsync(string serverId) { Events.Add($"remove:{serverId}"); return Task.CompletedTask; }
         public Task DisconnectAsync() { Events.Add("disconnect"); return Task.CompletedTask; }
     }
 

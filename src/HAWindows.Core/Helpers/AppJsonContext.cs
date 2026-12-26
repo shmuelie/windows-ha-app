@@ -9,6 +9,9 @@ namespace HAWindows;
 /// Provides compile-time serialization metadata for all types used with System.Text.Json.
 /// </summary>
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(ServerProfile))]
+[JsonSerializable(typeof(List<ServerProfile>))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(TokenResponse))]
 [JsonSerializable(typeof(RegistrationRequest))]
 [JsonSerializable(typeof(RegistrationResponse))]
@@ -55,6 +58,9 @@ public partial class AppJsonContext : JsonSerializerContext;
 /// Same as AppJsonContext but with WriteIndented for settings file.
 /// </summary>
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(ServerProfile))]
+[JsonSerializable(typeof(List<ServerProfile>))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = true)]

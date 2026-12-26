@@ -59,7 +59,7 @@ public sealed partial class TokenService : IDisposable
             if (!forceRefresh && !string.IsNullOrEmpty(_settings.Data.AccessToken) && DateTime.UtcNow < _tokenExpiry)
                 return _settings.Data.AccessToken;
 
-            var serverUrl = _settings.Data.ServerUrl.TrimEnd('/');
+            var serverUrl = (ServerUrlResolver.ResolveBaseUrl(_settings.Data) ?? _settings.Data.ServerUrl!).TrimEnd('/');
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token",
@@ -124,7 +124,7 @@ public sealed partial class TokenService : IDisposable
         {
             try
             {
-                var serverUrl = _settings.Data.ServerUrl.TrimEnd('/');
+                var serverUrl = (ServerUrlResolver.ResolveBaseUrl(_settings.Data) ?? _settings.Data.ServerUrl).TrimEnd('/');
                 using var content = new FormUrlEncodedContent(new Dictionary<string, string>
                 {
                     ["token"] = _settings.Data.RefreshToken,
@@ -136,6 +136,12 @@ public sealed partial class TokenService : IDisposable
         }
 
         _tokenExpiry = DateTime.MinValue;
+        var activeId = _settings.Data.ActiveServerId;
+        if (!string.IsNullOrEmpty(activeId))
+        {
+            _settings.Data.Servers.RemoveAll(s => s.Id == activeId);
+        }
+        _settings.Data.ActiveServerId = null;
         _settings.Data.ServerUrl = null;
         _settings.Data.AccessToken = null;
         _settings.Data.RefreshToken = null;

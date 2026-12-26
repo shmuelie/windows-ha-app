@@ -25,7 +25,7 @@ public sealed partial class HaApiService : IDisposable
             : new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
     }
 
-    private string BaseUrl => (_settings.Data.ServerUrl ?? "").TrimEnd('/');
+    private string BaseUrl => (ServerUrlResolver.ResolveBaseUrl(_settings.Data) ?? "").TrimEnd('/');
 
     private async Task<HttpResponseMessage> SendAuthenticatedWithRetryAsync(
         Func<string, HttpRequestMessage> requestFactory)

@@ -43,6 +43,7 @@ public sealed partial class SettingsPage : Page
             SensorIntervalBox.Value = ViewModel.SensorUpdateIntervalSeconds;
             LocationTrackingToggle.IsOn = ViewModel.LocationTrackingEnabled;
             HomeWifiBox.Text = ViewModel.HomeWifiSsid;
+            PreferEthernetToggle.IsOn = ViewModel.PreferLocalOnEthernet;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
 
             ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
@@ -104,6 +105,35 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SaveHomeWifiSsidAsync(HomeWifiBox.Text);
+    }
+
+    private async void PreferEthernetToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetPreferLocalOnEthernetAsync(PreferEthernetToggle.IsOn);
+    }
+
+    private void AddServerButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.AddServerCommand.Execute(null);
+    }
+
+    private async void SwitchServerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string serverId })
+        {
+            await ViewModel.SwitchServerAsync(serverId);
+            SyncControlsFromViewModel();
+        }
+    }
+
+    private async void RemoveServerButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string serverId })
+        {
+            await ViewModel.RemoveServerAsync(serverId);
+            SyncControlsFromViewModel();
+        }
     }
 
     private async void NotificationsToggle_Toggled(object sender, RoutedEventArgs e)

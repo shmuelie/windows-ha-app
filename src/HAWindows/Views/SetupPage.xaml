@@ -4,59 +4,130 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:svc="using:HAWindows.Services"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
     <Grid Padding="40" RowDefinitions="Auto,*,Auto">
-        <!-- Step 1: Server URL -->
-        <StackPanel
+        <!-- Step 1: Server URL & Local Discovery -->
+        <ScrollViewer
             x:Name="ServerPanel"
             Grid.Row="0"
-            Spacing="16"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            MaxWidth="500">
-
-            <TextBlock
-                x:Uid="Setup_WelcomeTitle"
-                Text="Welcome to HA Windows"
-                Style="{StaticResource TitleTextBlockStyle}"
-                AutomationProperties.HeadingLevel="Level1"
-                HorizontalAlignment="Center" />
-
-            <TextBlock
-                x:Uid="Setup_WelcomeSubtitle"
-                Text="Connect to your Home Assistant instance"
-                Style="{StaticResource SubtitleTextBlockStyle}"
-                AutomationProperties.HeadingLevel="Level2"
+            Grid.RowSpan="3"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel
+                Spacing="16"
                 HorizontalAlignment="Center"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                VerticalAlignment="Center"
+                MaxWidth="520"
+                MinWidth="340">
 
-            <TextBox
-                x:Name="ServerUrlBox"
-                x:Uid="Setup_ServerUrlBox"
-                AutomationProperties.AutomationId="ServerUrlBox"
-                Header="Server URL"
-                PlaceholderText="http://homeassistant.local:8123"
-                KeyDown="ServerUrlBox_KeyDown" />
+                <TextBlock
+                    x:Uid="Setup_WelcomeTitle"
+                    Text="Welcome to HA Windows"
+                    Style="{StaticResource TitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level1"
+                    HorizontalAlignment="Center" />
 
-            <Button
-                x:Name="ConnectButton"
-                x:Uid="Setup_ConnectButton"
-                AutomationProperties.AutomationId="ConnectButton"
-                Content="Connect"
-                Style="{StaticResource AccentButtonStyle}"
-                HorizontalAlignment="Stretch"
-                Click="ConnectButton_Click" />
+                <TextBlock
+                    x:Uid="Setup_WelcomeSubtitle"
+                    Text="Connect to your Home Assistant instance"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level2"
+                    HorizontalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-            <InfoBar
-                x:Name="ErrorBar"
-                AutomationProperties.AutomationId="ErrorBar"
-                AutomationProperties.LiveSetting="Assertive"
-                IsOpen="False"
-                Severity="Error"
-                IsClosable="True" />
-        </StackPanel>
+                <!-- Discovered Local Servers -->
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBlock
+                            x:Uid="Setup_DiscoveredHeading"
+                            Text="Discovered on local network"
+                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                            VerticalAlignment="Center" />
+                        <ProgressRing
+                            x:Name="DiscoveryProgressRing"
+                            Grid.Column="1"
+                            IsActive="{x:Bind ViewModel.IsDiscovering, Mode=OneWay}"
+                            Width="16"
+                            Height="16"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center" />
+                        <Button
+                            x:Name="RescanButton"
+                            x:Uid="Setup_RescanButton"
+                            Grid.Column="2"
+                            AutomationProperties.AutomationId="SetupRescanButton"
+                            Content="Rescan"
+                            Click="RescanButton_Click" />
+                    </Grid>
+
+                    <ListView
+                        x:Name="DiscoveredServersList"
+                        AutomationProperties.AutomationId="DiscoveredServersList"
+                        AutomationProperties.Name="Discovered Home Assistant servers"
+                        ItemsSource="{x:Bind ViewModel.DiscoveredServers}"
+                        SelectionMode="None"
+                        IsItemClickEnabled="True"
+                        ItemClick="DiscoveredServersList_ItemClick">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:DiscoveredHomeAssistantServer">
+                                <Border
+                                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12,10"
+                                    Margin="0,2">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <FontIcon Glyph="&#xE80F;" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind Url}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </StackPanel>
+                                        <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" Opacity="0.7" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </StackPanel>
+
+                <TextBox
+                    x:Name="ServerUrlBox"
+                    x:Uid="Setup_ServerUrlBox"
+                    AutomationProperties.AutomationId="ServerUrlBox"
+                    Header="Server URL"
+                    PlaceholderText="http://homeassistant.local:8123"
+                    KeyDown="ServerUrlBox_KeyDown" />
+
+                <Button
+                    x:Name="ConnectButton"
+                    x:Uid="Setup_ConnectButton"
+                    AutomationProperties.AutomationId="ConnectButton"
+                    Content="Connect"
+                    Style="{StaticResource AccentButtonStyle}"
+                    HorizontalAlignment="Stretch"
+                    Click="ConnectButton_Click" />
+
+                <Button
+                    x:Name="CancelAddServerButton"
+                    x:Uid="Setup_CancelAddServerButton"
+                    AutomationProperties.AutomationId="CancelAddServerButton"
+                    Content="Cancel"
+                    HorizontalAlignment="Stretch"
+                    Visibility="Collapsed"
+                    Click="CancelAddServerButton_Click" />
+
+                <InfoBar
+                    x:Name="ErrorBar"
+                    AutomationProperties.AutomationId="ErrorBar"
+                    AutomationProperties.LiveSetting="Assertive"
+                    IsOpen="False"
+                    Severity="Error"
+                    IsClosable="True" />
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- Step 2: OAuth WebView -->
         <Grid

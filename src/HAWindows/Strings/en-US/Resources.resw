@@ -91,6 +91,15 @@
   <data name="Setup_WelcomeSubtitle.Text" xml:space="preserve">
     <value>Connect to your Home Assistant instance</value>
   </data>
+  <data name="Setup_DiscoveredHeading.Text" xml:space="preserve">
+    <value>Discovered on local network</value>
+  </data>
+  <data name="Setup_RescanButton.Content" xml:space="preserve">
+    <value>Rescan</value>
+  </data>
+  <data name="Setup_CancelAddServerButton.Content" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="Setup_ServerUrlBox.Header" xml:space="preserve">
     <value>Server URL</value>
   </data>
@@ -223,14 +232,29 @@
   <data name="Settings_LocationTrackingCard.Description" xml:space="preserve">
     <value>Periodically send Windows Geolocation updates to Home Assistant</value>
   </data>
+  <data name="Settings_ServersCard.Header" xml:space="preserve">
+    <value>Configured Servers</value>
+  </data>
+  <data name="Settings_ServersCard.Description" xml:space="preserve">
+    <value>Add, switch between, or remove Home Assistant servers</value>
+  </data>
+  <data name="Settings_AddServerButton.Content" xml:space="preserve">
+    <value>Add Server</value>
+  </data>
   <data name="Settings_HomeWifiCard.Header" xml:space="preserve">
-    <value>Home Wi-Fi SSID</value>
+    <value>Home Wi-Fi SSIDs</value>
   </data>
   <data name="Settings_HomeWifiCard.Description" xml:space="preserve">
-    <value>Use local server URL on this network and remote UI URL elsewhere</value>
+    <value>Comma-separated home Wi-Fi SSIDs that use the local server URL instead of remote UI URL</value>
   </data>
   <data name="Settings_HomeWifiBox.PlaceholderText" xml:space="preserve">
-    <value>MyHomeWiFi</value>
+    <value>MyHomeWiFi, MyHomeWiFi-5G</value>
+  </data>
+  <data name="Settings_PreferEthernetCard.Header" xml:space="preserve">
+    <value>Prefer Local URL on Ethernet</value>
+  </data>
+  <data name="Settings_PreferEthernetCard.Description" xml:space="preserve">
+    <value>Use the local server URL automatically when connected via wired Ethernet</value>
   </data>
   <data name="Settings_SendLocationCard.Header" xml:space="preserve">
     <value>Manual Location Update</value>
