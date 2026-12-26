@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using HAWindows.Helpers;
 using HAWindows.Services;
 
 namespace HAWindows.ViewModels;
@@ -8,6 +9,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
+    private readonly IAppInfoProvider _appInfo;
     private readonly Func<string, bool> _isOnHomeWifi;
 
     [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
@@ -19,18 +21,42 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    [ObservableProperty]
+    public partial bool IsFrontendLoaded { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnectionBannerOpen))]
+    public partial bool IsDisconnected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsConnectionBannerOpen))]
+    public partial string ConnectionBannerMessage { get; set; }
+
+    public bool IsConnectionBannerOpen => IsDisconnected || !string.IsNullOrEmpty(ConnectionBannerMessage);
+
+    public string AppVersion => _appInfo.Version;
+
     public DashboardViewModel(
         SettingsService settings,
         TokenService tokenService,
-        Func<string, bool>? isOnHomeWifi = null)
+        Func<string, bool>? isOnHomeWifi = null,
+        IAppInfoProvider? appInfo = null)
     {
         _settings = settings;
         _tokenService = tokenService;
         _isOnHomeWifi = isOnHomeWifi ?? WebhookService.IsOnHomeWifi;
+        _appInfo = appInfo ?? AssemblyAppInfoProvider.Default;
 
-        ConnectionStatus = "Connected";
+        ConnectionStatus = "Connecting...";
+        ConnectionBannerMessage = string.Empty;
         IsLoading = true;
     }
+
+    public ExternalBusConfigResponse CreateConfigResponse(long id) =>
+        ExternalBusProtocol.CreateConfigResponse(id, _appInfo.Version);
+
+    public string SerializeConfigResponse(long id) =>
+        ExternalBusProtocol.SerializeConfigResponse(id, _appInfo.Version);
 
     public static bool IsValidJsIdentifier(string? identifier) =>
         !string.IsNullOrEmpty(identifier) && ValidJsIdentifierRegex().IsMatch(identifier);
@@ -99,16 +125,73 @@ public sealed partial class DashboardViewModel : ObservableObject
     public int GetRemainingExpirySeconds() =>
         _tokenService.GetRemainingExpirySeconds();
 
+    public void OnNavigationStarted()
+    {
+        IsFrontendLoaded = false;
+        IsLoading = true;
+        ConnectionBannerMessage = string.Empty;
+        IsDisconnected = false;
+        ConnectionStatus = "Connecting...";
+    }
+
     public void OnNavigationCompleted(bool isSuccess, string? errorStatus = null)
     {
+        if (!isSuccess)
+        {
+            IsLoading = false;
+            IsFrontendLoaded = false;
+            IsDisconnected = true;
+            ConnectionStatus = $"Error: {errorStatus}";
+            ConnectionBannerMessage = $"Unable to load Home Assistant ({errorStatus}).";
+            return;
+        }
+
+        ConnectionStatus = IsFrontendLoaded ? "Connected" : "Loading...";
+        ConnectionBannerMessage = string.Empty;
+    }
+
+    public void OnFrontendLoaded()
+    {
+        IsFrontendLoaded = true;
         IsLoading = false;
-        ConnectionStatus = isSuccess ? "Connected" : $"Error: {errorStatus}";
+        IsDisconnected = false;
+        ConnectionBannerMessage = string.Empty;
+        ConnectionStatus = "Connected";
+    }
+
+    public void OnLoadingFallbackTimeout()
+    {
+        if (IsLoading)
+        {
+            IsLoading = false;
+            if (!IsDisconnected)
+                ConnectionStatus = "Connected";
+        }
+    }
+
+    public void HandleConnectionStatus(string eventName)
+    {
+        if (string.Equals(eventName, "connected", StringComparison.OrdinalIgnoreCase))
+        {
+            IsDisconnected = false;
+            ConnectionBannerMessage = string.Empty;
+            ConnectionStatus = "Connected";
+        }
+        else if (string.Equals(eventName, "disconnected", StringComparison.OrdinalIgnoreCase))
+        {
+            IsDisconnected = true;
+            ConnectionStatus = "Disconnected";
+            ConnectionBannerMessage = "Disconnected from Home Assistant. Reconnecting...";
+        }
     }
 
     public void OnWebViewUnavailable(string message)
     {
         IsLoading = false;
+        IsFrontendLoaded = false;
+        IsDisconnected = true;
         ConnectionStatus = message;
+        ConnectionBannerMessage = message;
     }
 
     private static void AddOriginIfValid(List<string> origins, string? url)

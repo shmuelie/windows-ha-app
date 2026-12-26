@@ -167,6 +167,11 @@ public class ViewModelTests
         Assert.Equal("Dark", scope.Settings.Data.AppTheme);
         Assert.Equal("Dark", theme.LastTheme);
 
+        await vm.SetAppThemeAsync("homeassistant");
+        Assert.Equal("HomeAssistant", vm.AppTheme);
+        Assert.Equal("HomeAssistant", scope.Settings.Data.AppTheme);
+        Assert.Equal("HomeAssistant", theme.LastTheme);
+
         await vm.SetSensorUpdateIntervalAsync(5);
         Assert.Equal(15, scope.Settings.Data.SensorUpdateIntervalSeconds);
 
@@ -282,10 +287,11 @@ public class ViewModelTests
             Task.FromResult(MockHttpMessageHandler.JsonResponse("""{}""")));
         using var tokenSvc = new TokenService(scope.Settings, handler);
 
-        var awayVm = new DashboardViewModel(scope.Settings, tokenSvc, _ => false);
+        var awayVm = new DashboardViewModel(scope.Settings, tokenSvc, _ => false, new StubAppInfo("2.5.0"));
         Assert.Equal("https://remote.ui.nabu.casa", awayVm.ResolveDashboardBaseUrl());
+        Assert.Equal("2.5.0", awayVm.CreateConfigResponse(1).Result.AppVersion);
 
-        var homeVm = new DashboardViewModel(scope.Settings, tokenSvc, _ => true);
+        var homeVm = new DashboardViewModel(scope.Settings, tokenSvc, _ => true, new StubAppInfo("2.5.0"));
         Assert.Equal("http://ha.local:8123", homeVm.ResolveDashboardBaseUrl());
 
         Assert.True(homeVm.IsTrustedHaOrigin("http://ha.local:8123/lovelace/0"));
@@ -295,8 +301,32 @@ public class ViewModelTests
         Assert.True(DashboardViewModel.IsValidJsIdentifier("externalAuthSetToken"));
         Assert.False(DashboardViewModel.IsValidJsIdentifier("evil();alert(1)"));
 
+        homeVm.OnNavigationStarted();
+        Assert.True(homeVm.IsLoading);
+        Assert.False(homeVm.IsFrontendLoaded);
+
+        homeVm.OnNavigationCompleted(true);
+        Assert.True(homeVm.IsLoading); // Waits for frontend/loaded (or fallback timeout)
+
+        homeVm.OnFrontendLoaded();
+        Assert.False(homeVm.IsLoading);
+        Assert.True(homeVm.IsFrontendLoaded);
+        Assert.Equal("Connected", homeVm.ConnectionStatus);
+        Assert.False(homeVm.IsConnectionBannerOpen);
+
+        homeVm.HandleConnectionStatus("disconnected");
+        Assert.True(homeVm.IsDisconnected);
+        Assert.True(homeVm.IsConnectionBannerOpen);
+        Assert.Equal("Disconnected", homeVm.ConnectionStatus);
+
+        homeVm.HandleConnectionStatus("connected");
+        Assert.False(homeVm.IsDisconnected);
+        Assert.False(homeVm.IsConnectionBannerOpen);
+        Assert.Equal("Connected", homeVm.ConnectionStatus);
+
         homeVm.OnNavigationCompleted(false, "HostNameNotResolved");
         Assert.False(homeVm.IsLoading);
+        Assert.True(homeVm.IsConnectionBannerOpen);
         Assert.Equal("Error: HostNameNotResolved", homeVm.ConnectionStatus);
     }
 }

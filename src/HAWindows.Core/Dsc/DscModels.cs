@@ -42,7 +42,7 @@ public sealed class DscSettingsProperties
     public bool? NotificationsEnabled { get; set; }
 
     [JsonPropertyName("appTheme")]
-    [Description("Application theme: System, Light, or Dark.")]
+    [Description("Application theme: System, HomeAssistant, Light, or Dark.")]
     public string? AppTheme { get; set; }
 
     [JsonPropertyName("homeWifiSsid")]
@@ -94,7 +94,7 @@ internal static class DscSchemaHelper
 
                     if (props["appTheme"] is JsonObject theme)
                     {
-                        theme["enum"] = new JsonArray("System", "Light", "Dark");
+                        theme["enum"] = new JsonArray("System", "HomeAssistant", "Light", "Dark");
                     }
                 }
             });

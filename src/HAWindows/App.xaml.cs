@@ -122,7 +122,8 @@ public partial class App : Application
             sp.GetRequiredService<INavigationService>()));
         services.AddTransient<DashboardViewModel>(sp => new DashboardViewModel(
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<TokenService>()));
+            sp.GetRequiredService<TokenService>(),
+            appInfo: sp.GetRequiredService<IAppInfoProvider>()));
         services.AddTransient<SensorsViewModel>(sp => new SensorsViewModel(
             sp.GetRequiredService<SensorManager>(),
             sp.GetRequiredService<IUiDispatcher>()));

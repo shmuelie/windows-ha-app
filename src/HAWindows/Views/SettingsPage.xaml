@@ -78,6 +78,7 @@
                     MinWidth="180"
                     SelectionChanged="ThemeComboBox_SelectionChanged">
                     <ComboBoxItem x:Uid="Settings_ThemeSystem" Tag="System" Content="Use system setting" />
+                    <ComboBoxItem x:Uid="Settings_ThemeHomeAssistant" Tag="HomeAssistant" Content="Follow Home Assistant" />
                     <ComboBoxItem x:Uid="Settings_ThemeLight" Tag="Light" Content="Light" />
                     <ComboBoxItem x:Uid="Settings_ThemeDark" Tag="Dark" Content="Dark" />
                 </ComboBox>

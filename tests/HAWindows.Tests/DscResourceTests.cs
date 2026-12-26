@@ -261,6 +261,8 @@ public class DscResourceTests : IDisposable
         Assert.Equal(false, settingsSchema["additionalProperties"]?.GetValue<bool>());
         var settingsProps = settingsSchema["properties"]!.AsObject();
         Assert.NotNull(settingsProps["appTheme"]);
+        var themeEnum = settingsProps["appTheme"]!["enum"]!.AsArray().Select(n => n?.GetValue<string>()).ToList();
+        Assert.Contains("HomeAssistant", themeEnum);
         Assert.NotNull(settingsProps["sensorUpdateIntervalSeconds"]);
         Assert.Equal(15, settingsProps["sensorUpdateIntervalSeconds"]!["minimum"]?.GetValue<int>());
         Assert.Null(settingsProps["accessToken"]);

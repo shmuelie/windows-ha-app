@@ -12,6 +12,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -71,16 +72,35 @@
             </StackPanel>
         </Grid>
 
+        <!-- Non-intrusive connection status banner -->
+        <InfoBar
+            x:Name="ConnectionInfoBar"
+            Grid.Row="1"
+            AutomationProperties.AutomationId="DashboardConnectionInfoBar"
+            AutomationProperties.LiveSetting="Polite"
+            Severity="Warning"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.IsConnectionBannerOpen, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ConnectionBannerMessage, Mode=OneWay}">
+            <InfoBar.ActionButton>
+                <Button
+                    x:Uid="Dashboard_ReloadButton"
+                    AutomationProperties.AutomationId="DashboardReloadBannerButton"
+                    Content="Reload"
+                    Click="RefreshButton_Click" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <!-- WebView2 -->
         <WebView2
             x:Name="DashboardWebView"
-            Grid.Row="1" />
+            Grid.Row="2" />
 
         <!-- Loading overlay -->
         <Grid
             x:Name="LoadingOverlay"
             x:Load="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-            Grid.Row="0"
+            Grid.Row="1"
             Grid.RowSpan="2"
             Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
             <StackPanel

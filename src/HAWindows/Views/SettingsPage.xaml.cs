@@ -47,8 +47,9 @@ public sealed partial class SettingsPage : Page
 
             ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
             {
-                "Light" => 1,
-                "Dark" => 2,
+                "HomeAssistant" => 1,
+                "Light" => 2,
+                "Dark" => 3,
                 _ => 0,
             };
         }

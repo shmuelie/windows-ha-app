@@ -111,6 +111,9 @@
   <data name="Dashboard_Loading.Text" xml:space="preserve">
     <value>Loading dashboard...</value>
   </data>
+  <data name="Dashboard_ReloadButton.Content" xml:space="preserve">
+    <value>Reload</value>
+  </data>
   <data name="Dashboard_RefreshButton.ToolTipService.ToolTip" xml:space="preserve">
     <value>Refresh</value>
   </data>
@@ -165,6 +168,9 @@
   </data>
   <data name="Settings_ThemeSystem.Content" xml:space="preserve">
     <value>Use system setting</value>
+  </data>
+  <data name="Settings_ThemeHomeAssistant.Content" xml:space="preserve">
+    <value>Follow Home Assistant</value>
   </data>
   <data name="Settings_ThemeLight.Content" xml:space="preserve">
     <value>Light</value>

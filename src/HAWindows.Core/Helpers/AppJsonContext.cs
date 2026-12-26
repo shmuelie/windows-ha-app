@@ -34,6 +34,10 @@ namespace HAWindows;
 [JsonSerializable(typeof(ExternalAuthTokenPayload))]
 [JsonSerializable(typeof(ExternalBusConfigResponse))]
 [JsonSerializable(typeof(ExternalBusConfigResult))]
+[JsonSerializable(typeof(ExternalBusSimpleCommandMessage))]
+[JsonSerializable(typeof(ExternalBusNavigateCommandMessage))]
+[JsonSerializable(typeof(ExternalBusNavigatePayload))]
+[JsonSerializable(typeof(ExternalBusNavigateOptions))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
 [JsonSerializable(typeof(bool))]
@@ -130,4 +134,55 @@ public sealed class ExternalBusConfigResult
 
     [JsonPropertyName("hasExoPlayer")]
     public bool HasExoPlayer { get; set; }
+
+    [JsonPropertyName("hasSplashscreen")]
+    public bool HasSplashscreen { get; set; } = true;
+
+    [JsonPropertyName("downloadFileSupported")]
+    public bool DownloadFileSupported { get; set; } = true;
+
+    [JsonPropertyName("appVersion")]
+    public string? AppVersion { get; set; }
+}
+
+public sealed class ExternalBusSimpleCommandMessage
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "command";
+
+    [JsonPropertyName("command")]
+    public string Command { get; set; } = "";
+}
+
+public sealed class ExternalBusNavigateCommandMessage
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "command";
+
+    [JsonPropertyName("command")]
+    public string Command { get; set; } = "navigate";
+
+    [JsonPropertyName("payload")]
+    public ExternalBusNavigatePayload Payload { get; set; } = new();
+}
+
+public sealed class ExternalBusNavigatePayload
+{
+    [JsonPropertyName("path")]
+    public string Path { get; set; } = "/";
+
+    [JsonPropertyName("options")]
+    public ExternalBusNavigateOptions? Options { get; set; }
+}
+
+public sealed class ExternalBusNavigateOptions
+{
+    [JsonPropertyName("replace")]
+    public bool Replace { get; set; }
 }

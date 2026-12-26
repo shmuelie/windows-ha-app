@@ -131,6 +131,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public static string NormalizeTheme(string? value) =>
         value?.Trim().ToLowerInvariant() switch
         {
+            "homeassistant" => "HomeAssistant",
             "light" => "Light",
             "dark" => "Dark",
             _ => "System",

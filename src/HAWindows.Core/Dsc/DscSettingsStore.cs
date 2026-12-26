@@ -18,6 +18,7 @@ public static class DscSettingsStore
     private static readonly HashSet<string> ValidThemes = new(StringComparer.OrdinalIgnoreCase)
     {
         "System",
+        "HomeAssistant",
         "Light",
         "Dark",
     };
@@ -49,14 +50,15 @@ public static class DscSettingsStore
     public static string NormalizeAndValidateTheme(string theme)
     {
         if (string.IsNullOrWhiteSpace(theme))
-            throw new DscResourceInputException("appTheme cannot be empty. Valid values: System, Light, Dark.");
+            throw new DscResourceInputException("appTheme cannot be empty. Valid values: System, HomeAssistant, Light, Dark.");
 
         var trimmed = theme.Trim();
         if (!ValidThemes.Contains(trimmed))
-            throw new DscResourceInputException($"Invalid appTheme '{theme}'. Valid values: System, Light, Dark.");
+            throw new DscResourceInputException($"Invalid appTheme '{theme}'. Valid values: System, HomeAssistant, Light, Dark.");
 
         return trimmed.ToLowerInvariant() switch
         {
+            "homeassistant" => "HomeAssistant",
             "light" => "Light",
             "dark" => "Dark",
             _ => "System",

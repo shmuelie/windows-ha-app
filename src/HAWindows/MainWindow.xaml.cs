@@ -196,10 +196,27 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool? _haIsDarkMode;
+
+    public void ApplyHomeAssistantTheme(bool isDark)
+    {
+        _haIsDarkMode = isDark;
+        if (string.Equals(App.Current.Settings.Data.AppTheme, "HomeAssistant", StringComparison.OrdinalIgnoreCase))
+        {
+            ApplyRequestedTheme("HomeAssistant");
+        }
+    }
+
     public void ApplyRequestedTheme(string? theme)
     {
         var requested = theme?.Trim().ToLowerInvariant() switch
         {
+            "homeassistant" => _haIsDarkMode switch
+            {
+                true => ElementTheme.Dark,
+                false => ElementTheme.Light,
+                null => ElementTheme.Default,
+            },
             "light" => ElementTheme.Light,
             "dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
