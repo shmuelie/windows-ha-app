@@ -110,7 +110,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
         try
         {
-            using var response = await _probeServerAsync($"{url}/api/config", ct);
+            using var response = await _probeServerAsync($"{url}/auth/providers", ct);
             if (!response.IsSuccessStatusCode)
             {
                 ShowError($"Could not connect to server (HTTP {(int)response.StatusCode})");

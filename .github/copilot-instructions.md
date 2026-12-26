@@ -47,7 +47,7 @@ ViewModels (SetupViewModel, DashboardViewModel, SensorsViewModel, SettingsViewMo
 
 ### Authentication & Registration Flow
 
-1. **SetupPage** — user enters HA server URL, validates via `GET /api/config`
+1. **SetupPage** — user enters HA server URL, validates via `GET /auth/providers`
 2. **OAuth2 in WebView2** — navigates to `/auth/authorize` with client_id `https://github.com/shmuelie/windows-ha-app`, intercepts redirect to extract auth code
 3. **TokenService.ExchangeCodeAsync** — `POST /auth/token` to get access + refresh tokens
 4. **RegistrationService.RegisterDeviceAsync** — `POST /api/mobile_app/registrations` with device metadata, receives `webhook_id` + optional `cloudhook_url`/`remote_ui_url`
@@ -86,7 +86,7 @@ To add a new sensor: create a class implementing `ISensor`, add it to the list i
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `/api/config` | GET | Connectivity check |
+| `/auth/providers` | GET | Connectivity check (unauthenticated) |
 | `/auth/authorize` | GET | OAuth2 authorization |
 | `/auth/token` | POST | Token exchange and refresh |
 | `/auth/revoke` | POST | Refresh token revocation |
