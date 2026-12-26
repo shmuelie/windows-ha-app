@@ -33,6 +33,11 @@ and platform components.
    https://learn.microsoft.com/microsoft-edge/webview2/
    License: Microsoft Software License Terms (WebView2 SDK)
    Copyright (c) Microsoft Corporation
+
+7. Shmuelie.Dsc.Hosting (1.2.2)
+   https://github.com/shmuelie/Shmuelie.Dsc
+   License: MIT License
+   Copyright (c) Shmueli Englard
 ================================================================================
 
 MIT License text (applies to MIT-licensed components listed above):

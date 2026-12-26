@@ -508,7 +508,8 @@ public class EdgeCaseTests
 
         Assert.Equal("ha_windows", root.GetProperty("app_id").GetString());
         Assert.Equal("HA Windows", root.GetProperty("app_name").GetString());
-        Assert.Equal("1.0.0", root.GetProperty("app_version").GetString());
+        Assert.Equal(request.AppVersion, root.GetProperty("app_version").GetString());
+        Assert.Matches(@"^\d+\.\d+\.\d+$", request.AppVersion);
         Assert.Equal("Windows", root.GetProperty("os_name").GetString());
         Assert.False(root.GetProperty("supports_encryption").GetBoolean());
     }
