@@ -20,6 +20,8 @@ public partial class App : Application
 
     // Convenience accessors backed by DI container
     public SettingsService Settings { get; } = new();
+    public NotificationHistoryService NotificationHistory { get; } = new();
+    public AppLogger Logger => AppLogger.Shared;
     public TokenService TokenService { get; private set; } = null!;
     public HaApiService HaApi { get; private set; } = null!;
     public WebhookService Webhook { get; private set; } = null!;
@@ -91,6 +93,7 @@ public partial class App : Application
 
         // Load settings
         await Settings.LoadAsync();
+        _ = NotificationHistory.LoadAsync();
         RegisterCurrentSecretsForRedaction();
 
         // Build explicit AOT-safe DI container
@@ -98,6 +101,7 @@ public partial class App : Application
         services.AddSingleton(AppLogger.Shared);
         services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
         services.AddSingleton(Settings);
+        services.AddSingleton(NotificationHistory);
         services.AddSingleton(Notifications);
         services.AddSingleton<INotificationHandler>(Notifications);
         services.AddSingleton<IAppNotificationService>(Notifications);
@@ -140,6 +144,9 @@ public partial class App : Application
         services.AddTransient<SensorDetailViewModel>(sp => new SensorDetailViewModel(
             sp.GetRequiredService<SensorManager>(),
             sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<IUiDispatcher>()));
+        services.AddTransient<NotificationHistoryViewModel>(sp => new NotificationHistoryViewModel(
+            sp.GetRequiredService<NotificationHistoryService>(),
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
             sp.GetRequiredService<SettingsService>(),

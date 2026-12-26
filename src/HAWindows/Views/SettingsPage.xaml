@@ -356,6 +356,32 @@
             </ctk:SettingsCard>
 
             <ctk:SettingsCard
+                Header="Allow Remote Notification Commands"
+                Description="Allow Home Assistant to send command_* pushes (location update, volume, media controls, open view, keep screen on)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE756;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="RemoteCommandsToggle"
+                    AutomationProperties.AutomationId="RemoteCommandsToggle"
+                    AutomationProperties.Name="Allow Remote Notification Commands"
+                    Toggled="RemoteCommandsToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Notification History"
+                Description="Review recent notifications and remote commands received on this PC">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="OpenNotificationHistoryButton"
+                    AutomationProperties.AutomationId="OpenNotificationHistoryButton"
+                    Content="View History"
+                    Click="OpenNotificationHistoryButton_Click" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
                 x:Uid="Settings_TestNotificationCard"
                 Header="Test Notification"
                 Description="Verify Windows notification delivery for HA Windows">

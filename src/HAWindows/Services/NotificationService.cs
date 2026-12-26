@@ -3,9 +3,11 @@ using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using HAWindows.Models;
+using HAWindows.Sensors;
 using HAWindows.ViewModels;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
+using Windows.Media.Control;
 
 namespace HAWindows.Services;
 
@@ -80,158 +82,153 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
     {
         try
         {
-            var message = eventData.TryGetProperty("message", out var msgProp)
-                ? msgProp.GetString() ?? ""
-                : "";
+            var parsed = NotificationPayloadParser.Parse(eventData);
 
             // Handle clear commands even if push notifications are muted
-            if (message == "clear_notification")
+            if (parsed.IsClearCommand)
             {
-                string? clearTag = null;
-                string? clearGroup = null;
-                if (eventData.TryGetProperty("data", out var clearData))
-                {
-                    if (clearData.TryGetProperty("tag", out var tagProp))
-                        clearTag = tagProp.GetString();
-                    if (clearData.TryGetProperty("group", out var groupProp))
-                        clearGroup = groupProp.GetString();
-                }
-
-                if (!string.IsNullOrEmpty(clearTag) && !string.IsNullOrEmpty(clearGroup))
-                    await ClearNotificationAsync(clearTag, clearGroup);
-                else if (!string.IsNullOrEmpty(clearTag))
-                    await ClearNotificationAsync(clearTag);
-                else if (!string.IsNullOrEmpty(clearGroup))
-                    await ClearNotificationGroupAsync(clearGroup);
+                if (!string.IsNullOrEmpty(parsed.Tag) && !string.IsNullOrEmpty(parsed.Group))
+                    await ClearNotificationAsync(parsed.Tag, parsed.Group);
+                else if (!string.IsNullOrEmpty(parsed.Tag))
+                    await ClearNotificationAsync(parsed.Tag);
+                else if (!string.IsNullOrEmpty(parsed.Group))
+                    await ClearNotificationGroupAsync(parsed.Group);
                 else
                     await ClearAllNotificationsAsync();
                 return;
             }
 
-            // Handle notification commands (command_*)
-            if (message.StartsWith("command_", StringComparison.OrdinalIgnoreCase))
+            // Handle remote commands (command_* and request_location_update)
+            if (parsed.IsRemoteCommand)
             {
-                HandleCommand(message, eventData);
+                var allowed = App.Current.Settings.Data.RemoteCommandsEnabled;
+                await App.Current.NotificationHistory.RecordAsync(new NotificationHistoryEntry
+                {
+                    Kind = "command",
+                    Title = parsed.Message,
+                    Message = parsed.CommandArg ?? parsed.MediaCommand ?? parsed.VolumeLevel?.ToString() ?? "",
+                    Tag = parsed.Tag,
+                    Group = parsed.Group,
+                    Priority = parsed.Priority.ToString().ToLowerInvariant(),
+                    WasBlocked = !allowed,
+                });
+
+                if (allowed)
+                {
+                    HandleCommand(parsed);
+                }
+                else
+                {
+                    App.Current.Logger.Warning("Notifications", $"Blocked remote command '{parsed.Message}' (remote commands disabled).");
+                }
                 return;
             }
 
             if (!_isSupported || !App.Current.Settings.Data.NotificationsEnabled)
                 return;
 
-            var title = eventData.TryGetProperty("title", out var titleProp)
-                ? titleProp.GetString()
-                : "Home Assistant";
-
-            var confirmId = eventData.TryGetProperty("hass_confirm_id", out var confirmProp)
-                ? confirmProp.GetString()
-                : null;
+            await App.Current.NotificationHistory.RecordAsync(new NotificationHistoryEntry
+            {
+                Kind = "notification",
+                Title = parsed.Title,
+                Subtitle = parsed.Subtitle,
+                Message = parsed.Message,
+                Tag = parsed.Tag,
+                Group = parsed.Group,
+                Priority = parsed.Priority.ToString().ToLowerInvariant(),
+            });
 
             var builder = new AppNotificationBuilder()
-                .AddText(title ?? "Home Assistant")
-                .AddText(message);
+                .AddText(parsed.Title);
+
+            if (!string.IsNullOrWhiteSpace(parsed.Subtitle))
+                builder.AddText(parsed.Subtitle);
+
+            builder.AddText(parsed.Message);
             TryApplyAppLogo(builder);
 
-            // Handle actionable notifications
-            if (eventData.TryGetProperty("data", out var data))
+            // Priority / Scenario
+            switch (parsed.Priority)
             {
-                // Actions
-                if (data.TryGetProperty("actions", out var actions) && actions.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var action in actions.EnumerateArray())
-                    {
-                        var actionTitle = action.TryGetProperty("title", out var at)
-                            ? at.GetString() ?? "Action"
-                            : "Action";
-                        var actionKey = action.TryGetProperty("action", out var ak)
-                            ? ak.GetString() ?? ""
-                            : "";
+                case NotificationPriority.Alarm:
+                    builder.SetScenario(AppNotificationScenario.Alarm);
+                    break;
+                case NotificationPriority.High:
+                    builder.SetScenario(AppNotificationScenario.Urgent);
+                    break;
+                case NotificationPriority.Reminder:
+                    builder.SetScenario(AppNotificationScenario.Reminder);
+                    break;
+            }
 
-                        if (string.Equals(actionKey, "URI", StringComparison.OrdinalIgnoreCase) &&
-                            action.TryGetProperty("uri", out var uriProp) &&
-                            !string.IsNullOrWhiteSpace(uriProp.GetString()))
-                        {
-                            builder.AddButton(new AppNotificationButton(actionTitle)
-                                .AddArgument("url", uriProp.GetString()!));
-                        }
-                        else
-                        {
-                            builder.AddButton(new AppNotificationButton(actionTitle)
-                                .AddArgument("action", actionKey));
-                        }
-                    }
-                }
+            if (parsed.IsSilent)
+                builder.MuteAudio();
 
-                // Image (supports relative HA paths, authenticated HA URLs, and public HTTP/HTTPS URLs)
-                if (data.TryGetProperty("image", out var imageProp))
-                {
-                    var imageUrl = imageProp.GetString();
-                    if (!string.IsNullOrEmpty(imageUrl))
-                    {
-                        var resolvedImageUri = await ResolveNotificationImageUriAsync(imageUrl);
-                        if (resolvedImageUri != null)
-                        {
-                            try { builder.SetInlineImage(resolvedImageUri); }
-                            catch { }
-                        }
-                    }
-                }
+            if (parsed.IsSticky)
+                builder.SetDuration(AppNotificationDuration.Long);
 
-                // Group
-                if (data.TryGetProperty("group", out var groupProp))
+            // Actions (including inline REPLY text box and URI buttons)
+            bool addedReplyBox = false;
+            foreach (var action in parsed.Actions)
+            {
+                if (action.IsReply)
                 {
-                    var group = groupProp.GetString();
-                    if (!string.IsNullOrEmpty(group))
+                    if (!addedReplyBox)
                     {
-                        builder.SetGroup(group);
+                        builder.AddTextBox("reply_text", action.ReplyPlaceholder ?? "Type a reply...", action.Title);
+                        addedReplyBox = true;
                     }
+                    builder.AddButton(new AppNotificationButton(action.Title)
+                        .SetInputId("reply_text")
+                        .AddArgument("action", action.Action));
                 }
-                // Tag (for replacing/clearing individual notifications)
-                if (data.TryGetProperty("tag", out var tagProp2))
+                else if (string.Equals(action.Action, "URI", StringComparison.OrdinalIgnoreCase) &&
+                         !string.IsNullOrWhiteSpace(action.Uri))
                 {
-                    var tag = tagProp2.GetString();
-                    if (!string.IsNullOrEmpty(tag))
-                    {
-                        builder.SetTag(tag);
-                    }
+                    builder.AddButton(new AppNotificationButton(action.Title)
+                        .AddArgument("url", action.Uri));
                 }
-
-                // Click URL — stored as argument for OnNotificationInvoked
-                if (data.TryGetProperty("url", out var urlProp))
+                else
                 {
-                    var url = urlProp.GetString();
-                    if (!string.IsNullOrEmpty(url))
-                    {
-                        builder.AddArgument("url", url);
-                    }
-                }
-                else if (data.TryGetProperty("clickAction", out var clickProp))
-                {
-                    var click = clickProp.GetString();
-                    if (!string.IsNullOrEmpty(click))
-                    {
-                        builder.AddArgument("url", click);
-                    }
+                    builder.AddButton(new AppNotificationButton(action.Title)
+                        .AddArgument("action", action.Action));
                 }
             }
 
-            // Add confirm_id argument if present
-            if (!string.IsNullOrEmpty(confirmId))
+            // Image
+            if (!string.IsNullOrEmpty(parsed.ImageUrl))
             {
-                builder.AddArgument("confirm_id", confirmId);
+                var resolvedImageUri = await ResolveNotificationImageUriAsync(parsed.ImageUrl);
+                if (resolvedImageUri != null)
+                {
+                    try { builder.SetInlineImage(resolvedImageUri); }
+                    catch { }
+                }
             }
+
+            if (!string.IsNullOrEmpty(parsed.Group))
+                builder.SetGroup(parsed.Group);
+
+            if (!string.IsNullOrEmpty(parsed.Tag))
+                builder.SetTag(parsed.Tag);
+
+            if (!string.IsNullOrEmpty(parsed.ClickUrl))
+                builder.AddArgument("url", parsed.ClickUrl);
+
+            if (!string.IsNullOrEmpty(parsed.ConfirmId))
+                builder.AddArgument("confirm_id", parsed.ConfirmId);
 
             var notification = builder.BuildNotification();
             AppNotificationManager.Default.Show(notification);
 
-            // Auto-confirm if needed
-            if (!string.IsNullOrEmpty(confirmId))
+            if (!string.IsNullOrEmpty(parsed.ConfirmId))
             {
-                _ = ConfirmNotificationAsync(confirmId);
+                _ = ConfirmNotificationAsync(parsed.ConfirmId);
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to show notification: {ex.Message}");
+            App.Current.Logger.Error("Notifications", "Failed to show notification", ex);
         }
     }
 
@@ -409,10 +406,14 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             NavigateNotificationUrl(url);
         }
 
-        // Handle action buttons
+        // Handle action buttons (including inline REPLY text)
         if (args.Arguments.TryGetValue("action", out var action) && !string.IsNullOrEmpty(action))
         {
-            _ = HandleNotificationActionAsync(action);
+            string? replyText = null;
+            if (args.UserInput != null && args.UserInput.TryGetValue("reply_text", out var input))
+                replyText = input;
+
+            _ = HandleNotificationActionAsync(action, replyText);
         }
 
         // If no action or URL, just bring window to front
@@ -448,30 +449,65 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
         });
     }
 
-    private async Task HandleNotificationActionAsync(string action)
+    private async Task HandleNotificationActionAsync(string action, string? replyText = null)
     {
         try
         {
+            var eventData = new Dictionary<string, object> { ["action"] = action };
+            if (replyText != null)
+            {
+                eventData["reply_text"] = replyText;
+            }
+
             var webhook = App.Current.Webhook;
             await webhook.SendAsync("fire_event", new FireEventData
             {
                 EventType = "mobile_app_notification_action",
-                EventData = new Dictionary<string, object> { ["action"] = action }
+                EventData = eventData
             });
         }
         catch { }
     }
 
-    private void HandleCommand(string command, JsonElement eventData)
+    private void HandleCommand(ParsedNotification parsed)
     {
         try
         {
-            var data = eventData.TryGetProperty("data", out var d) ? d : default;
-
-            switch (command.ToLowerInvariant())
+            switch (parsed.Message.ToLowerInvariant())
             {
+                case "request_location_update":
+                    _ = App.Current.Location.SendSingleLocationAsync();
+                    break;
+
+                case "command_webview":
+                    if (!string.IsNullOrWhiteSpace(parsed.CommandArg))
+                        NavigateNotificationUrl(parsed.CommandArg);
+                    break;
+
+                case "command_volume_level":
+                    if (parsed.VolumeLevel is int pct)
+                        AudioVolumeSensor.TrySetSystemVolume(pct);
+                    break;
+
+                case "command_media":
+                    if (!string.IsNullOrWhiteSpace(parsed.MediaCommand))
+                        _ = HandleMediaCommandAsync(parsed.MediaCommand);
+                    break;
+
                 case "command_screen_on":
                     SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+                    break;
+
+                case "command_keep_screen_on":
+                    if (string.Equals(parsed.CommandArg, "off", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(parsed.CommandArg, "false", StringComparison.OrdinalIgnoreCase))
+                    {
+                        SetThreadExecutionState(ES_CONTINUOUS);
+                    }
+                    else
+                    {
+                        SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+                    }
                     break;
 
                 case "command_update_sensors":
@@ -479,19 +515,52 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                     break;
 
                 case "command_app_lock":
-                    // Lock the workstation
                     LockWorkStation();
                     break;
 
                 default:
-                    System.Diagnostics.Debug.WriteLine($"Unknown notification command: {command}");
+                    App.Current.Logger.Warning("Notifications", $"Unknown notification command: {parsed.Message}");
                     break;
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to handle command {command}: {ex.Message}");
+            App.Current.Logger.Error("Notifications", $"Failed to handle command {parsed.Message}", ex);
         }
+    }
+
+    private static async Task HandleMediaCommandAsync(string mediaCommand)
+    {
+        try
+        {
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = manager?.GetCurrentSession();
+            if (session == null) return;
+
+            switch (mediaCommand.Trim().ToLowerInvariant())
+            {
+                case "play_pause":
+                case "toggle":
+                    await session.TryTogglePlayPauseAsync();
+                    break;
+                case "play":
+                    await session.TryPlayAsync();
+                    break;
+                case "pause":
+                    await session.TryPauseAsync();
+                    break;
+                case "stop":
+                    await session.TryStopAsync();
+                    break;
+                case "next":
+                    await session.TrySkipNextAsync();
+                    break;
+                case "previous":
+                    await session.TrySkipPreviousAsync();
+                    break;
+            }
+        }
+        catch { }
     }
 
     [LibraryImport("kernel32.dll")]
@@ -501,6 +570,7 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool LockWorkStation();
 
+    private const uint ES_CONTINUOUS = 0x80000000;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
     private const uint ES_SYSTEM_REQUIRED = 0x00000001;
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using HAWindows.Models;
+using HAWindows.Services;
 
 namespace HAWindows;
 
@@ -11,6 +12,8 @@ namespace HAWindows;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(ServerProfile))]
 [JsonSerializable(typeof(List<ServerProfile>))]
+[JsonSerializable(typeof(NotificationHistoryEntry))]
+[JsonSerializable(typeof(List<NotificationHistoryEntry>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(TokenResponse))]
 [JsonSerializable(typeof(RegistrationRequest))]

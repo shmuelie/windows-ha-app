@@ -206,6 +206,51 @@ public sealed partial class AudioVolumeSensor : ISensor
         }
     }
 
+    public static bool TrySetSystemVolume(int percent)
+    {
+        nint enumeratorPtr = 0;
+        nint devicePtr = 0;
+        nint volumePtr = 0;
+        try
+        {
+            var clsid = ClsidMMDeviceEnumerator;
+            var iid = IidIMMDeviceEnumerator;
+            int hr = CoCreateInstance(in clsid, 0, CLSCTX_ALL, in iid, out enumeratorPtr);
+            if (hr < 0 || enumeratorPtr == 0) return false;
+
+            var enumerator = (IMMDeviceEnumerator)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                enumeratorPtr, CreateObjectFlags.UniqueInstance);
+
+            hr = enumerator.GetDefaultAudioEndpoint(0 /* eRender */, 1 /* eMultimedia */, out devicePtr);
+            if (hr < 0 || devicePtr == 0) return false;
+
+            var device = (IMMDevice)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                devicePtr, CreateObjectFlags.UniqueInstance);
+
+            var volIid = IidIAudioEndpointVolume;
+            hr = device.Activate(in volIid, CLSCTX_ALL, 0, out volumePtr);
+            if (hr < 0 || volumePtr == 0) return false;
+
+            var endpointVolume = (IAudioEndpointVolume)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                volumePtr, CreateObjectFlags.UniqueInstance);
+
+            float scalar = Math.Clamp(percent, 0, 100) / 100f;
+            var ctx = Guid.Empty;
+            hr = endpointVolume.SetMasterVolumeLevelScalar(scalar, in ctx);
+            return hr >= 0;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (volumePtr != 0) Marshal.Release(volumePtr);
+            if (devicePtr != 0) Marshal.Release(devicePtr);
+            if (enumeratorPtr != 0) Marshal.Release(enumeratorPtr);
+        }
+    }
+
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
 

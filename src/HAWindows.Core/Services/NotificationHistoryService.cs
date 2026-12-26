@@ -1,0 +1,315 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace HAWindows.Services;
+
+public enum NotificationPriority
+{
+    Default = 0,
+    High = 1,
+    Alarm = 2,
+    Reminder = 3,
+}
+
+public sealed record ParsedNotificationAction(
+    string Action,
+    string Title,
+    string? Uri,
+    bool IsReply,
+    string? ReplyPlaceholder);
+
+public sealed record ParsedNotification(
+    string Message,
+    string Title,
+    string? Subtitle,
+    string? ConfirmId,
+    string? Tag,
+    string? Group,
+    string? ImageUrl,
+    string? ClickUrl,
+    NotificationPriority Priority,
+    bool IsSilent,
+    bool IsSticky,
+    string? CommandArg,
+    int? VolumeLevel,
+    string? MediaCommand,
+    bool IsClearCommand,
+    bool IsRemoteCommand,
+    IReadOnlyList<ParsedNotificationAction> Actions);
+
+public sealed class NotificationHistoryEntry
+{
+    [JsonPropertyName("timestamp_utc")]
+    public DateTimeOffset TimestampUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; } = "notification";
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = "";
+
+    [JsonPropertyName("subtitle")]
+    public string? Subtitle { get; set; }
+
+    [JsonPropertyName("message")]
+    public string Message { get; set; } = "";
+
+    [JsonPropertyName("tag")]
+    public string? Tag { get; set; }
+
+    [JsonPropertyName("group")]
+    public string? Group { get; set; }
+
+    [JsonPropertyName("priority")]
+    public string Priority { get; set; } = "default";
+
+    [JsonPropertyName("was_blocked")]
+    public bool WasBlocked { get; set; }
+
+    [JsonIgnore]
+    public string FormattedTime => TimestampUtc.ToLocalTime().ToString("g");
+
+    [JsonIgnore]
+    public string BadgeText => WasBlocked ? "Blocked" : (Kind == "command" ? "Command" : Priority);
+}
+
+public static class NotificationPayloadParser
+{
+    public static ParsedNotification Parse(JsonElement eventData)
+    {
+        var message = GetString(eventData, "message") ?? "";
+        var title = GetString(eventData, "title") ?? "Home Assistant";
+        var confirmId = GetString(eventData, "hass_confirm_id");
+
+        string? subtitle = null;
+        string? tag = null;
+        string? group = null;
+        string? imageUrl = null;
+        string? clickUrl = null;
+        string? commandArg = null;
+        int? volumeLevel = null;
+        string? mediaCommand = null;
+        var priority = NotificationPriority.Default;
+        bool isSilent = false;
+        bool isSticky = false;
+        var actions = new List<ParsedNotificationAction>();
+
+        if (eventData.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+        {
+            subtitle = GetString(data, "subtitle");
+            tag = GetString(data, "tag");
+            group = GetString(data, "group");
+            imageUrl = GetString(data, "image");
+            clickUrl = GetString(data, "url") ?? GetString(data, "clickAction");
+            commandArg = GetString(data, "command");
+            mediaCommand = GetString(data, "media_command") ?? commandArg;
+
+            if (data.TryGetProperty("media_stream", out _) || data.TryGetProperty("command", out _))
+            {
+                volumeLevel = TryParseVolumeLevel(data);
+            }
+            else if (data.TryGetProperty("volume_level", out _))
+            {
+                volumeLevel = TryParseVolumeLevel(data);
+            }
+
+            // Priority / importance
+            var imp = (GetString(data, "importance") ?? GetString(data, "priority") ?? "").ToLowerInvariant();
+            var interruption = "";
+            if (data.TryGetProperty("push", out var push) && push.ValueKind == JsonValueKind.Object)
+            {
+                interruption = (GetString(push, "interruption-level") ?? "").ToLowerInvariant();
+                var sound = GetString(push, "sound");
+                if (string.Equals(sound, "none", StringComparison.OrdinalIgnoreCase))
+                    isSilent = true;
+            }
+
+            if (imp is "alarm" || interruption == "critical")
+                priority = NotificationPriority.Alarm;
+            else if (imp is "high" or "urgent" or "max" || interruption == "time-sensitive")
+                priority = NotificationPriority.High;
+            else if (imp is "reminder")
+                priority = NotificationPriority.Reminder;
+
+            if (GetBool(data, "silent") || string.Equals(GetString(data, "notification_sound"), "none", StringComparison.OrdinalIgnoreCase))
+                isSilent = true;
+
+            if (GetBool(data, "persistent") || GetBool(data, "sticky"))
+                isSticky = true;
+
+            if (data.TryGetProperty("actions", out var actionsElem) && actionsElem.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var a in actionsElem.EnumerateArray())
+                {
+                    if (a.ValueKind != JsonValueKind.Object) continue;
+                    var actionKey = GetString(a, "action") ?? "";
+                    var actionTitle = GetString(a, "title") ?? "Action";
+                    var uri = GetString(a, "uri");
+                    var isReply = string.Equals(actionKey, "REPLY", StringComparison.OrdinalIgnoreCase);
+                    var placeholder = GetString(a, "reply_placeholder") ?? GetString(a, "textInputPlaceholder") ?? "Type a reply...";
+                    actions.Add(new ParsedNotificationAction(actionKey, actionTitle, uri, isReply, placeholder));
+                }
+            }
+        }
+
+        bool isClear = string.Equals(message, "clear_notification", StringComparison.OrdinalIgnoreCase);
+        bool isRemoteCommand =
+            message.StartsWith("command_", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(message, "request_location_update", StringComparison.OrdinalIgnoreCase);
+
+        return new ParsedNotification(
+            message,
+            title,
+            subtitle,
+            confirmId,
+            tag,
+            group,
+            imageUrl,
+            clickUrl,
+            priority,
+            isSilent,
+            isSticky,
+            commandArg,
+            volumeLevel,
+            mediaCommand,
+            isClear,
+            isRemoteCommand,
+            actions);
+    }
+
+    internal static int? TryParseVolumeLevel(JsonElement data)
+    {
+        foreach (var propName in new[] { "command", "volume_level" })
+        {
+            if (!data.TryGetProperty(propName, out var prop)) continue;
+
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var d))
+                return NormalizeVolume(d);
+
+            if (prop.ValueKind == JsonValueKind.String &&
+                double.TryParse(prop.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return NormalizeVolume(parsed);
+        }
+        return null;
+    }
+
+    private static int NormalizeVolume(double value)
+    {
+        if (value is > 0.0 and <= 1.0)
+            return Math.Clamp((int)Math.Round(value * 100.0), 0, 100);
+        return Math.Clamp((int)Math.Round(value), 0, 100);
+    }
+
+    private static string? GetString(JsonElement obj, string prop)
+    {
+        if (obj.TryGetProperty(prop, out var val) && val.ValueKind == JsonValueKind.String)
+            return val.GetString();
+        return null;
+    }
+
+    private static bool GetBool(JsonElement obj, string prop)
+    {
+        if (!obj.TryGetProperty(prop, out var val)) return false;
+        if (val.ValueKind == JsonValueKind.True) return true;
+        if (val.ValueKind == JsonValueKind.String && bool.TryParse(val.GetString(), out var b)) return b;
+        return false;
+    }
+}
+
+/// <summary>
+/// Persisted bounded ring buffer of received notifications and remote commands.
+/// </summary>
+public sealed class NotificationHistoryService
+{
+    public const int MaxEntries = 100;
+
+    private readonly string _filePath;
+    private readonly SemaphoreSlim _ioLock = new(1, 1);
+    private readonly List<NotificationHistoryEntry> _entries = new();
+
+    public event Action? HistoryChanged;
+
+    public NotificationHistoryService(string? filePath = null)
+    {
+        _filePath = filePath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "HAWindows",
+            "notification-history.json");
+    }
+
+    public IReadOnlyList<NotificationHistoryEntry> GetEntries()
+    {
+        lock (_entries)
+        {
+            return _entries.ToList();
+        }
+    }
+
+    public async Task LoadAsync()
+    {
+        await _ioLock.WaitAsync();
+        try
+        {
+            if (!File.Exists(_filePath)) return;
+            var json = await File.ReadAllTextAsync(_filePath);
+            var loaded = JsonSerializer.Deserialize(json, AppJsonContext.Default.ListNotificationHistoryEntry);
+            if (loaded != null)
+            {
+                lock (_entries)
+                {
+                    _entries.Clear();
+                    _entries.AddRange(loaded.Take(MaxEntries));
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            _ioLock.Release();
+        }
+    }
+
+    public async Task RecordAsync(NotificationHistoryEntry entry)
+    {
+        List<NotificationHistoryEntry> snapshot;
+        lock (_entries)
+        {
+            _entries.Insert(0, entry);
+            if (_entries.Count > MaxEntries)
+                _entries.RemoveRange(MaxEntries, _entries.Count - MaxEntries);
+            snapshot = _entries.ToList();
+        }
+
+        await SaveSnapshotAsync(snapshot);
+        HistoryChanged?.Invoke();
+    }
+
+    public async Task ClearAsync()
+    {
+        lock (_entries)
+        {
+            _entries.Clear();
+        }
+
+        await SaveSnapshotAsync([]);
+        HistoryChanged?.Invoke();
+    }
+
+    private async Task SaveSnapshotAsync(List<NotificationHistoryEntry> snapshot)
+    {
+        await _ioLock.WaitAsync();
+        try
+        {
+            var dir = Path.GetDirectoryName(_filePath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            var json = JsonSerializer.Serialize(snapshot, AppJsonContext.Default.ListNotificationHistoryEntry);
+            await File.WriteAllTextAsync(_filePath, json);
+        }
+        catch { }
+        finally
+        {
+            _ioLock.Release();
+        }
+    }
+}

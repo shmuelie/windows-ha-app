@@ -45,6 +45,7 @@ public sealed partial class SettingsPage : Page
             HomeWifiBox.Text = ViewModel.HomeWifiSsid;
             PreferEthernetToggle.IsOn = ViewModel.PreferLocalOnEthernet;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
+            RemoteCommandsToggle.IsOn = ViewModel.RemoteCommandsEnabled;
 
             ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
             {
@@ -140,6 +141,17 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SetNotificationsEnabledAsync(NotificationsToggle.IsOn);
+    }
+
+    private async void RemoteCommandsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetRemoteCommandsEnabledAsync(RemoteCommandsToggle.IsOn);
+    }
+
+    private void OpenNotificationHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        App.Current.SettingsWindow?.ShowNotificationHistory();
     }
 
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)
