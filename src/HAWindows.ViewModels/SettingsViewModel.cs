@@ -114,6 +114,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string WindowsHelloStatus { get; set; } = "";
 
+    [ObservableProperty]
+    public partial bool AssistHotkeyEnabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string AssistHotkey { get; set; } = "Ctrl+Alt+A";
+
+    [ObservableProperty]
+    public partial bool AssistAutoPlayTts { get; set; } = true;
+
     public ObservableCollection<ClientCertificateSummary> AvailableClientCertificates { get; } = new();
 
     public SettingsViewModel(
@@ -178,6 +187,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             ClientCertificateThumbprint = ClientCertificateService.NormalizeThumbprint(data.ClientCertificateThumbprint);
             AppLockEnabled = data.AppLockEnabled;
             AppLockTimeoutMinutes = Math.Clamp(data.AppLockTimeoutMinutes, 0, 60);
+            AssistHotkeyEnabled = data.AssistHotkeyEnabled;
+            AssistHotkey = string.IsNullOrWhiteSpace(data.AssistHotkey) ? "Ctrl+Alt+A" : data.AssistHotkey;
+            AssistAutoPlayTts = data.AssistAutoPlayTts;
             RefreshClientCertificates();
             RefreshServerList();
         }
@@ -562,6 +574,30 @@ public sealed partial class SettingsViewModel : ObservableObject
     public void LockAppNow()
     {
         _appLock?.LockNow();
+    }
+
+    public async Task SetAssistHotkeyEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        AssistHotkeyEnabled = enabled;
+        _settings.Data.AssistHotkeyEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetAssistHotkeyAsync(string hotkey)
+    {
+        if (_loading || !Helpers.HotkeyParser.TryParse(hotkey, out var parsed)) return;
+        AssistHotkey = parsed.CanonicalDisplay;
+        _settings.Data.AssistHotkey = parsed.CanonicalDisplay;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetAssistAutoPlayTtsAsync(bool enabled)
+    {
+        if (_loading) return;
+        AssistAutoPlayTts = enabled;
+        _settings.Data.AssistAutoPlayTts = enabled;
+        await _settings.SaveAsync();
     }
 
     public async Task SetAppThemeAsync(string theme)

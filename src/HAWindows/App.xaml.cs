@@ -13,6 +13,7 @@ public partial class App : Application
     public static new App Current => (App)Application.Current;
     public MainWindow? MainWindow { get; private set; }
     public SettingsWindow? SettingsWindow { get; private set; }
+    public AssistWindow? AssistWindow { get; private set; }
     public IServiceProvider Services { get; private set; } = null!;
 
     private readonly AppInstance? _mainInstance;
@@ -122,6 +123,11 @@ public partial class App : Application
             sp.GetRequiredService<IAppInfoProvider>()));
         services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>(), sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<IAssistService>(sp => new AssistService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<TokenService>(),
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<AppLogger>()));
 
         services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<IDialogService, WinUiDialogService>();
@@ -149,6 +155,10 @@ public partial class App : Application
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddTransient<NotificationHistoryViewModel>(sp => new NotificationHistoryViewModel(
             sp.GetRequiredService<NotificationHistoryService>(),
+            sp.GetRequiredService<IUiDispatcher>()));
+        services.AddTransient<AssistViewModel>(sp => new AssistViewModel(
+            sp.GetRequiredService<IAssistService>(),
+            sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
             sp.GetRequiredService<SettingsService>(),
@@ -292,6 +302,45 @@ public partial class App : Application
         if (ReferenceEquals(SettingsWindow, window))
         {
             SettingsWindow = null;
+        }
+    }
+
+    public void ShowAssistWindow(string? pipelineId = null, bool startListening = false)
+    {
+        if (!Settings.IsAuthenticated)
+        {
+            MainWindow?.BringToFront();
+            MainWindow?.NavigateToSetup();
+            return;
+        }
+
+        if (AssistWindow == null)
+        {
+            AssistWindow = new AssistWindow();
+            if (MainWindow != null)
+            {
+                AssistWindow.ApplyRequestedTheme(MainWindow.GetEffectiveRequestedTheme());
+            }
+        }
+
+        _ = AssistWindow.PrepareAsync(pipelineId, startListening);
+    }
+
+    public void CloseAssistWindow()
+    {
+        var window = AssistWindow;
+        AssistWindow = null;
+        if (window != null)
+        {
+            try { window.Close(); } catch { }
+        }
+    }
+
+    internal void OnAssistWindowClosed(AssistWindow window)
+    {
+        if (ReferenceEquals(AssistWindow, window))
+        {
+            AssistWindow = null;
         }
     }
 

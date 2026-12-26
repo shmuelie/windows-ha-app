@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
 
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private GlobalHotkeyManager? _hotkeyManager;
     private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
     private int _reRegistering;
@@ -41,6 +42,7 @@ public sealed partial class MainWindow : Window
 
     public ICommand ShowWindowCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
+    public ICommand OpenAssistCommand { get; }
     public ICommand NavigateSensorsCommand { get; }
     public ICommand NavigateSettingsCommand { get; }
     public ICommand ExitCommand { get; }
@@ -49,6 +51,7 @@ public sealed partial class MainWindow : Window
     {
         ShowWindowCommand = new RelayCommand(BringToFront);
         NavigateDashboardCommand = new RelayCommand(() => NavigateTo("dashboard"));
+        OpenAssistCommand = new RelayCommand(() => OpenAssist());
         NavigateSensorsCommand = new RelayCommand(() => NavigateTo("sensors"));
         NavigateSettingsCommand = new RelayCommand(() => NavigateTo("settings"));
         ExitCommand = new RelayCommand(ExitApp);
@@ -85,6 +88,9 @@ public sealed partial class MainWindow : Window
 
         App.Current.AppLock.LockStateChanged += OnAppLockStateChanged;
         ApplyAppLockOverlay(App.Current.AppLock.IsLocked);
+
+        _hotkeyManager = new GlobalHotkeyManager(_hWnd, () => DispatcherQueue.TryEnqueue(() => OpenAssist()));
+        RefreshAssistHotkey();
 
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
@@ -540,6 +546,18 @@ public sealed partial class MainWindow : Window
         App.Current.ShowSettingsWindow(openSensors: false);
     }
 
+    public void OpenAssist(string? pipelineId = null, bool startListening = false)
+    {
+        if (!App.Current.Settings.IsAuthenticated) return;
+        App.Current.ShowAssistWindow(pipelineId, startListening);
+    }
+
+    public bool RefreshAssistHotkey()
+    {
+        var data = App.Current.Settings.Data;
+        return _hotkeyManager?.Register(data.AssistHotkeyEnabled, data.AssistHotkey) ?? false;
+    }
+
     public async Task DisconnectAsync()
     {
         App.Current.CloseSettingsWindow();
@@ -578,6 +596,9 @@ public sealed partial class MainWindow : Window
         var host = uri.Host.ToLowerInvariant();
         switch (host)
         {
+            case "assist":
+                OpenAssist();
+                break;
             case "sensors":
                 NavigateToSensors();
                 break;
@@ -796,6 +817,9 @@ public sealed partial class MainWindow : Window
         await PersistWindowBoundsIfDirtyAsync();
 
         App.Current.CloseSettingsWindow();
+        App.Current.CloseAssistWindow();
+        _hotkeyManager?.Dispose();
+        _hotkeyManager = null;
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
         TrayIcon.Dispose();

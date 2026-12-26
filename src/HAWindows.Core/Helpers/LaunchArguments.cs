@@ -12,6 +12,7 @@ public static class LaunchArguments
     public const string DashboardUri = "hawindows://dashboard";
     public const string SensorsUri = "hawindows://sensors";
     public const string SettingsUri = "hawindows://settings";
+    public const string AssistUri = "hawindows://assist";
 
     public static bool HasMinimizedFlag(IEnumerable<string>? args)
     {
@@ -96,7 +97,7 @@ public static class LaunchArguments
             return true;
 
         var normalized = target.Trim().ToLowerInvariant();
-        if (normalized is "dashboard" or "sensors" or "settings")
+        if (normalized is "dashboard" or "sensors" or "settings" or "assist")
         {
             uri = new Uri($"hawindows://{normalized}");
             return true;

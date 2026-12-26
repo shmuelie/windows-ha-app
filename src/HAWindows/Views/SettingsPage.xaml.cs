@@ -53,6 +53,20 @@ public sealed partial class SettingsPage : Page
             AutoRefreshOnResumeToggle.IsOn = ViewModel.AutoRefreshOnResume;
             ConfirmExternalLinksToggle.IsOn = ViewModel.ConfirmExternalLinks;
             AppLockToggle.IsOn = ViewModel.AppLockEnabled;
+            AssistHotkeyToggle.IsOn = ViewModel.AssistHotkeyEnabled;
+            AssistAutoPlayTtsToggle.IsOn = ViewModel.AssistAutoPlayTts;
+
+            int hotkeyIdx = 0;
+            for (int i = 0; i < AssistHotkeyCombo.Items.Count; i++)
+            {
+                if (AssistHotkeyCombo.Items[i] is ComboBoxItem item &&
+                    string.Equals(item.Tag?.ToString(), ViewModel.AssistHotkey, StringComparison.OrdinalIgnoreCase))
+                {
+                    hotkeyIdx = i;
+                    break;
+                }
+            }
+            AssistHotkeyCombo.SelectedIndex = hotkeyIdx;
 
             // Select matching client certificate
             var targetThumb = ViewModel.ClientCertificateThumbprint ?? "";
@@ -275,6 +289,34 @@ public sealed partial class SettingsPage : Page
     private void LockNowButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.LockAppNow();
+    }
+
+    private void OpenAssistButton_Click(object sender, RoutedEventArgs e)
+    {
+        App.Current.ShowAssistWindow();
+    }
+
+    private async void AssistHotkeyToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetAssistHotkeyEnabledAsync(AssistHotkeyToggle.IsOn);
+        App.Current.MainWindow?.RefreshAssistHotkey();
+    }
+
+    private async void AssistHotkeyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingControls) return;
+        if (AssistHotkeyCombo.SelectedItem is ComboBoxItem item && item.Tag is string hotkey)
+        {
+            await ViewModel.SetAssistHotkeyAsync(hotkey);
+            App.Current.MainWindow?.RefreshAssistHotkey();
+        }
+    }
+
+    private async void AssistAutoPlayTtsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetAssistAutoPlayTtsAsync(AssistAutoPlayTtsToggle.IsOn);
     }
 
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)

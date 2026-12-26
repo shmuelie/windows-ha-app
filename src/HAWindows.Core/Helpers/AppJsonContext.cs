@@ -37,6 +37,11 @@ namespace HAWindows;
 [JsonSerializable(typeof(WebSocketAuthMessage))]
 [JsonSerializable(typeof(WebSocketSubscribeMessage))]
 [JsonSerializable(typeof(WebSocketConfirmMessage))]
+[JsonSerializable(typeof(AssistPipelineListRequest))]
+[JsonSerializable(typeof(AssistPipelineRunTextRequest))]
+[JsonSerializable(typeof(AssistPipelineRunTextInput))]
+[JsonSerializable(typeof(AssistPipelineRunVoiceRequest))]
+[JsonSerializable(typeof(AssistPipelineRunVoiceInput))]
 [JsonSerializable(typeof(ExternalAuthTokenPayload))]
 [JsonSerializable(typeof(ExternalBusConfigResponse))]
 [JsonSerializable(typeof(ExternalBusConfigResult))]
@@ -150,6 +155,9 @@ public sealed class ExternalBusConfigResult
     [JsonPropertyName("downloadFileSupported")]
     public bool DownloadFileSupported { get; set; } = true;
 
+    [JsonPropertyName("hasAssist")]
+    public bool HasAssist { get; set; } = true;
+
     [JsonPropertyName("appVersion")]
     public string? AppVersion { get; set; }
 }
@@ -194,4 +202,73 @@ public sealed class ExternalBusNavigateOptions
 {
     [JsonPropertyName("replace")]
     public bool Replace { get; set; }
+}
+
+public sealed class AssistPipelineListRequest
+{
+    [JsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "assist_pipeline/pipeline/list";
+}
+
+public sealed class AssistPipelineRunTextRequest
+{
+    [JsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "assist_pipeline/run";
+
+    [JsonPropertyName("start_stage")]
+    public string StartStage { get; set; } = "intent";
+
+    [JsonPropertyName("end_stage")]
+    public string EndStage { get; set; } = "intent";
+
+    [JsonPropertyName("input")]
+    public AssistPipelineRunTextInput Input { get; set; } = new();
+
+    [JsonPropertyName("pipeline")]
+    public string? Pipeline { get; set; }
+
+    [JsonPropertyName("conversation_id")]
+    public string? ConversationId { get; set; }
+}
+
+public sealed class AssistPipelineRunTextInput
+{
+    [JsonPropertyName("text")]
+    public string Text { get; set; } = "";
+}
+
+public sealed class AssistPipelineRunVoiceRequest
+{
+    [JsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "assist_pipeline/run";
+
+    [JsonPropertyName("start_stage")]
+    public string StartStage { get; set; } = "stt";
+
+    [JsonPropertyName("end_stage")]
+    public string EndStage { get; set; } = "tts";
+
+    [JsonPropertyName("input")]
+    public AssistPipelineRunVoiceInput Input { get; set; } = new();
+
+    [JsonPropertyName("pipeline")]
+    public string? Pipeline { get; set; }
+
+    [JsonPropertyName("conversation_id")]
+    public string? ConversationId { get; set; }
+}
+
+public sealed class AssistPipelineRunVoiceInput
+{
+    [JsonPropertyName("sample_rate")]
+    public int SampleRate { get; set; } = 16000;
 }
