@@ -9,9 +9,10 @@ HA Windows integrates your Windows PC into Home Assistant as a full `mobile_app`
 
 ## Embedded Dashboard
 
-- Renders the Home Assistant web frontend in Microsoft Edge WebView2 with automatic external auth token injection (`externalApp` / `externalBus` bridge).
-- Includes a native navigation toolbar with **Refresh**, **Back**, **Forward**, and live connection status.
-- Enforces origin allowlisting so OAuth tokens are only provided to your configured Home Assistant server.
+- Renders the Home Assistant web frontend edge-to-edge in Microsoft Edge WebView2 with automatic external auth token injection (`externalAppV2` / `externalApp` and `externalBus` bridge).
+- Reports the Companion App version to Home Assistant's **Settings → About**, syncs loading/connection state via `frontend/loaded` and `connection-status`, supports SPA navigation from notifications, and optionally matches your Home Assistant theme (`Follow Home Assistant`).
+- Opens Companion App Settings (and Sensors) in a dedicated native window directly from Home Assistant's **Settings → Companion app**, `Ctrl+,`, the system tray, or the taskbar Jump List.
+- Enforces main-frame and origin allowlisting so OAuth tokens are only provided to your configured Home Assistant server.
 
 ## System Tray & Background Operation
 

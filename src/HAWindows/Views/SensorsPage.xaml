@@ -13,17 +13,27 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <BreadcrumbBar
+            x:Name="SensorsBreadcrumbBar"
+            Grid.Row="0"
+            AutomationProperties.AutomationId="SensorsBreadcrumbBar"
+            AutomationProperties.Name="Navigation breadcrumb"
+            Margin="0,0,0,8"
+            ItemClicked="SensorsBreadcrumbBar_ItemClicked" />
+
         <TextBlock
             x:Uid="Sensors_Title"
+            Grid.Row="1"
             Text="Sensors"
             Style="{StaticResource TitleTextBlockStyle}"
             AutomationProperties.HeadingLevel="Level1"
             Margin="0,0,0,12" />
 
-        <ctk:WrapPanel Grid.Row="1" HorizontalSpacing="8" VerticalSpacing="8" Margin="0,0,0,16">
+        <ctk:WrapPanel Grid.Row="2" HorizontalSpacing="8" VerticalSpacing="8" Margin="0,0,0,16">
             <AutoSuggestBox
                 x:Name="SensorSearchBox"
                 x:Uid="Sensors_SearchBox"
@@ -62,7 +72,7 @@
         <ListView
             x:Name="SensorList"
             AutomationProperties.AutomationId="SensorList"
-            Grid.Row="2"
+            Grid.Row="3"
             ItemsSource="{x:Bind ViewModel.FilteredSensors}"
             IsEnabled="{x:Bind ViewModel.IsNotBusy, Mode=OneWay}"
             SelectionMode="None">

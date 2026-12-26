@@ -442,16 +442,4 @@ public sealed partial class DashboardPage : Page
     {
         ReloadDashboard();
     }
-
-    private void BackButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (DashboardWebView.CoreWebView2?.CanGoBack == true)
-            DashboardWebView.CoreWebView2.GoBack();
-    }
-
-    private void ForwardButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (DashboardWebView.CoreWebView2?.CanGoForward == true)
-            DashboardWebView.CoreWebView2.GoForward();
-    }
 }

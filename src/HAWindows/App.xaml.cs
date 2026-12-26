@@ -12,6 +12,7 @@ public partial class App : Application
 {
     public static new App Current => (App)Application.Current;
     public MainWindow? MainWindow { get; private set; }
+    public SettingsWindow? SettingsWindow { get; private set; }
     public IServiceProvider Services { get; private set; } = null!;
 
     private readonly AppInstance? _mainInstance;
@@ -171,8 +172,12 @@ public partial class App : Application
         }
 
         var launchMinimized = _startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized);
-        var shouldShowWindow = initialProtocolUri != null || pendingProtocolUri != null || pendingBringToFront;
-        if (!shouldShowWindow && launchMinimized)
+        var targetsSettingsOnly = IsSettingsWindowUri(initialProtocolUri) ||
+                                  (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri));
+        var shouldShowMainWindow = (!targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null)) ||
+                                   pendingBringToFront ||
+                                   !Settings.IsAuthenticated;
+        if (!shouldShowMainWindow && (launchMinimized || targetsSettingsOnly))
         {
             MainWindow.EnsureTrayIconCreated();
         }
@@ -194,6 +199,59 @@ public partial class App : Application
         Notifications.FlushPendingNavigation();
     }
 
+    public void ShowSettingsWindow(bool openSensors = false)
+    {
+        if (!Settings.IsAuthenticated)
+        {
+            MainWindow?.BringToFront();
+            MainWindow?.NavigateToSetup();
+            return;
+        }
+
+        if (SettingsWindow == null)
+        {
+            SettingsWindow = new SettingsWindow();
+            if (MainWindow != null)
+            {
+                SettingsWindow.ApplyRequestedTheme(MainWindow.GetEffectiveRequestedTheme());
+            }
+        }
+
+        if (openSensors)
+        {
+            SettingsWindow.ShowSensors();
+        }
+        else
+        {
+            SettingsWindow.ShowSettings();
+        }
+
+        SettingsWindow.BringToFront();
+    }
+
+    public void CloseSettingsWindow()
+    {
+        var window = SettingsWindow;
+        SettingsWindow = null;
+        if (window != null)
+        {
+            try { window.Close(); } catch { }
+        }
+    }
+
+    internal void OnSettingsWindowClosed(SettingsWindow window)
+    {
+        if (ReferenceEquals(SettingsWindow, window))
+        {
+            SettingsWindow = null;
+        }
+    }
+
+    private static bool IsSettingsWindowUri(Uri? uri) =>
+        uri != null &&
+        string.Equals(uri.Scheme, "hawindows", StringComparison.OrdinalIgnoreCase) &&
+        uri.Host.ToLowerInvariant() is "settings" or "sensors";
+
     private void OnAppInstanceActivated(object? sender, Microsoft.Windows.AppLifecycle.AppActivationArguments args)
     {
         if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.AppNotification &&
@@ -212,7 +270,8 @@ public partial class App : Application
                 if (!_windowReady || MainWindow == null)
                 {
                     _pendingProtocolUri = navigationUri;
-                    _pendingBringToFront = true;
+                    if (!IsSettingsWindowUri(navigationUri))
+                        _pendingBringToFront = true;
                     return;
                 }
                 window = MainWindow;
@@ -220,7 +279,10 @@ public partial class App : Application
 
             window.DispatcherQueue.TryEnqueue(() =>
             {
-                window.BringToFront();
+                if (!IsSettingsWindowUri(navigationUri) || !Settings.IsAuthenticated)
+                {
+                    window.BringToFront();
+                }
                 window.HandleProtocolUri(navigationUri);
             });
             return;

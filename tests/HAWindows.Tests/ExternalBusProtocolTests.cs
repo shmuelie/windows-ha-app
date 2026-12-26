@@ -147,6 +147,7 @@ public class ExternalBusProtocolTests
         Assert.Contains("window !== window.top", script);
         Assert.Contains("window.externalAppV2", script);
         Assert.Contains("window.externalApp", script);
+        Assert.Contains("config_screen/show", script);
         Assert.Contains("https://ha.example.com", script);
     }
 }

@@ -67,6 +67,12 @@ function Render-HtmlScreenshot {
     $args = @(
         '--headless=new',
         "--user-data-dir=`"$profDir`"",
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--disable-sync',
+        '--disable-component-update',
         '--disable-gpu',
         '--hide-scrollbars',
         '--window-size=1920,1080',
@@ -75,22 +81,50 @@ function Render-HtmlScreenshot {
         "`"$uri`""
     )
 
-    $proc = Start-Process -FilePath $edgeExe -ArgumentList $args -Wait -PassThru -NoNewWindow -RedirectStandardError $errPath
-    if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outPath)) {
+    if (Test-Path -LiteralPath $outPath) {
+        Remove-Item -LiteralPath $outPath -Force
+    }
+
+    $proc = Start-Process -FilePath $edgeExe -ArgumentList $args -PassThru -NoNewWindow -RedirectStandardError $errPath
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    $rendered = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if ($proc.HasExited) {
+            $rendered = (Test-Path -LiteralPath $outPath) -and ((Get-Item -LiteralPath $outPath).Length -gt 0)
+            break
+        }
+        if ((Test-Path -LiteralPath $outPath) -and ((Get-Item -LiteralPath $outPath).Length -gt 0)) {
+            $len1 = (Get-Item -LiteralPath $outPath).Length
+            Start-Sleep -Milliseconds 300
+            if ((Test-Path -LiteralPath $outPath) -and ((Get-Item -LiteralPath $outPath).Length -eq $len1)) {
+                $rendered = $true
+                break
+            }
+        }
+        Start-Sleep -Milliseconds 150
+    }
+
+    if (-not $proc.HasExited) {
+        $null = $proc.WaitForExit(1500)
+        if (-not $proc.HasExited) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if (-not $rendered -or -not (Test-Path -LiteralPath $outPath)) {
         $errText = if (Test-Path -LiteralPath $errPath) { Get-Content -LiteralPath $errPath -Raw } else { '' }
-        throw "Failed to render screenshot $FileName. Exit=$($proc.ExitCode). $errText"
+        throw "Failed to render screenshot $FileName. $errText"
     }
     Write-Host "Rendered $outPath"
 }
 
 function Build-AppWindowHtml {
     param(
-        [Parameter(Mandatory)][string]$ActiveNav,
         [Parameter(Mandatory)][string]$WindowBodyHtml,
         [ValidateSet('Dark', 'Light')][string]$Theme = 'Dark',
+        [string]$WindowSubtitle = '',
         [string]$OverlayHtml = '',
-        [switch]$ShowNavExpanded,
-        [switch]$HideNav
+        [switch]$ShowBackButton
     )
 
     $isLight = ($Theme -eq 'Light')
@@ -106,31 +140,9 @@ function Build-AppWindowHtml {
     $textSecondary = if ($isLight) { '#5E5E5E' } else { '#B4B4B4' }
     $accent = if ($isLight) { '#0067C0' } else { '#4CC2FF' }
     $accentText = if ($isLight) { '#FFFFFF' } else { '#001E2E' }
-    $navActiveBg = if ($isLight) { 'rgba(0,0,0,0.05)' } else { 'rgba(255,255,255,0.07)' }
-    $navWidth = if ($ShowNavExpanded) { '240px' } else { '56px' }
 
-    $dashActive = if ($ActiveNav -eq 'dashboard') { 'active' } else { '' }
-    $sensActive = if ($ActiveNav -eq 'sensors') { 'active' } else { '' }
-    $settActive = if ($ActiveNav -eq 'settings') { 'active' } else { '' }
-
-    $navHtml = ''
-    if (-not $HideNav) {
-        $lblDash = if ($ShowNavExpanded) { '<span>Dashboard</span>' } else { '' }
-        $lblSens = if ($ShowNavExpanded) { '<span>Sensors</span>' } else { '' }
-        $lblSett = if ($ShowNavExpanded) { '<span>Settings</span>' } else { '' }
-        $navHtml = @"
-<div class="nav">
-  <div class="nav-group">
-    <div class="nav-item" title="Navigation">&#9776;</div>
-    <div class="nav-item $dashActive"><span class="glyph">&#x2302;</span>$lblDash</div>
-    <div class="nav-item $sensActive"><span class="glyph">&#x25CE;</span>$lblSens</div>
-  </div>
-  <div class="nav-group">
-    <div class="nav-item $settActive"><span class="glyph">&#x2699;</span>$lblSett</div>
-  </div>
-</div>
-"@
-    }
+    $backBtnHtml = if ($ShowBackButton) { '<span style="font-size:15px;opacity:0.85;margin-right:4px;">&#8592;</span>' } else { '' }
+    $subtitleHtml = if ($WindowSubtitle) { "<span style='color:$textSecondary;font-weight:400;margin-left:4px;'>$WindowSubtitle</span>" } else { '' }
 
     return @"
 <!DOCTYPE html>
@@ -168,33 +180,15 @@ function Build-AppWindowHtml {
     color: $textPrimary; font-size: 12px; opacity: 0.85;
   }
   .app-shell { flex: 1; display: flex; min-height: 0; }
-  .nav {
-    width: $navWidth; flex: 0 0 $navWidth;
-    background: $bgShell;
-    border-right: 1px solid $border;
-    padding: 10px 6px;
-    display: flex; flex-direction: column; justify-content: space-between;
-  }
-  .nav-group { display: flex; flex-direction: column; gap: 4px; }
-  .nav-item {
-    display: flex; align-items: center; gap: 14px;
-    height: 40px; padding: 0 12px; border-radius: 6px;
-    font-size: 14px; color: $textPrimary; position: relative;
-    justify-content: $(if ($ShowNavExpanded) { 'flex-start' } else { 'center' });
-  }
-  .nav-item.active { background: $navActiveBg; font-weight: 600; }
-  .nav-item.active::before {
-    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px;
-    width: 3px; border-radius: 2px; background: $accent;
-  }
-  .glyph { font-size: 16px; line-height: 1; }
   .content {
     flex: 1; background: $bgContent;
     padding: 32px 44px; overflow: hidden;
-    border-top-left-radius: 8px;
-    border-top: 1px solid $border;
-    border-left: 1px solid $border;
   }
+  .breadcrumb {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+    font-size: 14px; color: $textSecondary;
+  }
+  .breadcrumb strong { color: $textPrimary; font-weight: 600; }
   .page-title { margin: 0 0 18px; font-size: 32px; font-weight: 600; color: $textPrimary; letter-spacing: -0.015em; }
   .section-hdr { font-size: 15px; font-weight: 600; color: $textPrimary; margin: 22px 0 8px; }
   .muted { color: $textSecondary; font-size: 13.5px; }
@@ -273,7 +267,7 @@ function Build-AppWindowHtml {
 <body>
   <div class="window">
     <div class="titlebar">
-      <div class="titlebar-left">$iconSvg18 <span>HA Windows</span></div>
+      <div class="titlebar-left">$backBtnHtml$iconSvg18 <span>HA Windows</span>$subtitleHtml</div>
       <div class="win-btns">
         <div class="win-btn">&minus;</div>
         <div class="win-btn">&#9633;</div>
@@ -281,7 +275,6 @@ function Build-AppWindowHtml {
       </div>
     </div>
     <div class="app-shell">
-      $navHtml
       <div class="content">
         $WindowBodyHtml
       </div>
@@ -359,13 +352,14 @@ try {
 "@
 
     # 1. Dashboard (Dark)
-    Render-HtmlScreenshot -FileName '01-dashboard.png' -Html (Build-AppWindowHtml -ActiveNav 'dashboard' -Theme 'Dark' -ShowNavExpanded -WindowBodyHtml $dashboardHtml)
+    Render-HtmlScreenshot -FileName '01-dashboard.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowBodyHtml $dashboardHtml)
 
     # 2. Dashboard (Light)
-    Render-HtmlScreenshot -FileName '02-dashboard-light.png' -Html (Build-AppWindowHtml -ActiveNav 'dashboard' -Theme 'Light' -ShowNavExpanded -WindowBodyHtml $dashboardHtml)
+    Render-HtmlScreenshot -FileName '02-dashboard-light.png' -Html (Build-AppWindowHtml -Theme 'Light' -WindowBodyHtml $dashboardHtml)
 
     # 3. Sensors overview (24 Windows sensors)
     $sensorsHtml = @"
+<div class="breadcrumb"><span>Companion App Settings</span><span>&rsaquo;</span><strong>Sensors</strong></div>
 <h1 class="page-title">Sensors</h1>
 <div class="toolbar">
   <div class="input-box"><span class="input-placeholder">Filter sensors by name or ID...</span><span class="muted">&#x1F50D;</span></div>
@@ -394,10 +388,11 @@ try {
   </div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '03-sensors.png' -Html (Build-AppWindowHtml -ActiveNav 'sensors' -Theme 'Dark' -ShowNavExpanded -WindowBodyHtml $sensorsHtml)
+    Render-HtmlScreenshot -FileName '03-sensors.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowSubtitle 'Sensors' -ShowBackButton -WindowBodyHtml $sensorsHtml)
 
     # 4. Sensors filtered (Privacy & activity sensors)
     $sensorsFilteredHtml = @"
+<div class="breadcrumb"><span>Companion App Settings</span><span>&rsaquo;</span><strong>Sensors</strong></div>
 <h1 class="page-title">Sensors</h1>
 <div class="toolbar">
   <div class="input-box"><span>privacy / activity</span><span class="muted">&times;</span></div>
@@ -414,7 +409,7 @@ try {
   <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Current User</div><div class="sensor-id">current_user</div></div><div class="val">OFFICE-PC\Alex</div><span class="pill-off"><span></span></span></div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '04-sensors-privacy-filter.png' -Html (Build-AppWindowHtml -ActiveNav 'sensors' -Theme 'Dark' -ShowNavExpanded -WindowBodyHtml $sensorsFilteredHtml)
+    Render-HtmlScreenshot -FileName '04-sensors-privacy-filter.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowSubtitle 'Sensors' -ShowBackButton -WindowBodyHtml $sensorsFilteredHtml)
 
     # 5. Real-time WebSocket Windows Toast Notifications
     $toastOverlay = @"
@@ -441,7 +436,7 @@ try {
   </div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '05-notifications.png' -Html (Build-AppWindowHtml -ActiveNav 'dashboard' -Theme 'Dark' -WindowBodyHtml $dashboardHtml -OverlayHtml $toastOverlay)
+    Render-HtmlScreenshot -FileName '05-notifications.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowBodyHtml $dashboardHtml -OverlayHtml $toastOverlay)
 
     # 6. System Tray background mode & authentic MenuFlyout
     $trayHtml = @"
@@ -528,6 +523,7 @@ try {
     <div class="tray-flyout">
       <div class="tray-item hl">Show</div>
       <div class="tray-item">Dashboard</div>
+      <div class="tray-item">Sensors</div>
       <div class="tray-item">Settings</div>
       <div class="tray-sep"></div>
       <div class="tray-item">Exit</div>
@@ -556,7 +552,7 @@ try {
     # 7. Settings (Connection & General)
     $settingsConnHtml = @"
 <div class="settings-wrap">
-  <h1 class="page-title">Settings</h1>
+  <h1 class="page-title">Companion App Settings</h1>
   <div class="section-hdr" style="margin-top:0;">Connection</div>
   <div class="settings-card" style="border-radius:6px 6px 0 0;margin-bottom:6px;">
     <div class="settings-left">
@@ -617,12 +613,12 @@ try {
   </div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '07-settings-connection.png' -Html (Build-AppWindowHtml -ActiveNav 'settings' -Theme 'Dark' -ShowNavExpanded -WindowBodyHtml $settingsConnHtml)
+    Render-HtmlScreenshot -FileName '07-settings-connection.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowSubtitle 'Companion App Settings' -WindowBodyHtml $settingsConnHtml)
 
     # 8. Settings (Sensors, Location, Notifications, About)
     $settingsLocHtml = @"
 <div class="settings-wrap">
-  <h1 class="page-title">Settings</h1>
+  <h1 class="page-title">Companion App Settings</h1>
   <div class="section-hdr" style="margin-top:0;">Sensors</div>
   <div class="settings-card">
     <div class="settings-left">
@@ -696,7 +692,7 @@ try {
   </div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '08-settings-location-notifications.png' -Html (Build-AppWindowHtml -ActiveNav 'settings' -Theme 'Dark' -ShowNavExpanded -WindowBodyHtml $settingsLocHtml)
+    Render-HtmlScreenshot -FileName '08-settings-location-notifications.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowSubtitle 'Companion App Settings' -WindowBodyHtml $settingsLocHtml)
 
     # 9. Setup Page (Server URL & OAuth2 onboarding)
     $setupHtml = @"
@@ -714,7 +710,7 @@ try {
   </div>
 </div>
 "@
-    Render-HtmlScreenshot -FileName '09-setup-connect.png' -Html (Build-AppWindowHtml -ActiveNav 'dashboard' -Theme 'Dark' -HideNav -WindowBodyHtml $setupHtml)
+    Render-HtmlScreenshot -FileName '09-setup-connect.png' -Html (Build-AppWindowHtml -Theme 'Dark' -WindowBodyHtml $setupHtml)
 
     Write-Host 'All 9 Store screenshots generated.'
 } finally {

@@ -71,7 +71,11 @@ To add a new sensor: create a class implementing `ISensor`, add it to the list i
 
 ### Navigation
 
-`MainWindow` uses a WinUI `NavigationView` with a `Frame`. Pages: `SetupPage` (auth), `DashboardPage` (WebView2), `SensorsPage` (sensor management), `SettingsPage`. Initial page is `SetupPage` if not authenticated, otherwise `DashboardPage`.
+`MainWindow` hosts a full-bleed `Frame` (with WinUI 3 `TitleBar` and Mica backdrop) showing `SetupPage` when unauthenticated and `DashboardPage` (WebView2) when authenticated—without a duplicate outer `NavigationView` or browser toolbar. Home Assistant's **Settings → Companion app** (`config_screen/show`), `Ctrl+,`, system tray menu, taskbar Jump List, and `hawindows://settings` / `hawindows://sensors` open the dedicated native `SettingsWindow`, which hosts `SettingsPage` and drills into `SensorsPage` with TitleBar Back and BreadcrumbBar navigation.
+
+### External Bus Bridge
+
+`ExternalBusProtocol` (`src/HAWindows.Core/Helpers/ExternalBusProtocol.cs`) exposes both `window.externalAppV2` and legacy `window.externalApp` in main-frame trusted HA origins, advertising `hasSettingsScreen: true`, `hasSplashscreen: true`, `downloadFileSupported: true`, and `appVersion`. It handles `config/get`, `config_screen/show`, `frontend/loaded`, `connection-status`, `theme-update` (paired with the `HomeAssistant` AppTheme option), and `frontend/reload_and_clear_cache`, and sends SPA `navigate` commands over `window.externalBus` with automatic fallback to `CoreWebView2.Navigate`.
 
 ## Conventions
 

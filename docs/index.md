@@ -9,7 +9,7 @@ A native [Home Assistant](https://www.home-assistant.io/) companion application 
 
 ## Highlights
 
-- **Embedded Dashboard**: Full Home Assistant frontend in Microsoft Edge WebView2 with native OAuth2 authentication, `externalApp` token injection, and toolbar navigation.
+- **Embedded Dashboard**: Full-bleed Home Assistant frontend in Microsoft Edge WebView2 with native OAuth2 authentication, `externalAppV2` / `externalBus` integration, Home Assistant theme sync, and **Settings → Companion app** launching a dedicated native settings window.
 - **24 Windows Device Sensors**: Battery, network/Wi-Fi, CPU, memory, storage, display, Bluetooth, audio, active window, screen lock, power source, uptime, process count, current user, microphone/camera privacy, and Windows theme.
 - **Real-Time Push Notifications**: Delivered directly over the Home Assistant WebSocket API—no cloud push relay required—with actionable buttons, images, grouping/tagging, clearing, click-to-navigate, and device commands.
 - **Optional Location Tracking**: Periodic GPS updates via the Windows Geolocation API for zone-based automations.

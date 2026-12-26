@@ -16,7 +16,7 @@
 
             <TextBlock
                 x:Uid="Settings_Title"
-                Text="Settings"
+                Text="Companion App Settings"
                 Style="{StaticResource TitleTextBlockStyle}"
                 AutomationProperties.HeadingLevel="Level1"
                 Margin="0,0,0,12" />

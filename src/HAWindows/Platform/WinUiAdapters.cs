@@ -28,7 +28,7 @@ internal sealed class WinUiDispatcher : IUiDispatcher
 {
     public void TryEnqueue(Action action)
     {
-        var queue = App.Current.MainWindow?.DispatcherQueue;
+        var queue = App.Current.SettingsWindow?.DispatcherQueue ?? App.Current.MainWindow?.DispatcherQueue;
         if (queue is not null)
         {
             queue.TryEnqueue(() => action());
@@ -42,9 +42,12 @@ internal sealed class WinUiDispatcher : IUiDispatcher
 
 internal sealed class WinUiDialogService : IDialogService
 {
+    private static Microsoft.UI.Xaml.XamlRoot? ResolveXamlRoot() =>
+        App.Current.SettingsWindow?.Content?.XamlRoot ?? App.Current.MainWindow?.Content?.XamlRoot;
+
     public async Task ShowMessageAsync(string title, string message, string closeButtonText = "OK")
     {
-        var xamlRoot = App.Current.MainWindow?.Content?.XamlRoot;
+        var xamlRoot = ResolveXamlRoot();
         if (xamlRoot is null) return;
 
         var dialog = new ContentDialog
@@ -59,7 +62,7 @@ internal sealed class WinUiDialogService : IDialogService
 
     public async Task<bool> ConfirmAsync(string title, string message, string primaryButtonText, string closeButtonText = "Cancel")
     {
-        var xamlRoot = App.Current.MainWindow?.Content?.XamlRoot;
+        var xamlRoot = ResolveXamlRoot();
         if (xamlRoot is null) return false;
 
         var dialog = new ContentDialog

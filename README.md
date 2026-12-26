@@ -11,7 +11,7 @@ A native [Home Assistant](https://www.home-assistant.io/) companion app for Wind
 
 ### 🏠 Dashboard
 
-Full Home Assistant frontend embedded via WebView2 with native OAuth2 authentication. Navigate your dashboards, control devices, and view history — all in a native window with back/forward/refresh controls.
+Full Home Assistant frontend embedded edge-to-edge via WebView2 with native OAuth2 authentication and Home Assistant's External Bus v2 bridge. Access Companion App Settings directly from Home Assistant's **Settings → Companion app** (or `Ctrl+,`, the system tray, or the taskbar Jump List) in a dedicated native settings window alongside your dashboard.
 
 ### 📡 Device Sensors
 
@@ -112,7 +112,8 @@ dotnet test tests\HAWindows.Tests\HAWindows.Tests.csproj -p:Platform=x64 --no-bu
 ```
 src/HAWindows/
 ├── App.xaml(.cs)           # App lifecycle, single-instance, service initialization
-├── MainWindow.xaml(.cs)    # NavigationView, system tray, window lifecycle
+├── MainWindow.xaml(.cs)    # Full-bleed Dashboard/Setup window, system tray, window lifecycle
+├── SettingsWindow.xaml(.cs)# Dedicated Companion App Settings & Sensors window
 ├── Helpers/                # Cross-cutting AOT & security helpers
 │   ├── AppJsonContext.cs   # System.Text.Json source-generation contexts & DTOs
 │   └── SecretProtector.cs  # Windows DPAPI (CurrentUser) encryption for stored secrets

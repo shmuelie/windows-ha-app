@@ -10,7 +10,7 @@ description: Service initialization chain, project structure, Native AOT convent
 ```text
 src/
 ├── HAWindows.Core/             # WinUI-free core library (Models, Helpers, Sensors, core Services, IAppInfoProvider)
-│   ├── Helpers/                # AppJsonContext, SecretProtector, LaunchArguments, WindowBoundsHelper
+│   ├── Helpers/                # AppJsonContext, ExternalBusProtocol, SecretProtector, LaunchArguments, WindowBoundsHelper
 │   ├── Models/                 # Home Assistant API & settings models ([JsonPropertyName])
 │   ├── Sensors/                # ISensor interface + 24 Windows sensor implementations
 │   └── Services/               # Settings, Token, HaApi, Webhook, Registration, SensorManager, WebSocket, Location
@@ -22,8 +22,9 @@ src/
 └── HAWindows/                  # WinUI 3 MSIX desktop app
     ├── Program.cs              # Early single-instance activation + --minimized parsing
     ├── App.xaml(.cs)           # Explicit AOT-safe ServiceCollection DI & app lifecycle
-    ├── MainWindow.xaml(.cs)    # NavigationView, system tray, window bounds, status banner
-    ├── Platform/               # WinUI/MSIX adapters (MsixAppInfoProvider, MsixStartupTaskService, ...)
+    ├── MainWindow.xaml(.cs)    # Full-bleed Dashboard/Setup host, system tray, window bounds, status banner
+    ├── SettingsWindow.xaml(.cs)# Dedicated Companion App Settings & Sensors window (launched via config_screen/show, Ctrl+,, tray)
+    ├── Platform/               # WinUI/MSIX adapters (MsixAppInfoProvider, MsixStartupTaskService, JumpListService, ...)
     ├── Services/               # NotificationService (Windows App SDK toasts)
     └── Views/                  # SetupPage, DashboardPage, SensorsPage, SettingsPage
 ```

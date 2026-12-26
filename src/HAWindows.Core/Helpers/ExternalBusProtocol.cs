@@ -325,6 +325,16 @@ public static class ExternalBusProtocol
                         }));
                     }
                 };
+
+                window.addEventListener('keydown', function(e) {
+                    if (e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key === ',') {
+                        e.preventDefault();
+                        window.chrome.webview.postMessage(JSON.stringify({
+                            type: 'externalBus',
+                            payload: { type: 'config_screen/show' }
+                        }));
+                    }
+                }, true);
             })();
             """;
     }

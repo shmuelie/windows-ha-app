@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Windowing;
 using HAWindows.Helpers;
 using HAWindows.Platform;
@@ -22,7 +23,6 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
-    private bool _suppressNavSelection;
     private int _reRegistering;
     private DashboardPage? _cachedDashboard;
 
@@ -56,6 +56,14 @@ public sealed partial class MainWindow : Window
         Title = "HA Windows";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+
+        var openSettingsAccelerator = new KeyboardAccelerator
+        {
+            Key = (Windows.System.VirtualKey)188, // VK_OEM_COMMA (',')
+            Modifiers = Windows.System.VirtualKeyModifiers.Control,
+        };
+        openSettingsAccelerator.Invoked += OpenSettingsAccelerator_Invoked;
+        RootGrid.KeyboardAccelerators.Add(openSettingsAccelerator);
         _hWnd = WindowNative.GetWindowHandle(this);
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -81,7 +89,7 @@ public sealed partial class MainWindow : Window
         else
         {
             UpdateNavigationAvailability(true);
-            NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
+            ContentFrame.Navigate(typeof(DashboardPage));
 
             // Start background services
             _ = StartBackgroundServicesAsync();
@@ -207,9 +215,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    public void ApplyRequestedTheme(string? theme)
-    {
-        var requested = theme?.Trim().ToLowerInvariant() switch
+    public ElementTheme GetEffectiveRequestedTheme() =>
+        ResolveElementTheme(App.Current.Settings.Data.AppTheme);
+
+    private ElementTheme ResolveElementTheme(string? theme) =>
+        theme?.Trim().ToLowerInvariant() switch
         {
             "homeassistant" => _haIsDarkMode switch
             {
@@ -221,17 +231,14 @@ public sealed partial class MainWindow : Window
             "dark" => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
+
+    public void ApplyRequestedTheme(string? theme)
+    {
+        var requested = ResolveElementTheme(theme);
         RootGrid.RequestedTheme = requested;
         TrayIcon.RequestedTheme = requested;
         ApplyTitleBarTheme();
-    }
-
-    private void AppTitleBar_PaneToggleRequested(TitleBar sender, object args)
-    {
-        if (NavView.IsPaneVisible)
-        {
-            NavView.IsPaneOpen = !NavView.IsPaneOpen;
-        }
+        App.Current.SettingsWindow?.ApplyRequestedTheme(requested);
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -274,36 +281,7 @@ public sealed partial class MainWindow : Window
 
     private void UpdateNavigationAvailability(bool isAuthenticated)
     {
-        NavView.IsPaneVisible = isAuthenticated;
-        NavView.IsSettingsVisible = isAuthenticated;
-        AppTitleBar.IsPaneToggleButtonVisible = isAuthenticated;
-        if (!isAuthenticated)
-        {
-            NavView.IsPaneOpen = false;
-            _suppressNavSelection = true;
-            try { NavView.SelectedItem = null; }
-            finally { _suppressNavSelection = false; }
-        }
-
         _ = JumpListService.UpdateAsync(isAuthenticated);
-    }
-
-    private void NavigateFrameWithSelection(Type pageType, object? navItem)
-    {
-        _suppressNavSelection = true;
-        try
-        {
-            NavView.SelectedItem = navItem;
-        }
-        finally
-        {
-            _suppressNavSelection = false;
-        }
-
-        if (ContentFrame.CurrentSourcePageType != pageType)
-        {
-            ContentFrame.Navigate(pageType);
-        }
     }
 
     private async Task StartBackgroundServicesAsync()
@@ -400,6 +378,7 @@ public sealed partial class MainWindow : Window
 
     public void NavigateToSetup()
     {
+        App.Current.CloseSettingsWindow();
         ClearDashboardCache();
         UpdateNavigationAvailability(false);
         if (ContentFrame.CurrentSourcePageType != typeof(SetupPage))
@@ -412,7 +391,10 @@ public sealed partial class MainWindow : Window
     {
         if (!App.Current.Settings.IsAuthenticated) return;
         UpdateNavigationAvailability(true);
-        NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
+        if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
+        {
+            ContentFrame.Navigate(typeof(DashboardPage));
+        }
     }
 
     public void NavigateToDashboard()
@@ -427,8 +409,7 @@ public sealed partial class MainWindow : Window
     public void NavigateToDashboardPath(string relativePath)
     {
         if (!App.Current.Settings.IsAuthenticated) return;
-        UpdateNavigationAvailability(true);
-        NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
+        ShowDashboard();
 
         if (ContentFrame.Content is DashboardPage dashboard)
         {
@@ -439,19 +420,18 @@ public sealed partial class MainWindow : Window
     public void NavigateToSensors()
     {
         if (!App.Current.Settings.IsAuthenticated) return;
-        UpdateNavigationAvailability(true);
-        NavigateFrameWithSelection(typeof(SensorsPage), SensorsNavItem);
+        App.Current.ShowSettingsWindow(openSensors: true);
     }
 
     public void NavigateToSettings()
     {
         if (!App.Current.Settings.IsAuthenticated) return;
-        UpdateNavigationAvailability(true);
-        NavigateFrameWithSelection(typeof(SettingsPage), NavView.SettingsItem);
+        App.Current.ShowSettingsWindow(openSensors: false);
     }
 
     public async Task DisconnectAsync()
     {
+        App.Current.CloseSettingsWindow();
         await App.Current.TokenService.RevokeAsync();
         await _serviceStartLock.WaitAsync();
         try
@@ -465,7 +445,11 @@ public sealed partial class MainWindow : Window
         {
             _serviceStartLock.Release();
         }
-        DispatcherQueue.TryEnqueue(NavigateToSetup);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            BringToFront();
+            NavigateToSetup();
+        });
     }
 
     public void HandleProtocolUri(Uri? uri)
@@ -475,6 +459,7 @@ public sealed partial class MainWindow : Window
 
         if (!App.Current.Settings.IsAuthenticated)
         {
+            BringToFront();
             NavigateToSetup();
             return;
         }
@@ -489,6 +474,7 @@ public sealed partial class MainWindow : Window
                 NavigateToSettings();
                 break;
             case "navigate":
+                BringToFront();
                 if (!string.IsNullOrEmpty(uri.AbsolutePath) && uri.AbsolutePath != "/")
                     NavigateToDashboardPath(uri.AbsolutePath + uri.Query);
                 else
@@ -496,6 +482,7 @@ public sealed partial class MainWindow : Window
                 break;
             case "dashboard":
             default:
+                BringToFront();
                 ShowDashboard();
                 break;
         }
@@ -503,9 +490,9 @@ public sealed partial class MainWindow : Window
 
     private void NavigateTo(string tag)
     {
-        BringToFront();
         if (!App.Current.Settings.IsAuthenticated)
         {
+            BringToFront();
             NavigateToSetup();
             return;
         }
@@ -513,42 +500,33 @@ public sealed partial class MainWindow : Window
         switch (tag)
         {
             case "dashboard":
-                NavigateFrameWithSelection(typeof(DashboardPage), DashboardNavItem);
+                BringToFront();
+                ShowDashboard();
                 break;
             case "sensors":
-                NavigateFrameWithSelection(typeof(SensorsPage), SensorsNavItem);
+                NavigateToSensors();
                 break;
             case "settings":
-                NavigateFrameWithSelection(typeof(SettingsPage), NavView.SettingsItem);
+                NavigateToSettings();
                 break;
         }
     }
 
-    private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void ReloadAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (_suppressNavSelection || !App.Current.Settings.IsAuthenticated)
-            return;
-
-        if (args.IsSettingsSelected)
+        if (ContentFrame.Content is DashboardPage dashboard)
         {
-            if (ContentFrame.CurrentSourcePageType != typeof(SettingsPage))
-                ContentFrame.Navigate(typeof(SettingsPage));
-            return;
+            dashboard.ReloadDashboard();
+            args.Handled = true;
         }
+    }
 
-        if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
+    private void OpenSettingsAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (App.Current.Settings.IsAuthenticated)
         {
-            switch (tag)
-            {
-                case "dashboard":
-                    if (ContentFrame.CurrentSourcePageType != typeof(DashboardPage))
-                        ContentFrame.Navigate(typeof(DashboardPage));
-                    break;
-                case "sensors":
-                    if (ContentFrame.CurrentSourcePageType != typeof(SensorsPage))
-                        ContentFrame.Navigate(typeof(SensorsPage));
-                    break;
-            }
+            NavigateToSettings();
+            args.Handled = true;
         }
     }
 
@@ -603,6 +581,7 @@ public sealed partial class MainWindow : Window
         _appWindow.Changed -= OnAppWindowChanged;
         await PersistWindowBoundsIfDirtyAsync();
 
+        App.Current.CloseSettingsWindow();
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
         TrayIcon.Dispose();

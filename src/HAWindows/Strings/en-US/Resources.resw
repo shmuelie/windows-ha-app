@@ -44,6 +44,15 @@
   <data name="AppTitleBar.Title" xml:space="preserve">
     <value>HA Windows</value>
   </data>
+  <data name="SettingsTitleBar.Title" xml:space="preserve">
+    <value>HA Windows</value>
+  </data>
+  <data name="SettingsTitleBar.Subtitle" xml:space="preserve">
+    <value>Companion App Settings</value>
+  </data>
+  <data name="SettingsWindow_Title" xml:space="preserve">
+    <value>Companion App Settings — HA Windows</value>
+  </data>
   <data name="AppTitleText.Text" xml:space="preserve">
     <value>HA Windows</value>
   </data>
@@ -73,12 +82,6 @@
   </data>
   <data name="JumpList_Settings" xml:space="preserve">
     <value>Settings</value>
-  </data>
-  <data name="Nav_Dashboard.Content" xml:space="preserve">
-    <value>Dashboard</value>
-  </data>
-  <data name="Nav_Sensors.Content" xml:space="preserve">
-    <value>Sensors</value>
   </data>
 
   <!-- SetupPage -->
@@ -114,17 +117,14 @@
   <data name="Dashboard_ReloadButton.Content" xml:space="preserve">
     <value>Reload</value>
   </data>
-  <data name="Dashboard_RefreshButton.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
-  <data name="Dashboard_BackButton.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Back</value>
-  </data>
-  <data name="Dashboard_ForwardButton.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Forward</value>
-  </data>
 
   <!-- SensorsPage -->
+  <data name="Sensors_BreadcrumbSettings" xml:space="preserve">
+    <value>Companion App Settings</value>
+  </data>
+  <data name="Sensors_BreadcrumbSensors" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
   <data name="Sensors_Title.Text" xml:space="preserve">
     <value>Sensors</value>
   </data>
@@ -143,7 +143,7 @@
 
   <!-- SettingsPage -->
   <data name="Settings_Title.Text" xml:space="preserve">
-    <value>Settings</value>
+    <value>Companion App Settings</value>
   </data>
   <data name="Settings_ConnectionSection.Text" xml:space="preserve">
     <value>Connection</value>

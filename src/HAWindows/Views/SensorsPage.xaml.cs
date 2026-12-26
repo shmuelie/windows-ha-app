@@ -4,6 +4,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
+using HAWindows.Platform;
 using HAWindows.ViewModels;
 
 namespace HAWindows.Views;
@@ -19,6 +20,19 @@ public sealed partial class SensorsPage : Page
         ViewModel = App.Current.Services.GetRequiredService<SensorsViewModel>();
         _searchTimer = DispatcherQueue.CreateTimer();
         this.InitializeComponent();
+        SensorsBreadcrumbBar.ItemsSource = new[]
+        {
+            ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings"),
+            ResourceStrings.Get("Sensors_BreadcrumbSensors", "Sensors"),
+        };
+    }
+
+    private void SensorsBreadcrumbBar_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Index == 0)
+        {
+            App.Current.SettingsWindow?.ShowSettings();
+        }
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
