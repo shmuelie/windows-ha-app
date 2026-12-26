@@ -5,132 +5,323 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
+    xmlns:svc="using:HAWindows.Services"
     xmlns:vm="using:HAWindows.ViewModels"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <Grid x:Name="SensorsRootGrid" Padding="24">
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="SensorsLayoutStates">
-                <VisualState x:Name="WideSensorsLayout">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="640" />
-                    </VisualState.StateTriggers>
-                </VisualState>
-                <VisualState x:Name="CompactSensorsLayout">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="0" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="SensorsRootGrid.Padding" Value="12" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer x:Name="SensorsScrollViewer">
+        <StackPanel x:Name="SensorsRootGrid" Padding="24" Spacing="12" MaxWidth="980">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="SensorsLayoutStates">
+                    <VisualState x:Name="WideSensorsLayout">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="640" />
+                        </VisualState.StateTriggers>
+                    </VisualState>
+                    <VisualState x:Name="CompactSensorsLayout">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="0" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="SensorsRootGrid.Padding" Value="12" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
 
-        <BreadcrumbBar
-            x:Name="SensorsBreadcrumbBar"
-            Grid.Row="0"
-            AutomationProperties.AutomationId="SensorsBreadcrumbBar"
-            AutomationProperties.Name="Navigation breadcrumb"
-            Margin="0,0,0,8"
-            ItemClicked="SensorsBreadcrumbBar_ItemClicked" />
+            <BreadcrumbBar
+                x:Name="SensorsBreadcrumbBar"
+                AutomationProperties.AutomationId="SensorsBreadcrumbBar"
+                AutomationProperties.Name="Navigation breadcrumb"
+                ItemClicked="SensorsBreadcrumbBar_ItemClicked" />
 
-        <TextBlock
-            x:Uid="Sensors_Title"
-            Grid.Row="1"
-            Text="Sensors"
-            Style="{StaticResource TitleTextBlockStyle}"
-            AutomationProperties.HeadingLevel="Level1"
-            Margin="0,0,0,12" />
+            <!-- Header row with title, enabled count summary, and last synced timestamp -->
+            <ctk:WrapPanel HorizontalSpacing="12" VerticalSpacing="6">
+                <TextBlock
+                    x:Uid="Sensors_Title"
+                    Text="Sensors"
+                    Style="{StaticResource TitleTextBlockStyle}"
+                    AutomationProperties.HeadingLevel="Level1"
+                    VerticalAlignment="Center" />
+                <Border
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    CornerRadius="12"
+                    Padding="10,4"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.EnabledSummary, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}" />
+                </Border>
+                <TextBlock
+                    Text="{x:Bind ViewModel.LastUpdatedText, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Opacity="0.7"
+                    VerticalAlignment="Center" />
+            </ctk:WrapPanel>
 
-        <ctk:WrapPanel Grid.Row="2" HorizontalSpacing="8" VerticalSpacing="8" Margin="0,0,0,16">
-            <AutoSuggestBox
-                x:Name="SensorSearchBox"
-                x:Uid="Sensors_SearchBox"
-                AutomationProperties.AutomationId="SensorSearchBox"
-                AutomationProperties.Name="Filter sensors"
-                QueryIcon="Find"
-                PlaceholderText="Filter sensors by name or ID..."
-                MinWidth="180"
-                TextChanged="SensorSearchBox_TextChanged" />
-            <Button
-                x:Name="UpdateAllButton"
-                x:Uid="Sensors_UpdateAllButton"
-                AutomationProperties.AutomationId="UpdateAllButton"
-                Content="Update All Now"
-                Command="{x:Bind ViewModel.UpdateAllCommand}" />
-            <Button
-                x:Name="EnableAllButton"
-                x:Uid="Sensors_EnableAllButton"
-                AutomationProperties.AutomationId="EnableAllButton"
-                Content="Enable All"
-                Command="{x:Bind ViewModel.EnableAllCommand}" />
-            <Button
-                x:Name="DisableAllButton"
-                x:Uid="Sensors_DisableAllButton"
-                AutomationProperties.AutomationId="DisableAllButton"
-                Content="Disable All"
-                Command="{x:Bind ViewModel.DisableAllCommand}" />
-            <ProgressRing
-                x:Name="LoadingRing"
-                IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                Width="24"
-                Height="24"
-                VerticalAlignment="Center" />
-        </ctk:WrapPanel>
+            <!-- Sync Error Banner -->
+            <InfoBar
+                Severity="Error"
+                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                IsClosable="False"
+                Title="Sensor sync issue"
+                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Content="Retry" Command="{x:Bind ViewModel.UpdateAllCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
 
-        <ListView
-            x:Name="SensorList"
-            AutomationProperties.AutomationId="SensorList"
-            Grid.Row="3"
-            ItemsSource="{x:Bind ViewModel.FilteredSensors}"
-            IsEnabled="{x:Bind ViewModel.IsNotBusy, Mode=OneWay}"
-            SelectionMode="None">
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="vm:SensorItemViewModel">
-                    <Grid Padding="8,12" ColumnDefinitions="Auto,*,Auto,Auto">
-                        <FontIcon
-                            Glyph="&#xE957;"
-                            Margin="0,0,12,0"
-                            VerticalAlignment="Center" />
-
+            <!-- Windows Privacy & Hardware Permissions Card (#85) -->
+            <Expander
+                x:Name="PermissionsExpander"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                IsExpanded="{x:Bind ViewModel.HasDeniedPermissions, Mode=OneWay}">
+                <Expander.Header>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,4">
+                        <FontIcon Glyph="&#xE72E;" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Windows Permissions &amp; Access" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock
-                                Text="{x:Bind Name}"
-                                Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBlock
-                                Text="{x:Bind UniqueId}"
+                                Text="{x:Bind ViewModel.PermissionsSummary, Mode=OneWay}"
                                 Style="{StaticResource CaptionTextBlockStyle}"
-                                Opacity="0.6" />
+                                Opacity="0.75"
+                                TextWrapping="Wrap" />
                         </StackPanel>
-
-                        <TextBlock
-                            Grid.Column="2"
-                            Text="{x:Bind CurrentState, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind CurrentState, Mode=OneWay}"
-                            MaxWidth="180"
-                            TextTrimming="CharacterEllipsis"
-                            VerticalAlignment="Center"
-                            Margin="8,0"
-                            Opacity="0.8" />
-
-                        <ToggleSwitch
-                            Grid.Column="3"
-                            IsOn="{x:Bind IsEnabled, Mode=TwoWay}"
-                            Toggled="SensorToggle_Toggled"
-                            Tag="{x:Bind UniqueId}"
-                            AutomationProperties.Name="{x:Bind Name}"
-                            VerticalAlignment="Center" />
                     </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
-    </Grid>
+                </Expander.Header>
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Permissions}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="svc:SensorPermissionInfo">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="4,4">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock
+                                        Text="{x:Bind Description}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Opacity="0.7"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Text="{x:Bind StatusLabel}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    VerticalAlignment="Center"
+                                    Opacity="0.85" />
+                                <Button
+                                    Grid.Column="2"
+                                    Content="Open Settings"
+                                    Tag="{x:Bind SettingsUri}"
+                                    Click="OpenPermissionSettings_Click"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </Expander>
+
+            <!-- Search, Status Filter, Inline Interval, Bulk Actions -->
+            <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                <AutoSuggestBox
+                    x:Name="SensorSearchBox"
+                    x:Uid="Sensors_SearchBox"
+                    AutomationProperties.AutomationId="SensorSearchBox"
+                    AutomationProperties.Name="Filter sensors"
+                    QueryIcon="Find"
+                    PlaceholderText="Search name, ID, or category..."
+                    MinWidth="200"
+                    TextChanged="SensorSearchBox_TextChanged" />
+                <ComboBox
+                    x:Name="StatusFilterCombo"
+                    AutomationProperties.Name="Filter by sensor status"
+                    SelectedIndex="{x:Bind ViewModel.SelectedStatusFilterIndex, Mode=TwoWay}"
+                    SelectionChanged="StatusFilterCombo_SelectionChanged">
+                    <ComboBoxItem Content="All" />
+                    <ComboBoxItem Content="Enabled" />
+                    <ComboBoxItem Content="Disabled" />
+                </ComboBox>
+                <ComboBox
+                    x:Name="IntervalPresetCombo"
+                    AutomationProperties.Name="Sensor update interval"
+                    SelectionChanged="IntervalPresetCombo_SelectionChanged">
+                    <ComboBoxItem Content="Every 15s" Tag="15" />
+                    <ComboBoxItem Content="Every 30s" Tag="30" />
+                    <ComboBoxItem Content="Every 60s" Tag="60" />
+                    <ComboBoxItem Content="Every 2m" Tag="120" />
+                    <ComboBoxItem Content="Every 5m" Tag="300" />
+                </ComboBox>
+                <Button
+                    x:Name="UpdateAllButton"
+                    x:Uid="Sensors_UpdateAllButton"
+                    AutomationProperties.AutomationId="UpdateAllButton"
+                    Content="Update All Now"
+                    Command="{x:Bind ViewModel.UpdateAllCommand}" />
+                <Button
+                    x:Name="EnableAllButton"
+                    x:Uid="Sensors_EnableAllButton"
+                    AutomationProperties.AutomationId="EnableAllButton"
+                    Content="Enable All"
+                    Command="{x:Bind ViewModel.EnableAllCommand}" />
+                <Button
+                    x:Name="DisableAllButton"
+                    x:Uid="Sensors_DisableAllButton"
+                    AutomationProperties.AutomationId="DisableAllButton"
+                    Content="Disable All"
+                    Command="{x:Bind ViewModel.DisableAllCommand}" />
+                <ProgressRing
+                    x:Name="LoadingRing"
+                    IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                    Width="24"
+                    Height="24"
+                    VerticalAlignment="Center" />
+            </ctk:WrapPanel>
+
+            <!-- Empty Filter State -->
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="24"
+                Visibility="{x:Bind ViewModel.ShowEmptyFilterState, Mode=OneWay}">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                    <TextBlock Text="No matching sensors" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+                    <TextBlock
+                        Text="Try adjusting your search query or status filter."
+                        Opacity="0.7"
+                        HorizontalAlignment="Center" />
+                    <Button
+                        Content="Clear filters"
+                        Click="ClearFiltersButton_Click"
+                        HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Grouped Available Sensors (#82, #83, #74 detail drill-in) -->
+            <ItemsRepeater
+                x:Name="GroupedSensorList"
+                AutomationProperties.AutomationId="SensorList"
+                ItemsSource="{x:Bind ViewModel.GroupedSensors}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="16" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SensorCategoryGroup">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" Margin="2,0">
+                                <TextBlock
+                                    Text="{x:Bind Category}"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Text="{x:Bind Summary}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Opacity="0.65" />
+                            </Grid>
+                            <Border
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <ItemsRepeater ItemsSource="{x:Bind Items}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="0" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SensorItemViewModel">
+                                            <Grid
+                                                Padding="14,10"
+                                                ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                                                ColumnSpacing="10"
+                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                BorderThickness="0,0,0,1">
+                                                <FontIcon
+                                                    Glyph="{x:Bind IconGlyph}"
+                                                    VerticalAlignment="Center"
+                                                    Opacity="{x:Bind StateOpacity, Mode=OneWay}" />
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock
+                                                        Text="{x:Bind Name}"
+                                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                        TextWrapping="Wrap" />
+                                                    <TextBlock
+                                                        Text="{x:Bind UniqueId}"
+                                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                                        Opacity="0.6" />
+                                                </StackPanel>
+                                                <TextBlock
+                                                    Grid.Column="2"
+                                                    Text="{x:Bind CurrentState, Mode=OneWay}"
+                                                    ToolTipService.ToolTip="{x:Bind CurrentState, Mode=OneWay}"
+                                                    MaxWidth="160"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    VerticalAlignment="Center"
+                                                    Opacity="{x:Bind StateOpacity, Mode=OneWay}" />
+                                                <ToggleSwitch
+                                                    Grid.Column="3"
+                                                    MinWidth="0"
+                                                    OnContent=""
+                                                    OffContent=""
+                                                    IsOn="{x:Bind IsEnabled, Mode=TwoWay}"
+                                                    Toggled="SensorToggle_Toggled"
+                                                    Tag="{x:Bind UniqueId}"
+                                                    AutomationProperties.Name="{x:Bind Name}"
+                                                    VerticalAlignment="Center" />
+                                                <Button
+                                                    Grid.Column="4"
+                                                    Style="{StaticResource SubtleButtonStyle}"
+                                                    Tag="{x:Bind UniqueId}"
+                                                    Click="OpenSensorDetail_Click"
+                                                    ToolTipService.ToolTip="Inspect sensor details"
+                                                    AutomationProperties.Name="{x:Bind Name}"
+                                                    VerticalAlignment="Center">
+                                                    <FontIcon Glyph="&#xE76C;" FontSize="12" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+
+            <!-- Unavailable on this device section (#83) -->
+            <Expander
+                Header="Unavailable on this device"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                IsExpanded="False"
+                Visibility="{x:Bind ViewModel.HasUnavailableSensors, Mode=OneWay}">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.UnavailableSensors}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="4" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SensorItemViewModel">
+                            <Grid Padding="8,8" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <FontIcon Glyph="{x:Bind IconGlyph}" Opacity="0.45" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" Opacity="0.65" />
+                                    <TextBlock Text="{x:Bind UniqueId}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.5" />
+                                </StackPanel>
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Text="Hardware not present"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Opacity="0.55"
+                                    VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
 </Page>

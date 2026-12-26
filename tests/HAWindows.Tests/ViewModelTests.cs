@@ -120,8 +120,10 @@ public class ViewModelTests
         Assert.Equal(expectedTotal, vm.FilteredSensors.Count);
 
         vm.ApplyFilter("battery");
-        Assert.Equal(2, vm.FilteredSensors.Count);
-        Assert.All(vm.FilteredSensors, s => Assert.Contains("battery", s.UniqueId, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(3, vm.FilteredSensors.Count);
+        Assert.All(vm.FilteredSensors, s => Assert.True(
+            s.UniqueId.Contains("battery", StringComparison.OrdinalIgnoreCase) ||
+            s.Category.Contains("battery", StringComparison.OrdinalIgnoreCase)));
 
         vm.ApplyFilter("");
         Assert.Equal(expectedTotal, vm.FilteredSensors.Count);
