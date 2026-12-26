@@ -54,6 +54,11 @@
                             <FontIcon Glyph="&#xE80F;" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Assist" Command="{x:Bind OpenAssistCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE720;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                     <MenuFlyoutItem x:Uid="Tray_Sensors" Text="Sensors" Command="{x:Bind NavigateSensorsCommand}">
                         <MenuFlyoutItem.Icon>
                             <FontIcon Glyph="&#xE957;" />

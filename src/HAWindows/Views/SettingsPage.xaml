@@ -486,6 +486,61 @@
                     Click="TestNotificationButton_Click" />
             </ctk:SettingsCard>
 
+            <!-- Assist (#76) -->
+            <TextBlock
+                Text="Home Assistant Assist"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
+
+            <ctk:SettingsCard
+                Header="Open Assist"
+                Description="Send text or voice commands to Home Assistant from a Spotlight-style popup">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE720;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="OpenAssistButton"
+                    Content="Launch Assist"
+                    Click="OpenAssistButton_Click" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Global Assist Hotkey"
+                Description="Invoke Assist from any application using a keyboard shortcut">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE765;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox
+                        x:Name="AssistHotkeyCombo"
+                        AutomationProperties.Name="Assist Hotkey"
+                        SelectionChanged="AssistHotkeyCombo_SelectionChanged">
+                        <ComboBoxItem Content="Ctrl+Alt+A" Tag="Ctrl+Alt+A" />
+                        <ComboBoxItem Content="Ctrl+Shift+A" Tag="Ctrl+Shift+A" />
+                        <ComboBoxItem Content="Ctrl+Alt+H" Tag="Ctrl+Alt+H" />
+                        <ComboBoxItem Content="Alt+Shift+A" Tag="Alt+Shift+A" />
+                        <ComboBoxItem Content="Alt+Space" Tag="Alt+Space" />
+                    </ComboBox>
+                    <ToggleSwitch
+                        x:Name="AssistHotkeyToggle"
+                        AutomationProperties.Name="Enable Global Assist Hotkey"
+                        Toggled="AssistHotkeyToggle_Toggled" />
+                </StackPanel>
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Play Spoken Voice Responses (TTS)"
+                Description="Automatically play Home Assistant text-to-speech audio replies in Assist">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE767;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="AssistAutoPlayTtsToggle"
+                    AutomationProperties.Name="Play Spoken Voice Responses"
+                    Toggled="AssistAutoPlayTtsToggle_Toggled" />
+            </ctk:SettingsCard>
+
             <!-- Security & Privacy (#80) -->
             <TextBlock
                 Text="Security &amp; Privacy"

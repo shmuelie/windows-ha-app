@@ -495,6 +495,14 @@ public sealed partial class DashboardPage : Page
                     });
                     break;
 
+                case ExternalBusAssistShowMessage assistShow:
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (App.Current.MainWindow is MainWindow mw)
+                            mw.OpenAssist(assistShow.PipelineId, assistShow.StartListening);
+                    });
+                    break;
+
                 case ExternalBusCommandResultMessage cmdResult:
                     if (_pendingCommands.TryRemove(cmdResult.Id, out var tcs))
                     {

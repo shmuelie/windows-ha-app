@@ -27,6 +27,9 @@ internal static class JumpListService
                     LaunchArguments.DashboardUri,
                     ResourceStrings.Get("JumpList_Dashboard", "Dashboard")));
                 jumpList.Items.Add(CreateItem(
+                    LaunchArguments.AssistUri,
+                    ResourceStrings.Get("JumpList_Assist", "Assist")));
+                jumpList.Items.Add(CreateItem(
                     LaunchArguments.SensorsUri,
                     ResourceStrings.Get("JumpList_Sensors", "Sensors")));
                 jumpList.Items.Add(CreateItem(

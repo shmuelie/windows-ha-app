@@ -28,6 +28,8 @@ public sealed record ExternalBusKioskModeSetMessage(bool Enabled) : ExternalBusI
 
 public sealed record ExternalBusKioskModeToggleMessage : ExternalBusIncomingMessage;
 
+public sealed record ExternalBusAssistShowMessage(string? PipelineId, bool StartListening) : ExternalBusIncomingMessage;
+
 public sealed record ExternalBusCommandResultMessage(
     long Id,
     bool Success,
@@ -199,6 +201,21 @@ public static class ExternalBusProtocol
                 message = new ExternalBusKioskModeToggleMessage();
                 return true;
 
+            case "assist/show":
+            {
+                string? pipelineId = null;
+                bool startListening = false;
+                if (element.TryGetProperty("payload", out var aPayload) && aPayload.ValueKind == JsonValueKind.Object)
+                {
+                    if (aPayload.TryGetProperty("pipeline_id", out var pProp) && pProp.ValueKind == JsonValueKind.String)
+                        pipelineId = pProp.GetString();
+                    if (aPayload.TryGetProperty("start_listening", out var lProp))
+                        startListening = lProp.ValueKind == JsonValueKind.True;
+                }
+                message = new ExternalBusAssistShowMessage(pipelineId, startListening);
+                return true;
+            }
+
             case "result":
                 if (!element.TryGetProperty("id", out var resIdProp) ||
                     resIdProp.ValueKind != JsonValueKind.Number ||
@@ -239,6 +256,7 @@ public static class ExternalBusProtocol
                 HasExoPlayer = false,
                 HasSplashscreen = true,
                 DownloadFileSupported = true,
+                HasAssist = true,
                 AppVersion = string.IsNullOrWhiteSpace(appVersion) ? null : appVersion,
             },
         };

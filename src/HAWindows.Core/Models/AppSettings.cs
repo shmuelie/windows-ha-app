@@ -83,6 +83,12 @@ public sealed class AppSettings
     public bool AppLockEnabled { get; set; }
     public int AppLockTimeoutMinutes { get; set; } = 5;
 
+    // Assist settings (#76)
+    public bool AssistHotkeyEnabled { get; set; } = true;
+    public string AssistHotkey { get; set; } = "Ctrl+Alt+A";
+    public bool AssistAutoPlayTts { get; set; } = true;
+    public string? AssistPreferredPipelineId { get; set; }
+
     // Persisted window bounds (screen pixels)
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
