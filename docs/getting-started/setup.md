@@ -11,7 +11,7 @@ On first launch, HA Windows opens the setup wizard to connect and register your 
 
 1. **Enter your Server URL**
    - Provide the full URL of your Home Assistant server (for example, `http://homeassistant.local:8123` or `https://ha.example.com`).
-   - HA Windows validates reachability via `GET /api/config` before starting sign-in.
+   - HA Windows validates reachability via `GET /auth/providers` before starting sign-in.
 2. **Sign In with OAuth2**
    - An embedded WebView2 window opens your server's `/auth/authorize` screen using client ID `https://github.com/shmuelie/windows-ha-app`.
    - Sign in with your Home Assistant account (including multi-factor authentication if enabled).

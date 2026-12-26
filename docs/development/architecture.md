@@ -66,7 +66,7 @@ HA Windows implements the official [Home Assistant Native App Integration API](h
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `/api/config` | `GET` | Server reachability check during setup |
+| `/auth/providers` | `GET` | Unauthenticated server reachability check during setup |
 | `/auth/authorize` | `GET` | OAuth2 authorization in WebView2 |
 | `/auth/token` | `POST` | OAuth2 authorization code exchange and token refresh |
 | `/auth/revoke` | `POST` | Refresh token revocation on disconnect |

@@ -197,19 +197,26 @@ public class ViewModelTests
         var reg = new RegistrationService(scope.Settings, api, webhook, new StubAppInfo("1.2.3"));
         var nav = new FakeNavigationService();
 
+        var probedUrls = new List<string>();
         var vm = new SetupViewModel(
             tokenSvc,
             reg,
             nav,
-            (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+            (probeUrl, _) =>
+            {
+                probedUrls.Add(probeUrl);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            });
 
         vm.ServerUrl = "   ";
         Assert.Null(await vm.ValidateAndBuildAuthUrlAsync());
         Assert.True(vm.IsErrorOpen);
+        Assert.Empty(probedUrls);
 
         vm.ServerUrl = "ha.local:8123/";
         var authUrl = await vm.ValidateAndBuildAuthUrlAsync();
         Assert.NotNull(authUrl);
+        Assert.Equal("http://ha.local:8123/auth/providers", probedUrls.Last());
         Assert.Equal("http://ha.local:8123", vm.NormalizedServerUrl);
         Assert.Equal(SetupStep.OAuth, vm.CurrentStep);
 
@@ -228,6 +235,39 @@ public class ViewModelTests
 
         Assert.True(await vm.CompleteAuthAsync(code!, delayBeforeNavigate: false));
         Assert.Contains("dashboard", nav.Events);
+    }
+
+    [Fact]
+    public async Task SetupViewModel_ShowsHttpStatusErrorWhenProbeFails()
+    {
+        using var scope = new TempSettingsScope();
+        using var handler = new MockHttpMessageHandler((_, _, _) =>
+            Task.FromResult(MockHttpMessageHandler.JsonResponse("""{}""")));
+        using var tokenSvc = new TokenService(scope.Settings, handler);
+        using var api = new HaApiService(scope.Settings, tokenSvc, handler);
+        var webhook = new WebhookService(scope.Settings, api);
+        var reg = new RegistrationService(scope.Settings, api, webhook, new StubAppInfo("1.2.3"));
+        var nav = new FakeNavigationService();
+
+        string? probedUrl = null;
+        var vm = new SetupViewModel(
+            tokenSvc,
+            reg,
+            nav,
+            (url, _) =>
+            {
+                probedUrl = url;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway));
+            });
+
+        vm.ServerUrl = "https://ha.example.com";
+        var authUrl = await vm.ValidateAndBuildAuthUrlAsync();
+
+        Assert.Null(authUrl);
+        Assert.Equal("https://ha.example.com/auth/providers", probedUrl);
+        Assert.True(vm.IsErrorOpen);
+        Assert.Contains("HTTP 502", vm.ErrorMessage);
+        Assert.Equal(SetupStep.ServerEntry, vm.CurrentStep);
     }
 
     [Fact]

@@ -8,7 +8,7 @@ description: Diagnose connectivity, webhook fallback, WebView2 runtime, Windows 
 ## Cannot Connect to Home Assistant
 
 - **Verify the URL format**: Include the scheme and port if non-standard (for example, `http://homeassistant.local:8123` or `https://ha.example.com`).
-- **Check `/api/config`**: During setup, HA Windows calls `GET /api/config`. Open that URL in Microsoft Edge on the same PC to verify network reachability and TLS certificates.
+- **Check `/auth/providers`**: During setup, HA Windows calls `GET /auth/providers`. Open that URL in Microsoft Edge on the same PC to verify network reachability and TLS certificates.
 - **Private network access**: Packaged MSIX builds declare `internetClient` and `privateNetworkClientServer` so local LAN addresses (`192.168.x.x`, `10.x.x.x`, `homeassistant.local`) are reachable. Confirm Windows Firewall is not blocking outbound access.
 - **Webhook fallback & HTTP 410**: `WebhookService` tries the cached URL, `cloudhook_url`, `remote_ui_url`, and local `ServerUrl` in order. If you deleted the PC's device entry inside Home Assistant, the server responds with `410 Gone`, prompting HA Windows to re-register automatically (or return to Setup if tokens are no longer valid).
 
