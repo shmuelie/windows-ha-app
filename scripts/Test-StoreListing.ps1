@@ -5,6 +5,7 @@ param(
     [string]$SchemaPath,
     [string]$Version,
     [string]$ReleaseNotesPath,
+    [string[]]$AllowedJargon = @(),
     [switch]$SkipManifestParity,
     [switch]$SkipMsixAssetCheck,
     [switch]$SkipFfprobe,
@@ -34,6 +35,82 @@ $AllowedImageTypes = @(
     'Screenshot', 'Icon', 'StoreLogo9x16', 'StoreLogoSquare',
     'PromotionalArt16x9', 'SquareIcon358X358', 'BackgroundImage1000X800', 'PromotionalArtwork414X180'
 )
+
+$ImplementationJargonRules = @(
+    @{ Label = 'WinUI'; Pattern = '\bWinUI(?:\s*\d+)?\b' },
+    @{ Label = 'Native AOT'; Pattern = '\bNative\s+AOT\b' },
+    @{ Label = 'AOT'; Pattern = '\bAOT\b' },
+    @{ Label = 'self-contained'; Pattern = '\bself-contained\b' },
+    @{ Label = 'MSIX'; Pattern = '\bMSIX\b' },
+    @{ Label = 'WebView2'; Pattern = '\bWebView2\b' },
+    @{ Label = 'externalApp'; Pattern = '\bexternalApp(?:V\d+)?\b' },
+    @{ Label = 'DPAPI'; Pattern = '\bDPAPI\b' },
+    @{ Label = 'CurrentUser'; Pattern = '\bCurrentUser\b' },
+    @{ Label = 'CapabilityAccessManager'; Pattern = '\bCapabilityAccessManager\b' },
+    @{ Label = 'WinRT'; Pattern = '\bWinRT\b' },
+    @{ Label = 'P/Invoke'; Pattern = '\bP/Invoke\b' },
+    @{ Label = '.NET'; Pattern = '(?<![\w.])\.NET(?:\s*\d+(?:\.\d+)*)?\b' },
+    @{ Label = 'WPF'; Pattern = '\bWPF\b' },
+    @{ Label = 'UWP'; Pattern = '\bUWP\b' },
+    @{ Label = 'WinForms'; Pattern = '\bWinForms\b' },
+    @{ Label = 'Electron'; Pattern = '\bElectron\b' },
+    @{ Label = 'Tauri'; Pattern = '\bTauri\b' },
+    @{ Label = 'MAUI'; Pattern = '\bMAUI\b' },
+    @{ Label = 'NavigationView'; Pattern = '\bNavigationView\b' },
+    @{ Label = 'MicaBackdrop'; Pattern = '\bMicaBackdrop\b' },
+    @{ Label = 'CsWinRT'; Pattern = '\bCsWinRT\b' },
+    @{ Label = 'CommunityToolkit'; Pattern = '\bCommunityToolkit\b' },
+    @{ Label = 'WMI'; Pattern = '\bWMI\b' }
+)
+
+function Test-NoImplementationJargon {
+    param(
+        [AllowEmptyString()][string]$Text,
+        [Parameter(Mandatory)][string]$Context,
+        [System.Collections.Generic.List[string]]$Errors,
+        [string[]]$AllowedTerms = @()
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Text)) {
+        return
+    }
+
+    $allowSet = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    if ($null -ne $AllowedTerms) {
+        foreach ($term in $AllowedTerms) {
+            if (-not [string]::IsNullOrWhiteSpace($term)) {
+                $null = $allowSet.Add($term.Trim())
+            }
+        }
+    }
+
+    $reportedSpans = New-Object System.Collections.Generic.List[object]
+    foreach ($rule in $ImplementationJargonRules) {
+        if ($allowSet.Contains($rule.Label)) {
+            continue
+        }
+        $matches = [regex]::Matches($Text, $rule.Pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        foreach ($m in $matches) {
+            if ($allowSet.Contains($m.Value.Trim())) {
+                continue
+            }
+            $start = $m.Index
+            $end = $m.Index + $m.Length
+            $covered = $false
+            foreach ($span in $reportedSpans) {
+                if ($start -ge $span.Start -and $end -le $span.End) {
+                    $covered = $true
+                    break
+                }
+            }
+            if ($covered) {
+                continue
+            }
+            $reportedSpans.Add([pscustomobject]@{ Start = $start; End = $end })
+            $Errors.Add("Implementation jargon '$($m.Value)' is not allowed in shopper-facing field '${Context}'. Move technical details to notesForCertification or hardware requirements.")
+        }
+    }
+}
 
 function Resolve-RepoRelativePath {
     param(
@@ -407,6 +484,7 @@ function Invoke-StoreListingValidation {
         [Parameter(Mandatory)][string]$SchemaFile,
         [string]$TargetVersion = '',
         [string]$OverrideReleaseNotes = '',
+        [string[]]$AllowedJargonTerms = @(),
         [bool]$CheckManifest = $true,
         [bool]$CheckMsixAssets = $true,
         [bool]$RunFfprobe = $true
@@ -605,15 +683,21 @@ function Invoke-StoreListingValidation {
                 'minimumHardware', 'recommendedHardware', 'images', 'trailers'
             ) -Context $locCtx -Errors $errors
 
-            $null = Test-StringField -Obj $loc -Name 'title' -MinLength 1 -MaxLength 200 -Context $locCtx -Errors $errors
-            $null = Test-StringField -Obj $loc -Name 'shortTitle' -MinLength 0 -MaxLength 50 -Context $locCtx -Errors $errors
-            $null = Test-StringField -Obj $loc -Name 'sortTitle' -MinLength 0 -MaxLength 255 -Context $locCtx -Errors $errors
-            $null = Test-StringField -Obj $loc -Name 'voiceTitle' -MinLength 0 -MaxLength 255 -Required $false -Context $locCtx -Errors $errors
+            $titleVal = Test-StringField -Obj $loc -Name 'title' -MinLength 1 -MaxLength 200 -Context $locCtx -Errors $errors
+            $shortTitleVal = Test-StringField -Obj $loc -Name 'shortTitle' -MinLength 0 -MaxLength 50 -Context $locCtx -Errors $errors
+            $sortTitleVal = Test-StringField -Obj $loc -Name 'sortTitle' -MinLength 0 -MaxLength 255 -Context $locCtx -Errors $errors
+            $voiceTitleVal = Test-StringField -Obj $loc -Name 'voiceTitle' -MinLength 0 -MaxLength 255 -Required $false -Context $locCtx -Errors $errors
+
+            Test-NoImplementationJargon -Text $titleVal -Context "${locCtx}.title" -Errors $errors -AllowedTerms $AllowedJargonTerms
+            Test-NoImplementationJargon -Text $shortTitleVal -Context "${locCtx}.shortTitle" -Errors $errors -AllowedTerms $AllowedJargonTerms
+            Test-NoImplementationJargon -Text $sortTitleVal -Context "${locCtx}.sortTitle" -Errors $errors -AllowedTerms $AllowedJargonTerms
+            Test-NoImplementationJargon -Text $voiceTitleVal -Context "${locCtx}.voiceTitle" -Errors $errors -AllowedTerms $AllowedJargonTerms
 
             $shortDesc = Test-StringField -Obj $loc -Name 'shortDescription' -MinLength 1 -MaxLength 1000 -Context $locCtx -Errors $errors
             if ($shortDesc -and $shortDesc.Length -gt 270) {
                 $warnings.Add("${locCtx}.shortDescription is $($shortDesc.Length) chars (> 270 recommended to avoid Store truncation).")
             }
+            Test-NoImplementationJargon -Text $shortDesc -Context "${locCtx}.shortDescription" -Errors $errors -AllowedTerms $AllowedJargonTerms
 
             $desc = Test-StringField -Obj $loc -Name 'description' -MinLength 1 -MaxLength 10000 -Context $locCtx -Errors $errors
             if ($desc) {
@@ -623,6 +707,7 @@ function Invoke-StoreListingValidation {
                 if ($desc -imatch '(?:https?://|www\.)') {
                     $errors.Add("${locCtx}.description must not contain URLs (https://, http://, or www.).")
                 }
+                Test-NoImplementationJargon -Text $desc -Context "${locCtx}.description" -Errors $errors -AllowedTerms $AllowedJargonTerms
             }
 
             # features: 1..20, <= 200 chars, no leading bullet
@@ -641,6 +726,7 @@ function Invoke-StoreListingValidation {
                     if ($f -match $LeadingBulletPattern) {
                         $errors.Add("${locCtx}.features[$i] must not start with a leading bullet ('-', '*', or bullet).")
                     }
+                    Test-NoImplementationJargon -Text $f -Context "${locCtx}.features[$i]" -Errors $errors -AllowedTerms $AllowedJargonTerms
                 }
             }
 
@@ -659,6 +745,7 @@ function Invoke-StoreListingValidation {
                     if ($kw.Length -lt 1 -or $kw.Length -gt 40) {
                         $errors.Add("${locCtx}.keywords[$i] length must be 1..40 (got $($kw.Length)).")
                     }
+                    Test-NoImplementationJargon -Text $kw -Context "${locCtx}.keywords[$i]" -Errors $errors -AllowedTerms $AllowedJargonTerms
                     $keyLower = $kw.ToLowerInvariant()
                     if ($seenKw.ContainsKey($keyLower)) {
                         $errors.Add("Duplicate keyword '$kw' in ${locCtx}.keywords.")
@@ -712,7 +799,8 @@ function Invoke-StoreListingValidation {
                     Test-ObjectKeysAllowed -Obj $img -AllowedKeys @('file', 'imageType', 'description') -Context $imgCtx -Errors $errors
                     $imgRel = Test-StringField -Obj $img -Name 'file' -MinLength 1 -Context $imgCtx -Errors $errors
                     $imgType = Test-StringField -Obj $img -Name 'imageType' -MinLength 1 -Context $imgCtx -Errors $errors
-                    $null = Test-StringField -Obj $img -Name 'description' -MinLength 0 -MaxLength 200 -Context $imgCtx -Errors $errors
+                    $imgDesc = Test-StringField -Obj $img -Name 'description' -MinLength 0 -MaxLength 200 -Context $imgCtx -Errors $errors
+                    Test-NoImplementationJargon -Text $imgDesc -Context "${imgCtx}.description" -Errors $errors -AllowedTerms $AllowedJargonTerms
 
                     if ($imgType -and ($AllowedImageTypes -notcontains $imgType)) {
                         $errors.Add("Invalid imageType '$imgType' in $imgCtx (must be exact Partner Center API enum).")
@@ -774,11 +862,13 @@ function Invoke-StoreListingValidation {
                     $tr = $trailers[$i]
                     $trCtx = "${locCtx}.trailers[$i]"
                     Test-ObjectKeysAllowed -Obj $tr -AllowedKeys @('title', 'videoFile', 'thumbnailFile', 'thumbnailDescription', 'closedCaptionsFile') -Context $trCtx -Errors $errors
-                    $null = Test-StringField -Obj $tr -Name 'title' -MinLength 1 -MaxLength 255 -Context $trCtx -Errors $errors
+                    $trTitle = Test-StringField -Obj $tr -Name 'title' -MinLength 1 -MaxLength 255 -Context $trCtx -Errors $errors
                     $vidRel = Test-StringField -Obj $tr -Name 'videoFile' -Pattern '\.mp4$' -Context $trCtx -Errors $errors
                     $thRel = Test-StringField -Obj $tr -Name 'thumbnailFile' -Pattern '\.png$' -Context $trCtx -Errors $errors
-                    $null = Test-StringField -Obj $tr -Name 'thumbnailDescription' -MinLength 0 -MaxLength 200 -Context $trCtx -Errors $errors
+                    $thDesc = Test-StringField -Obj $tr -Name 'thumbnailDescription' -MinLength 0 -MaxLength 200 -Context $trCtx -Errors $errors
                     $vttRel = Test-StringField -Obj $tr -Name 'closedCaptionsFile' -MinLength 0 -Required $false -Context $trCtx -Errors $errors
+                    Test-NoImplementationJargon -Text $trTitle -Context "${trCtx}.title" -Errors $errors -AllowedTerms $AllowedJargonTerms
+                    Test-NoImplementationJargon -Text $thDesc -Context "${trCtx}.thumbnailDescription" -Errors $errors -AllowedTerms $AllowedJargonTerms
 
                     if ($vidRel) {
                         $vidPath = Resolve-RepoRelativePath -RootDir $RootDir -RelativePath $vidRel -Label "$trCtx.videoFile" -Errors $errors
@@ -824,6 +914,8 @@ function Invoke-StoreListingValidation {
                                     $vttText = (Get-Content -LiteralPath $vttPath -Raw)
                                     if ([string]::IsNullOrWhiteSpace($vttText) -or ($vttText.TrimStart([char]0xFEFF) -notmatch '^WEBVTT\b')) {
                                         $errors.Add("WebVTT captions missing 'WEBVTT' header for ${trCtx}: $vttPath")
+                                    } else {
+                                        Test-NoImplementationJargon -Text $vttText -Context "${trCtx}.closedCaptionsFile ($vttRel)" -Errors $errors -AllowedTerms $AllowedJargonTerms
                                     }
                                 }
                             }
@@ -862,6 +954,8 @@ function Invoke-StoreListingValidation {
                     $errors.Add("Release notes file is empty: $notesFull")
                 } elseif ($notesText.Length -gt 1500) {
                     $errors.Add("Release notes exceed Partner Center 1,500-char limit ($($notesText.Length) chars): $notesFull")
+                } else {
+                    Test-NoImplementationJargon -Text $notesText -Context "releaseNotes ($notesRel)" -Errors $errors -AllowedTerms $AllowedJargonTerms
                 }
             }
         }
@@ -1301,11 +1395,46 @@ function Invoke-SelfTest {
         if (-not ($rLong.Errors | Where-Object { $_ -match '1,500-char limit' })) {
             throw "SelfTest release notes > 1,500 chars did not fail as expected."
         }
+
+        # Case 13: Implementation jargon rejected in description
+        & $assertRejects 'jargon-desc' { param($o) $o.listings.'en-US'.description = 'Built as a native WinUI 3 app with DPAPI storage.' } "Implementation jargon 'WinUI 3'"
+
+        # Case 14: Implementation jargon rejected in features
+        & $assertRejects 'jargon-feat' { param($o) $o.listings.'en-US'.features = @('Packaged as self-contained Native AOT MSIX') } "Implementation jargon"
+
+        # Case 15: Implementation jargon rejected in image description
+        & $assertRejects 'jargon-img' { param($o) $o.listings.'en-US'.images[7].description = 'Dashboard rendered in WebView2.' } "Implementation jargon 'WebView2'"
+
+        # Case 16: Implementation jargon rejected in trailer WebVTT captions
+        $badVttPath = Join-Path $tmp 'store\trailers\01-bad.en-US.vtt'
+        [System.IO.File]::WriteAllText($badVttPath, "WEBVTT`n`n00:00:00.000 --> 00:00:03.000`nNative WinUI 3 companion with DPAPI encryption.`n", $utf8NoBom)
+        & $assertRejects 'jargon-vtt' { param($o) $o.listings.'en-US'.trailers[0].closedCaptionsFile = 'store/trailers/01-bad.en-US.vtt' } "Implementation jargon 'WinUI 3'"
+
+        # Case 17: Implementation jargon rejected in release notes
+        $jargonNotesPath = Join-Path $tmp 'store\release-notes\v1.0.0-jargon.txt'
+        [System.IO.File]::WriteAllText($jargonNotesPath, "Shipped self-contained Native AOT MSIX build on .NET 11.`n", $utf8NoBom)
+        $rJargonNotes = Invoke-StoreListingValidation -RootDir $tmp -ListingFile $listingDst -SchemaFile $schemaDst -OverrideReleaseNotes 'store/release-notes/v1.0.0-jargon.txt' -CheckManifest $true -CheckMsixAssets $false -RunFfprobe $false
+        if (-not ($rJargonNotes.Errors | Where-Object { $_ -match 'Implementation jargon' })) {
+            throw "SelfTest release notes with implementation jargon did not fail as expected."
+        }
+
+        # Case 18: Exempted fields (notesForCertification, minimumHardware, recommendedHardware) and -AllowedJargon permit technical terms
+        $exemptObj = $baseListingJson | ConvertFrom-Json
+        $exemptObj.notesForCertification = 'Uses runFullTrust for WinUI 3 desktop app with DPAPI CurrentUser encryption and CapabilityAccessManager.'
+        $exemptObj.listings.'en-US'.minimumHardware = @('Windows 10 build 19041 or later (MSIX x64/ARM64)')
+        $exemptObj.listings.'en-US'.recommendedHardware = @('Microsoft Edge WebView2 Runtime (preinstalled on Windows 11)')
+        $exemptObj.listings.'en-US'.description = 'Plain description mentioning WebView2 when explicitly allowlisted.'
+        $exemptPath = Join-Path $tmp 'store\listing-exempt.json'
+        [System.IO.File]::WriteAllText($exemptPath, ($exemptObj | ConvertTo-Json -Depth 12), $utf8NoBom)
+        $rExempt = Invoke-StoreListingValidation -RootDir $tmp -ListingFile $exemptPath -SchemaFile $schemaDst -AllowedJargonTerms @('WebView2') -CheckManifest $true -CheckMsixAssets $false -RunFfprobe $false
+        if ($rExempt.Errors.Count -ne 0) {
+            throw "SelfTest exempted fields + AllowedJargon failed unexpectedly: $($rExempt.Errors -join '; ')"
+        }
     } finally {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    Write-Host 'Test-StoreListing.ps1 -SelfTest: ALL PASSED (12/12 cases)'
+    Write-Host 'Test-StoreListing.ps1 -SelfTest: ALL PASSED (18/18 cases)'
 }
 
 if (-not $RepoRoot) {
@@ -1328,6 +1457,7 @@ $result = Invoke-StoreListingValidation `
     -SchemaFile $SchemaPath `
     -TargetVersion $Version `
     -OverrideReleaseNotes $ReleaseNotesPath `
+    -AllowedJargonTerms $AllowedJargon `
     -CheckManifest (-not $SkipManifestParity) `
     -CheckMsixAssets (-not $SkipMsixAssetCheck) `
     -RunFfprobe (-not $SkipFfprobe)

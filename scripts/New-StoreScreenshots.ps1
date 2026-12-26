@@ -401,8 +401,8 @@ try {
   <div class="btn">Disable All</div>
 </div>
 <div style="max-width:1100px;">
-  <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Microphone In Use</div><div class="sensor-id">microphone_in_use &bull; Reads Windows CapabilityAccessManager state only</div></div><div class="val">Off</div><span class="pill-on"><span></span></span></div>
-  <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Camera In Use</div><div class="sensor-id">camera_in_use &bull; Reads Windows CapabilityAccessManager state only</div></div><div class="val">Off</div><span class="pill-on"><span></span></span></div>
+  <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Microphone In Use</div><div class="sensor-id">microphone_in_use &bull; Checks Windows privacy status only; never records audio</div></div><div class="val">Off</div><span class="pill-on"><span></span></span></div>
+  <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Camera In Use</div><div class="sensor-id">camera_in_use &bull; Checks Windows privacy status only; never records video</div></div><div class="val">Off</div><span class="pill-on"><span></span></span></div>
   <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Active Window</div><div class="sensor-id">active_window</div></div><div class="val">Code.exe</div><span class="pill-on"><span></span></span></div>
   <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Screen State</div><div class="sensor-id">screen_state</div></div><div class="val">Unlocked</div><span class="pill-on"><span></span></span></div>
   <div class="sensor-row"><div class="sensor-glyph">&#x25CE;</div><div><div class="sensor-name">Windows Theme</div><div class="sensor-id">windows_theme</div></div><div class="val">Dark</div><span class="pill-on"><span></span></span></div>
@@ -567,7 +567,7 @@ try {
   <div class="expander-children">
     <div class="expander-row"><span>Server</span><span class="muted">https://homeassistant.local:8123</span></div>
     <div class="expander-row"><span>Device Name</span><span class="muted">OFFICE-PC</span></div>
-    <div class="expander-row"><span>Webhook ID</span><span class="muted">Registered (DPAPI CurrentUser encrypted)</span></div>
+    <div class="expander-row"><span>Webhook ID</span><span class="muted">Registered (encrypted locally on this PC)</span></div>
   </div>
 
   <div class="section-hdr">General</div>
@@ -706,7 +706,7 @@ try {
       <div class="input-box" style="width:100%;min-width:0;"><span>http://homeassistant.local:8123</span></div>
     </div>
     <div class="btn btn-accent" style="text-align:center;padding:11px 18px;font-size:15px;">Connect</div>
-    <div style="font-size:13px;color:#9E9E9E;text-align:center;line-height:1.45;">Authenticates directly with your Home Assistant server using OAuth2. Credentials are encrypted locally with Windows DPAPI.</div>
+    <div style="font-size:13px;color:#9E9E9E;text-align:center;line-height:1.45;">Authenticates directly with your Home Assistant server using OAuth2. Credentials are encrypted locally on this PC.</div>
   </div>
 </div>
 "@
