@@ -8,7 +8,39 @@
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
+    <Page.Resources>
+        <x:Double x:Key="SettingsCardWrapThreshold">560</x:Double>
+        <x:Double x:Key="SettingsCardWrapNoIconThreshold">480</x:Double>
+    </Page.Resources>
+
+    <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="LayoutStates">
+                <VisualState x:Name="WideLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="640" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="CompactLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="SettingsScrollViewer.Padding" Value="12,16,12,32" />
+                        <Setter Target="ThemeComboBox.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="SensorIntervalBox.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="HomeWifiBox.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="DisconnectButton.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="ManageSensorsButton.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="SendLocationButton.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="TestNotificationButton.HorizontalAlignment" Value="Stretch" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
     <ScrollViewer
+        x:Name="SettingsScrollViewer"
         HorizontalScrollMode="Disabled"
         HorizontalScrollBarVisibility="Disabled"
         Padding="24,24,24,48">
@@ -45,13 +77,13 @@
                     Click="DisconnectButton_Click" />
                 <ctk:SettingsExpander.Items>
                     <ctk:SettingsCard Header="Server">
-                        <TextBlock x:Name="ServerUrlText" Text="Not connected" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ServerUrlText" Text="Not connected" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard Header="Device Name">
-                        <TextBlock x:Name="DeviceNameText" Text="Unknown" />
+                        <TextBlock x:Name="DeviceNameText" Text="Unknown" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </ctk:SettingsCard>
                     <ctk:SettingsCard Header="Webhook ID">
-                        <TextBlock x:Name="WebhookIdText" Text="Not registered" />
+                        <TextBlock x:Name="WebhookIdText" Text="Not registered" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </ctk:SettingsCard>
                 </ctk:SettingsExpander.Items>
             </ctk:SettingsExpander>
@@ -75,7 +107,7 @@
                     x:Name="ThemeComboBox"
                     AutomationProperties.AutomationId="ThemeComboBox"
                     AutomationProperties.Name="App Theme"
-                    MinWidth="180"
+                    MinWidth="140"
                     SelectionChanged="ThemeComboBox_SelectionChanged">
                     <ComboBoxItem x:Uid="Settings_ThemeSystem" Tag="System" Content="Use system setting" />
                     <ComboBoxItem x:Uid="Settings_ThemeHomeAssistant" Tag="HomeAssistant" Content="Follow Home Assistant" />
@@ -157,7 +189,7 @@
                     AutomationProperties.Name="Sensor Update Interval (seconds)"
                     Minimum="15"
                     Maximum="3600"
-                    MinWidth="140"
+                    MinWidth="120"
                     SpinButtonPlacementMode="Inline"
                     ValueChanged="SensorIntervalBox_ValueChanged" />
             </ctk:SettingsCard>
@@ -212,7 +244,7 @@
                     AutomationProperties.AutomationId="HomeWifiBox"
                     AutomationProperties.Name="Home Wi-Fi SSID"
                     PlaceholderText="MyHomeWiFi"
-                    MinWidth="220"
+                    MinWidth="140"
                     LostFocus="HomeWifiBox_LostFocus" />
             </ctk:SettingsCard>
 
@@ -291,7 +323,7 @@
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <ctk:SettingsExpander.Items>
                     <ctk:SettingsCard>
-                        <StackPanel Orientation="Horizontal" Spacing="16">
+                        <ctk:WrapPanel HorizontalSpacing="16" VerticalSpacing="8">
                             <HyperlinkButton
                                 x:Name="GitHubLink"
                                 x:Uid="Settings_GitHubLink"
@@ -304,10 +336,11 @@
                                 AutomationProperties.AutomationId="PrivacyPolicyLink"
                                 Content="Privacy Policy"
                                 NavigateUri="https://shmuelie.github.io/windows-ha-app/privacy.html" />
-                        </StackPanel>
+                        </ctk:WrapPanel>
                     </ctk:SettingsCard>
                 </ctk:SettingsExpander.Items>
             </ctk:SettingsExpander>
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </Page>

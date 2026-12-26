@@ -43,6 +43,13 @@ public sealed partial class SettingsWindow : Window
     {
         var dpi = GetDpiForWindow(_hWnd);
         var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+
+        if (_appWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)Math.Round(420 * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(480 * scale);
+        }
+
         var desiredW = (int)Math.Round(920 * scale);
         var desiredH = (int)Math.Round(760 * scale);
 

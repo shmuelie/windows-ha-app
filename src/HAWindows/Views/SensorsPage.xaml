@@ -9,7 +9,24 @@
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <Grid Padding="24">
+    <Grid x:Name="SensorsRootGrid" Padding="24">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="SensorsLayoutStates">
+                <VisualState x:Name="WideSensorsLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="640" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="CompactSensorsLayout">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="SensorsRootGrid.Padding" Value="12" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -41,7 +58,7 @@
                 AutomationProperties.Name="Filter sensors"
                 QueryIcon="Find"
                 PlaceholderText="Filter sensors by name or ID..."
-                MinWidth="240"
+                MinWidth="180"
                 TextChanged="SensorSearchBox_TextChanged" />
             <Button
                 x:Name="UpdateAllButton"
@@ -97,6 +114,9 @@
                         <TextBlock
                             Grid.Column="2"
                             Text="{x:Bind CurrentState, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind CurrentState, Mode=OneWay}"
+                            MaxWidth="180"
+                            TextTrimming="CharacterEllipsis"
                             VerticalAlignment="Center"
                             Margin="8,0"
                             Opacity="0.8" />
