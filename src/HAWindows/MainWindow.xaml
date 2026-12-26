@@ -7,38 +7,64 @@
     xmlns:tb="using:H.NotifyIcon"
     Title="HA Windows">
 
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
     <Grid x:Name="RootGrid" ActualThemeChanged="RootGrid_ActualThemeChanged">
         <Grid.RowDefinitions>
-            <RowDefinition Height="32" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid
+        <TitleBar
             x:Name="AppTitleBar"
+            x:Uid="AppTitleBar"
             Grid.Row="0"
-            Padding="16,0"
-            VerticalAlignment="Stretch">
-            <TextBlock
-                x:Uid="AppTitleText"
-                Text="HA Windows"
-                Style="{StaticResource CaptionTextBlockStyle}"
-                VerticalAlignment="Center" />
-        </Grid>
+            Title="HA Windows"
+            IsPaneToggleButtonVisible="False"
+            PaneToggleRequested="AppTitleBar_PaneToggleRequested">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/Square44x44Logo.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
 
         <tb:TaskbarIcon
             x:Name="TrayIcon"
             x:Uid="Tray_Tooltip"
             ToolTipText="HA Windows - Home Assistant"
             IconSource="ms-appx:///Assets/trayicon.ico"
+            ContextMenuMode="SecondWindow"
             LeftClickCommand="{x:Bind ShowWindowCommand}"
             NoLeftClickDelay="True">
             <tb:TaskbarIcon.ContextFlyout>
-                <MenuFlyout>
-                    <MenuFlyoutItem x:Uid="Tray_Show" Text="Show" Command="{x:Bind ShowWindowCommand}" />
-                    <MenuFlyoutItem x:Uid="Tray_Dashboard" Text="Dashboard" Command="{x:Bind NavigateDashboardCommand}" />
-                    <MenuFlyoutItem x:Uid="Tray_Settings" Text="Settings" Command="{x:Bind NavigateSettingsCommand}" />
+                <MenuFlyout x:Name="TrayMenuFlyout">
+                    <MenuFlyoutItem x:Uid="Tray_Show" Text="Show" Command="{x:Bind ShowWindowCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE8A7;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem x:Uid="Tray_Dashboard" Text="Dashboard" Command="{x:Bind NavigateDashboardCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE80F;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem x:Uid="Tray_Sensors" Text="Sensors" Command="{x:Bind NavigateSensorsCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE957;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem x:Uid="Tray_Settings" Text="Settings" Command="{x:Bind NavigateSettingsCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem x:Uid="Tray_Exit" Text="Exit" Command="{x:Bind ExitCommand}" />
+                    <MenuFlyoutItem x:Uid="Tray_Exit" Text="Exit" Command="{x:Bind ExitCommand}">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE7E8;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                 </MenuFlyout>
             </tb:TaskbarIcon.ContextFlyout>
         </tb:TaskbarIcon>
@@ -47,6 +73,7 @@
             x:Name="NavView"
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
             PaneDisplayMode="LeftCompact"
             IsSettingsVisible="True"
             SelectionChanged="NavView_SelectionChanged">

@@ -41,6 +41,9 @@
   </resheader>
 
   <!-- MainWindow & Navigation -->
+  <data name="AppTitleBar.Title" xml:space="preserve">
+    <value>HA Windows</value>
+  </data>
   <data name="AppTitleText.Text" xml:space="preserve">
     <value>HA Windows</value>
   </data>
@@ -53,11 +56,23 @@
   <data name="Tray_Dashboard.Text" xml:space="preserve">
     <value>Dashboard</value>
   </data>
+  <data name="Tray_Sensors.Text" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
   <data name="Tray_Settings.Text" xml:space="preserve">
     <value>Settings</value>
   </data>
   <data name="Tray_Exit.Text" xml:space="preserve">
     <value>Exit</value>
+  </data>
+  <data name="JumpList_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="JumpList_Sensors" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
+  <data name="JumpList_Settings" xml:space="preserve">
+    <value>Settings</value>
   </data>
   <data name="Nav_Dashboard.Content" xml:space="preserve">
     <value>Dashboard</value>
