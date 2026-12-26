@@ -424,6 +424,27 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public Task<bool> ClearWebViewCacheAsync()
+    {
+        if (_cachedDashboard is not { } dashboard)
+            return Task.FromResult(false);
+
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                await dashboard.ClearCacheAndReloadAsync();
+                tcs.TrySetResult(true);
+            }
+            catch
+            {
+                tcs.TrySetResult(false);
+            }
+        });
+        return tcs.Task;
+    }
+
     public void NavigateToSensors()
     {
         if (!App.Current.Settings.IsAuthenticated) return;

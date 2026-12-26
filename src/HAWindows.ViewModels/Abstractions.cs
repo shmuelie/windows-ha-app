@@ -33,7 +33,17 @@ public interface INavigationService
     void NavigateToDashboard();
     void NavigateToSensors();
     void NavigateToSettings();
+    void NavigateToTroubleshooting();
     Task DisconnectAsync();
+}
+
+public interface ITroubleshootingPlatformService
+{
+    void CopyToClipboard(string text);
+    Task<bool> ExportTextFileAsync(string suggestedFileName, string content);
+    Task<bool> OpenFolderAsync(string path);
+    Task<bool> ClearWebViewCacheAsync();
+    Task<bool> ForceReRegisterAndSyncAsync();
 }
 
 public interface IAppNotificationService

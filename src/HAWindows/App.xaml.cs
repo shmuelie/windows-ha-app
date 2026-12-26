@@ -55,7 +55,7 @@ public partial class App : Application
     private static void LogCrash(string source, Exception? ex)
     {
         if (ex == null) return;
-        System.Diagnostics.Debug.WriteLine($"[{source}] {ex}");
+        AppLogger.Shared.Error(source, "Unhandled exception", ex);
         try
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAWindows");
@@ -91,9 +91,11 @@ public partial class App : Application
 
         // Load settings
         await Settings.LoadAsync();
+        RegisterCurrentSecretsForRedaction();
 
         // Build explicit AOT-safe DI container
         var services = new ServiceCollection();
+        services.AddSingleton(AppLogger.Shared);
         services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
         services.AddSingleton(Settings);
         services.AddSingleton(Notifications);
@@ -101,21 +103,22 @@ public partial class App : Application
         services.AddSingleton<IAppNotificationService>(Notifications);
         services.AddSingleton<TokenService>(sp => new TokenService(sp.GetRequiredService<SettingsService>()));
         services.AddSingleton<HaApiService>(sp => new HaApiService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>()));
-        services.AddSingleton<WebhookService>(sp => new WebhookService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<HaApiService>()));
+        services.AddSingleton<WebhookService>(sp => new WebhookService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<HaApiService>(), sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<RegistrationService>(sp => new RegistrationService(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HaApiService>(),
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<IAppInfoProvider>()));
-        services.AddSingleton<SensorManager>(sp => new SensorManager(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>()));
-        services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>()));
+        services.AddSingleton<SensorManager>(sp => new SensorManager(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>(), sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
 
         services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<IDialogService, WinUiDialogService>();
         services.AddSingleton<IStartupTaskService, MsixStartupTaskService>();
         services.AddSingleton<INavigationService, MainWindowNavigationService>();
         services.AddSingleton<IThemeService, WinUiThemeService>();
+        services.AddSingleton<ITroubleshootingPlatformService, WinUiTroubleshootingPlatformService>();
 
         services.AddTransient<SetupViewModel>(sp => new SetupViewModel(
             sp.GetRequiredService<TokenService>(),
@@ -139,6 +142,15 @@ public partial class App : Application
             sp.GetRequiredService<INavigationService>(),
             sp.GetRequiredService<IAppInfoProvider>(),
             sp.GetRequiredService<IThemeService>()));
+        services.AddTransient<TroubleshootingViewModel>(sp => new TroubleshootingViewModel(
+            sp.GetRequiredService<AppLogger>(),
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<WebSocketService>(),
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<SensorManager>(),
+            sp.GetRequiredService<LocationService>(),
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<ITroubleshootingPlatformService>()));
 
         Services = services.BuildServiceProvider();
 
@@ -199,7 +211,17 @@ public partial class App : Application
         Notifications.FlushPendingNavigation();
     }
 
-    public void ShowSettingsWindow(bool openSensors = false)
+    public void RegisterCurrentSecretsForRedaction()
+    {
+        var d = Settings.Data;
+        AppLogger.Shared.RegisterSecret(d.AccessToken);
+        AppLogger.Shared.RegisterSecret(d.RefreshToken);
+        AppLogger.Shared.RegisterSecret(d.WebhookId);
+        AppLogger.Shared.RegisterSecret(d.WebhookSecret);
+        AppLogger.Shared.RegisterSecret(d.CloudhookUrl);
+    }
+
+    public void ShowSettingsWindow(bool openSensors = false, bool openTroubleshooting = false)
     {
         if (!Settings.IsAuthenticated)
         {
@@ -217,7 +239,11 @@ public partial class App : Application
             }
         }
 
-        if (openSensors)
+        if (openTroubleshooting)
+        {
+            SettingsWindow.ShowTroubleshooting();
+        }
+        else if (openSensors)
         {
             SettingsWindow.ShowSensors();
         }

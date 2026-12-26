@@ -34,6 +34,7 @@
                         <Setter Target="ManageSensorsButton.HorizontalAlignment" Value="Stretch" />
                         <Setter Target="SendLocationButton.HorizontalAlignment" Value="Stretch" />
                         <Setter Target="TestNotificationButton.HorizontalAlignment" Value="Stretch" />
+                        <Setter Target="OpenTroubleshootingButton.HorizontalAlignment" Value="Stretch" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -298,6 +299,29 @@
                     AutomationProperties.AutomationId="TestNotificationButton"
                     Content="Send Test"
                     Click="TestNotificationButton_Click" />
+            </ctk:SettingsCard>
+
+            <!-- Diagnostics -->
+            <TextBlock
+                x:Uid="Settings_DiagnosticsSection"
+                Text="Diagnostics"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
+
+            <ctk:SettingsCard
+                x:Uid="Settings_TroubleshootingCard"
+                Header="Troubleshooting &amp; Logs"
+                Description="Inspect connection diagnostics, view/export redacted logs, clear WebView cache, or force sensor sync">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE9D9;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="OpenTroubleshootingButton"
+                    x:Uid="Settings_OpenTroubleshootingButton"
+                    AutomationProperties.AutomationId="OpenTroubleshootingButton"
+                    Content="Open Troubleshooting"
+                    Click="OpenTroubleshootingButton_Click" />
             </ctk:SettingsCard>
 
             <!-- About -->

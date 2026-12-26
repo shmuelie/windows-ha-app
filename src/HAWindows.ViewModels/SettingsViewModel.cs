@@ -349,6 +349,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenTroubleshooting()
+    {
+        _navigation.NavigateToTroubleshooting();
+    }
+
+    [RelayCommand]
     private async Task DisconnectAsync()
     {
         var confirmed = await _dialogs.ConfirmAsync(

@@ -91,6 +91,24 @@ public sealed partial class SettingsWindow : Window
         UpdateTitleBarNavigation();
     }
 
+    public void ShowTroubleshooting()
+    {
+        if (SettingsFrame.CurrentSourcePageType == typeof(TroubleshootingPage))
+        {
+            UpdateTitleBarNavigation();
+            return;
+        }
+
+        if (SettingsFrame.CurrentSourcePageType != typeof(SettingsPage))
+        {
+            SettingsFrame.Navigate(typeof(SettingsPage));
+            SettingsFrame.BackStack.Clear();
+        }
+
+        SettingsFrame.Navigate(typeof(TroubleshootingPage));
+        UpdateTitleBarNavigation();
+    }
+
     public void NavigateBack()
     {
         if (SettingsFrame.CanGoBack)
@@ -165,7 +183,9 @@ public sealed partial class SettingsWindow : Window
         SettingsTitleBar.IsBackButtonVisible = SettingsFrame.CanGoBack;
         SettingsTitleBar.Subtitle = SettingsFrame.CurrentSourcePageType == typeof(SensorsPage)
             ? ResourceStrings.Get("Sensors_BreadcrumbSensors", "Sensors")
-            : ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings");
+            : SettingsFrame.CurrentSourcePageType == typeof(TroubleshootingPage)
+                ? ResourceStrings.Get("Troubleshooting_TitleText", "Troubleshooting")
+                : ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings");
     }
 
     private void SettingsTitleBar_BackRequested(TitleBar sender, object args)
