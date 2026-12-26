@@ -135,6 +135,11 @@ public partial class App : Application
             appInfo: sp.GetRequiredService<IAppInfoProvider>()));
         services.AddTransient<SensorsViewModel>(sp => new SensorsViewModel(
             sp.GetRequiredService<SensorManager>(),
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<SettingsService>()));
+        services.AddTransient<SensorDetailViewModel>(sp => new SensorDetailViewModel(
+            sp.GetRequiredService<SensorManager>(),
+            sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
             sp.GetRequiredService<SettingsService>(),
