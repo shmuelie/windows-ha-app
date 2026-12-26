@@ -1,0 +1,11 @@
+Home Assistant App for Windows v1.1.0
+
+What's New:
+- Modern Windows 11 shell: adopted the WinUI 3 TitleBar control with app icon, NavigationView pane toggle integration, and Mica backdrop.
+- Modern Windows 11 system tray menu: switched to a theme-aware Fluent flyout with icons and a direct Sensors shortcut.
+- Windows taskbar Jump List: right-click the taskbar icon for quick access to Dashboard, Sensors, and Settings.
+- Microsoft DSC v3 declarative configuration: configure preferences (Shmuelie.HAWindows/Settings) and individual sensor enablement (Shmuelie.HAWindows/Sensor) via hawindows.exe dsc and WinGet Configuration while preserving DPAPI-encrypted credentials.
+- Upgraded runtime and Native AOT toolchain to .NET 11.
+
+Bug Fixes:
+- Fixed initial Home Assistant server login failing with HTTP 401 by probing the unauthenticated /auth/providers endpoint instead of /api/config.
