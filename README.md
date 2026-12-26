@@ -3,7 +3,7 @@
 [![CI](https://github.com/shmuelie/windows-ha-app/actions/workflows/ci.yml/badge.svg)](https://github.com/shmuelie/windows-ha-app/actions/workflows/ci.yml)
 [![Docs](https://github.com/shmuelie/windows-ha-app/actions/workflows/pages.yml/badge.svg)](https://shmuelie.github.io/windows-ha-app/)
 
-A native [Home Assistant](https://www.home-assistant.io/) companion app for Windows, providing the same capabilities as the iOS and Android companion apps — built with WinUI 3, .NET 10, and packaged as MSIX.
+A native [Home Assistant](https://www.home-assistant.io/) companion app for Windows, providing the same capabilities as the iOS and Android companion apps — built with WinUI 3, .NET 11, and packaged as MSIX.
 
 📖 **[Read the full documentation](https://shmuelie.github.io/windows-ha-app/)** for installation, OAuth2 setup, the 24-sensor reference, push notifications, troubleshooting, and architecture guides.
 
@@ -73,7 +73,7 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 - Windows 10 (19041+) or Windows 11 (`x64` or `arm64`)
 - Microsoft Edge WebView2 Runtime (included with Windows 11 and modern Windows 10)
-- Self-contained / Native AOT MSIX releases bundle the .NET and Windows App SDK runtimes; no separate runtime installation is required. (Framework-dependent development builds require the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads).)
+- Self-contained / Native AOT MSIX releases bundle the .NET and Windows App SDK runtimes; no separate runtime installation is required. (Framework-dependent development builds require the [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) and [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads).)
 
 ## Getting Started
 
@@ -85,7 +85,7 @@ Minimize to the system tray to run in the background. Right-click context menu p
 
 ## Building
 
-Requires **Visual Studio 2026** (MSBuild 18.x) with the **.NET desktop development** and **Windows application development** workloads installed (plus **Desktop development with C++** for Release Native AOT builds). Visual Studio 2022 cannot load .NET 10 projects.
+Requires **Visual Studio 2026** (MSBuild 18.x) with the **.NET desktop development** and **Windows application development** workloads installed (plus **Desktop development with C++** for Release Native AOT builds). Visual Studio 2022 cannot load .NET 11 projects.
 
 ```powershell
 # Build (uses VS MSBuild for MSIX PRI generation)

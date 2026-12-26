@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Native WinUI 3 / .NET 10 Home Assistant companion app packaged as MSIX (`x64` and `arm64`).
+- Native WinUI 3 / .NET 11 Home Assistant companion app packaged as MSIX (`x64` and `arm64`).
 - OAuth2 authentication and `mobile_app` device registration with Home Assistant.
 - Embedded WebView2 dashboard with `externalApp` / `externalBus` bridge and origin allowlisting.
 - 24 Windows device, system, and privacy sensors with configurable update intervals and Home Assistant entity state sync.
