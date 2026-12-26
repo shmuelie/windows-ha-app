@@ -90,6 +90,7 @@ public sealed partial class WebSocketService : IDisposable
             var generation = Interlocked.Increment(ref _connectionGeneration);
             var cts = new CancellationTokenSource();
             var ws = new ClientWebSocket();
+            ClientCertificateService.ConfigureWebSocket(ws, _settings);
             _cts = cts;
             _ws = ws;
 

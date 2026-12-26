@@ -27,6 +27,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly INavigationService _navigation;
     private readonly IAppInfoProvider _appInfo;
     private readonly IThemeService _themeService;
+    private readonly AppLockService? _appLock;
 
     private bool _loading = true;
     private bool _updatingStartupToggle;
@@ -101,6 +102,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ConfirmExternalLinks { get; set; }
 
+    [ObservableProperty]
+    public partial string? ClientCertificateThumbprint { get; set; }
+
+    [ObservableProperty]
+    public partial bool AppLockEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial int AppLockTimeoutMinutes { get; set; } = 5;
+
+    [ObservableProperty]
+    public partial string WindowsHelloStatus { get; set; } = "";
+
+    public ObservableCollection<ClientCertificateSummary> AvailableClientCertificates { get; } = new();
+
     public SettingsViewModel(
         SettingsService settings,
         SensorManager sensorManager,
@@ -111,7 +126,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         IDialogService dialogs,
         INavigationService navigation,
         IAppInfoProvider appInfo,
-        IThemeService themeService)
+        IThemeService themeService,
+        AppLockService? appLock = null)
     {
         _settings = settings;
         _sensorManager = sensorManager;
@@ -123,6 +139,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _navigation = navigation;
         _appInfo = appInfo;
         _themeService = themeService;
+        _appLock = appLock;
 
         ServerUrl = "Not connected";
         DeviceName = Environment.MachineName;
@@ -158,12 +175,18 @@ public sealed partial class SettingsViewModel : ObservableObject
             RememberLastPage = data.RememberLastPage;
             AutoRefreshOnResume = data.AutoRefreshOnResume;
             ConfirmExternalLinks = data.ConfirmExternalLinks;
+            ClientCertificateThumbprint = ClientCertificateService.NormalizeThumbprint(data.ClientCertificateThumbprint);
+            AppLockEnabled = data.AppLockEnabled;
+            AppLockTimeoutMinutes = Math.Clamp(data.AppLockTimeoutMinutes, 0, 60);
+            RefreshClientCertificates();
             RefreshServerList();
         }
         finally
         {
             _loading = false;
         }
+
+        await RefreshWindowsHelloStatusAsync();
 
         await LoadStartupTaskStateAsync();
     }
@@ -451,6 +474,94 @@ public sealed partial class SettingsViewModel : ObservableObject
         ConfirmExternalLinks = enabled;
         _settings.Data.ConfirmExternalLinks = enabled;
         await _settings.SaveAsync();
+    }
+
+    public void RefreshClientCertificates()
+    {
+        AvailableClientCertificates.Clear();
+        AvailableClientCertificates.Add(new ClientCertificateSummary("", "None (do not send a client certificate)", "", DateTimeOffset.MaxValue));
+        foreach (var cert in ClientCertificateService.ListAvailableClientCertificates())
+        {
+            AvailableClientCertificates.Add(cert);
+        }
+    }
+
+    public async Task SetClientCertificateThumbprintAsync(string? thumbprint)
+    {
+        if (_loading) return;
+        var normalized = ClientCertificateService.NormalizeThumbprint(thumbprint);
+        ClientCertificateThumbprint = normalized;
+        _settings.Data.ClientCertificateThumbprint = normalized;
+        await _settings.SaveAsync();
+    }
+
+    public async Task RefreshWindowsHelloStatusAsync()
+    {
+        if (_appLock == null)
+        {
+            WindowsHelloStatus = "Available on Windows 11 with Windows Hello configured";
+            return;
+        }
+
+        var availability = await _appLock.CheckAvailabilityAsync();
+        WindowsHelloStatus = availability switch
+        {
+            AppLockAvailability.Available => "Windows Hello is ready",
+            AppLockAvailability.NotConfiguredForUser => "Windows Hello is not configured for your Windows account",
+            AppLockAvailability.DeviceNotPresent => "No Windows Hello authentication device detected",
+            AppLockAvailability.DisabledByPolicy => "Windows Hello is disabled by system policy",
+            _ => "Windows Hello status unavailable",
+        };
+    }
+
+    public async Task<bool> SetAppLockEnabledAsync(bool enabled)
+    {
+        if (_loading) return AppLockEnabled;
+
+        if (_appLock != null)
+        {
+            if (enabled)
+            {
+                var avail = await _appLock.CheckAvailabilityAsync();
+                if (avail != AppLockAvailability.Available)
+                {
+                    await _dialogs.ShowMessageAsync(
+                        "Windows Hello Unavailable",
+                        "Configure a Windows Hello PIN, fingerprint, or face sign-in in Windows Settings before enabling App Lock.");
+                    AppLockEnabled = false;
+                    return false;
+                }
+            }
+
+            var prompt = enabled
+                ? "Verify your identity to enable HA Windows App Lock"
+                : "Verify your identity to disable HA Windows App Lock";
+            var verified = await _appLock.RequestVerificationForSettingChangeAsync(prompt);
+            if (!verified)
+            {
+                AppLockEnabled = _settings.Data.AppLockEnabled;
+                return AppLockEnabled;
+            }
+        }
+
+        AppLockEnabled = enabled;
+        _settings.Data.AppLockEnabled = enabled;
+        await _settings.SaveAsync();
+        return AppLockEnabled;
+    }
+
+    public async Task SetAppLockTimeoutMinutesAsync(int minutes)
+    {
+        if (_loading) return;
+        var clamped = Math.Clamp(minutes, 0, 60);
+        AppLockTimeoutMinutes = clamped;
+        _settings.Data.AppLockTimeoutMinutes = clamped;
+        await _settings.SaveAsync();
+    }
+
+    public void LockAppNow()
+    {
+        _appLock?.LockNow();
     }
 
     public async Task SetAppThemeAsync(string theme)

@@ -52,6 +52,35 @@ public sealed partial class SettingsPage : Page
             RememberLastPageToggle.IsOn = ViewModel.RememberLastPage;
             AutoRefreshOnResumeToggle.IsOn = ViewModel.AutoRefreshOnResume;
             ConfirmExternalLinksToggle.IsOn = ViewModel.ConfirmExternalLinks;
+            AppLockToggle.IsOn = ViewModel.AppLockEnabled;
+
+            // Select matching client certificate
+            var targetThumb = ViewModel.ClientCertificateThumbprint ?? "";
+            int certIdx = 0;
+            for (int i = 0; i < ViewModel.AvailableClientCertificates.Count; i++)
+            {
+                if (string.Equals(ViewModel.AvailableClientCertificates[i].Thumbprint, targetThumb, StringComparison.OrdinalIgnoreCase))
+                {
+                    certIdx = i;
+                    break;
+                }
+            }
+            if (ViewModel.AvailableClientCertificates.Count > 0)
+                ClientCertComboBox.SelectedIndex = certIdx;
+
+            // Select matching lock timeout
+            var timeoutTag = ViewModel.AppLockTimeoutMinutes.ToString();
+            int timeoutIdx = 2; // 5 min default
+            for (int i = 0; i < AppLockTimeoutCombo.Items.Count; i++)
+            {
+                if (AppLockTimeoutCombo.Items[i] is ComboBoxItem item &&
+                    string.Equals(item.Tag?.ToString(), timeoutTag, StringComparison.Ordinal))
+                {
+                    timeoutIdx = i;
+                    break;
+                }
+            }
+            AppLockTimeoutCombo.SelectedIndex = timeoutIdx;
 
             ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
             {
@@ -196,6 +225,56 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SetConfirmExternalLinksAsync(ConfirmExternalLinksToggle.IsOn);
+    }
+
+    private async void ClientCertComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingControls) return;
+        if (ClientCertComboBox.SelectedItem is HAWindows.Services.ClientCertificateSummary cert)
+        {
+            await ViewModel.SetClientCertificateThumbprintAsync(cert.Thumbprint);
+        }
+    }
+
+    private async void TlsGuidanceButton_Click(object sender, RoutedEventArgs e)
+    {
+        var host = Uri.TryCreate(App.Current.Settings.Data.ServerUrl, UriKind.Absolute, out var u) ? u.Host : null;
+        var guidance = HAWindows.Services.ClientCertificateService.BuildTrustedRootGuidance(host);
+        var dialog = new ContentDialog
+        {
+            Title = "Trusting Private or Self-Signed Certificates",
+            Content = guidance,
+            CloseButtonText = "Close",
+            XamlRoot = this.XamlRoot,
+        };
+        await dialog.ShowAsync();
+    }
+
+    private async void AppLockToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        var actual = await ViewModel.SetAppLockEnabledAsync(AppLockToggle.IsOn);
+        if (actual != AppLockToggle.IsOn)
+        {
+            _syncingControls = true;
+            try { AppLockToggle.IsOn = actual; }
+            finally { _syncingControls = false; }
+        }
+    }
+
+    private async void AppLockTimeoutCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingControls) return;
+        if (AppLockTimeoutCombo.SelectedItem is ComboBoxItem item &&
+            int.TryParse(item.Tag?.ToString(), out var minutes))
+        {
+            await ViewModel.SetAppLockTimeoutMinutesAsync(minutes);
+        }
+    }
+
+    private void LockNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.LockAppNow();
     }
 
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)

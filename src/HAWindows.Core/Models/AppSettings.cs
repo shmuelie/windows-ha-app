@@ -20,6 +20,7 @@ public sealed class ServerProfile
     public string? DeviceName { get; set; }
     public List<string> HomeWifiSsids { get; set; } = new();
     public bool PreferLocalOnEthernet { get; set; } = true;
+    public string? ClientCertificateThumbprint { get; set; }
 
     public ServerProfile Clone() => new()
     {
@@ -36,6 +37,7 @@ public sealed class ServerProfile
         DeviceName = DeviceName,
         HomeWifiSsids = [.. HomeWifiSsids],
         PreferLocalOnEthernet = PreferLocalOnEthernet,
+        ClientCertificateThumbprint = ClientCertificateThumbprint,
     };
 }
 
@@ -75,6 +77,11 @@ public sealed class AppSettings
     public string? LastVisitedPath { get; set; }
     public bool AutoRefreshOnResume { get; set; } = true;
     public bool ConfirmExternalLinks { get; set; }
+
+    // Security & TLS settings (#80)
+    public string? ClientCertificateThumbprint { get; set; }
+    public bool AppLockEnabled { get; set; }
+    public int AppLockTimeoutMinutes { get; set; } = 5;
 
     // Persisted window bounds (screen pixels)
     public int? WindowX { get; set; }

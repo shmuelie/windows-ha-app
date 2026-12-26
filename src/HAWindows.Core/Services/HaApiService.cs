@@ -22,7 +22,10 @@ public sealed partial class HaApiService : IDisposable
         _tokenService = tokenService;
         _client = handler != null
             ? new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }
-            : new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            : new HttpClient(ClientCertificateService.CreateHttpMessageHandler(settings), disposeHandler: true)
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
     }
 
     private string BaseUrl => (ServerUrlResolver.ResolveBaseUrl(_settings.Data) ?? "").TrimEnd('/');

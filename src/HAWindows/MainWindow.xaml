@@ -84,5 +84,37 @@
             Severity="Error" />
 
         <Frame x:Name="ContentFrame" Grid.Row="2" />
+
+        <!-- Windows Hello App Lock Overlay (#80) -->
+        <Grid
+            x:Name="AppLockOverlay"
+            Grid.Row="2"
+            Visibility="Collapsed"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+            <StackPanel
+                Spacing="14"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                MaxWidth="360"
+                Padding="24">
+                <FontIcon Glyph="&#xE72E;" FontSize="40" HorizontalAlignment="Center" />
+                <TextBlock
+                    Text="HA Windows is Locked"
+                    Style="{StaticResource TitleTextBlockStyle}"
+                    HorizontalAlignment="Center" />
+                <TextBlock
+                    x:Name="AppLockStatusText"
+                    Text="Verify your identity with Windows Hello to view Home Assistant."
+                    TextAlignment="Center"
+                    TextWrapping="Wrap"
+                    Opacity="0.8" />
+                <Button
+                    x:Name="UnlockAppButton"
+                    Content="Unlock with Windows Hello"
+                    Style="{StaticResource AccentButtonStyle}"
+                    HorizontalAlignment="Center"
+                    Click="UnlockAppButton_Click" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>
