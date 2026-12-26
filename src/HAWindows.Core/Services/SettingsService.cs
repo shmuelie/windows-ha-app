@@ -116,6 +116,7 @@ public sealed class SettingsService
         string? tempFile = null;
         try
         {
+            using var _ = SettingsFileLock.Acquire(_settingsFile);
             Directory.CreateDirectory(_settingsFolder);
             var persisted = new AppSettings
             {

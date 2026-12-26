@@ -6,3 +6,5 @@
   href: notifications.md
 - name: Location Tracking
   href: location.md
+- name: Declarative Configuration (DSC v3)
+  href: dsc.md
