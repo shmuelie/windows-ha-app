@@ -19,7 +19,7 @@ HA Windows is distributed as an MSIX package targeting Windows 10 and Windows 11
 Self-contained Native AOT MSIX releases bundle the .NET and Windows App SDK runtimes—no separate runtime installation is required.
 
 > [!NOTE]
-> Framework-dependent development builds require the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) and [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads).
+> Framework-dependent development builds require the [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) and [Windows App SDK 1.8+ Runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads).
 
 ## Installing HA Windows
 

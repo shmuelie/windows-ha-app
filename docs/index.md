@@ -5,7 +5,7 @@ description: Native WinUI 3 Home Assistant companion app for Windows with 24 dev
 
 # HA Windows
 
-A native [Home Assistant](https://www.home-assistant.io/) companion application for Windows, built with WinUI 3, .NET 10, Native AOT, and packaged as MSIX (`x64` and `arm64`).
+A native [Home Assistant](https://www.home-assistant.io/) companion application for Windows, built with WinUI 3, .NET 11, Native AOT, and packaged as MSIX (`x64` and `arm64`).
 
 ## Highlights
 
