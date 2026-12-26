@@ -1,6 +1,53 @@
+using Windows.Devices.Bluetooth;
+using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
 
 namespace HAWindows.Sensors;
+
+public sealed class ConnectedBluetoothDevicesSensor : ISensor
+{
+    public string UniqueId => "bluetooth_connected_devices";
+    public string Name => "Connected Bluetooth Devices";
+    public string SensorType => "sensor";
+    public string? Icon => "mdi:bluetooth-connect";
+    public string? DeviceClass => null;
+    public string? UnitOfMeasurement => null;
+    public string? StateClass => "measurement";
+    public string? EntityCategory => "diagnostic";
+
+    public async Task<object?> GetStateAsync()
+    {
+        var names = await GetConnectedDeviceNamesAsync();
+        return names.Count;
+    }
+
+    public async Task<Dictionary<string, object>?> GetAttributesAsync()
+    {
+        var names = await GetConnectedDeviceNamesAsync();
+        return new Dictionary<string, object>
+        {
+            ["connected_devices"] = names.Count > 0 ? string.Join(", ", names) : "none",
+            ["count"] = names.Count,
+        };
+    }
+
+    private static async Task<List<string>> GetConnectedDeviceNamesAsync()
+    {
+        var names = new List<string>();
+        try
+        {
+            var selector = BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected);
+            var devices = await DeviceInformation.FindAllAsync(selector);
+            foreach (var device in devices)
+            {
+                if (!string.IsNullOrWhiteSpace(device.Name))
+                    names.Add(device.Name);
+            }
+        }
+        catch { }
+        return names;
+    }
+}
 
 public sealed class BluetoothStateSensor : ISensor
 {

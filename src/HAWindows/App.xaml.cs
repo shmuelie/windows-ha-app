@@ -109,7 +109,11 @@ public partial class App : Application
             sp.GetRequiredService<HaApiService>(),
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<IAppInfoProvider>()));
-        services.AddSingleton<SensorManager>(sp => new SensorManager(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<SensorManager>(sp => new SensorManager(
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<AppLogger>(),
+            sp.GetRequiredService<IAppInfoProvider>()));
         services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>(), sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
 

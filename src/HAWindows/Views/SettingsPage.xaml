@@ -253,7 +253,7 @@
             <ctk:SettingsCard
                 x:Uid="Settings_ManageSensorsCard"
                 Header="Manage Sensors"
-                Description="Enable, disable, and inspect live readings for all 24 Windows sensors">
+                Description="Enable, disable, and inspect live readings for all 30 Windows sensors">
                 <ctk:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE957;" />
                 </ctk:SettingsCard.HeaderIcon>

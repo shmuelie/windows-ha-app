@@ -214,4 +214,40 @@ public class SensorTests
         Assert.True(attrs.ContainsKey("processor_count"));
         Assert.Equal(Environment.ProcessorCount, attrs["processor_count"]);
     }
+
+    [Fact]
+    public async Task DesktopSensors_ReturnValidStatesAndCategories()
+    {
+        var userActive = new UserActiveSensor(() => 300);
+        Assert.IsType<bool>(await userActive.GetStateAsync());
+        Assert.Equal(SensorCategories.PrivacyAndActivity, ((ISensor)userActive).Category);
+        var userAttrs = await userActive.GetAttributesAsync();
+        Assert.NotNull(userAttrs);
+        Assert.Equal(300, userAttrs["idle_threshold_seconds"]);
+
+        var focusAssist = new FocusAssistSensor();
+        Assert.IsType<string>(await focusAssist.GetStateAsync());
+        Assert.Equal("off", FocusAssistSensor.MapNotificationState(5));
+        Assert.Equal("quiet_hours", FocusAssistSensor.MapNotificationState(6));
+        Assert.Equal("fullscreen", FocusAssistSensor.MapNotificationState(3));
+        Assert.Equal(SensorCategories.PrivacyAndActivity, ((ISensor)focusAssist).Category);
+
+        var appVersion = new AppVersionSensor();
+        var version = await appVersion.GetStateAsync();
+        Assert.IsType<string>(version);
+        Assert.False(string.IsNullOrWhiteSpace((string)version));
+        Assert.Equal(SensorCategories.System, ((ISensor)appVersion).Category);
+
+        var audioMuted = new AudioMutedSensor();
+        Assert.IsType<bool>(await audioMuted.GetStateAsync());
+        Assert.Equal(SensorCategories.DisplayAndAudio, ((ISensor)audioMuted).Category);
+
+        var audioInput = new AudioInputSensor();
+        Assert.IsType<string>(await audioInput.GetStateAsync());
+        Assert.Equal(SensorCategories.DisplayAndAudio, ((ISensor)audioInput).Category);
+
+        var btConnected = new ConnectedBluetoothDevicesSensor();
+        Assert.IsType<int>(await btConnected.GetStateAsync());
+        Assert.Equal(SensorCategories.Network, ((ISensor)btConnected).Category);
+    }
 }

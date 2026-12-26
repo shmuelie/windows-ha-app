@@ -157,7 +157,7 @@ public sealed partial class SensorsViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            await _sensorManager.UpdateAllSensorsAsync();
+            await _sensorManager.UpdateAllSensorsAsync(forceAll: true);
             await RefreshSensorStatesAsync();
         }
         finally

@@ -36,6 +36,58 @@ public sealed class AudioOutputSensor : ISensor
         Task.FromResult<Dictionary<string, object>?>(null);
 }
 
+public sealed class AudioInputSensor : ISensor
+{
+    public string UniqueId => "audio_input";
+    public string Name => "Audio Input";
+    public string SensorType => "sensor";
+    public string? Icon => "mdi:microphone";
+    public string? DeviceClass => null;
+    public string? UnitOfMeasurement => null;
+    public string? StateClass => null;
+    public string? EntityCategory => "diagnostic";
+
+    public async Task<object?> GetStateAsync()
+    {
+        try
+        {
+            var deviceId = MediaDevice.GetDefaultAudioCaptureId(AudioDeviceRole.Default);
+            if (!string.IsNullOrEmpty(deviceId))
+            {
+                var info = await DeviceInformation.CreateFromIdAsync(deviceId);
+                if (!string.IsNullOrWhiteSpace(info?.Name))
+                    return info.Name;
+            }
+        }
+        catch { }
+        return "unknown";
+    }
+
+    public Task<Dictionary<string, object>?> GetAttributesAsync() =>
+        Task.FromResult<Dictionary<string, object>?>(null);
+}
+
+public sealed class AudioMutedSensor : ISensor
+{
+    public string UniqueId => "audio_muted";
+    public string Name => "Audio Muted";
+    public string SensorType => "binary_sensor";
+    public string? Icon => "mdi:volume-off";
+    public string? DeviceClass => null;
+    public string? UnitOfMeasurement => null;
+    public string? StateClass => null;
+    public string? EntityCategory => "diagnostic";
+
+    public Task<object?> GetStateAsync()
+    {
+        var muted = AudioVolumeSensor.TryGetSystemMute();
+        return Task.FromResult<object?>(muted ?? false);
+    }
+
+    public Task<Dictionary<string, object>?> GetAttributesAsync() =>
+        Task.FromResult<Dictionary<string, object>?>(null);
+}
+
 public sealed partial class AudioVolumeSensor : ISensor
 {
     private static readonly Guid ClsidMMDeviceEnumerator = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
@@ -111,6 +163,49 @@ public sealed partial class AudioVolumeSensor : ISensor
         }
     }
 
+    internal static bool? TryGetSystemMute()
+    {
+        nint enumeratorPtr = 0;
+        nint devicePtr = 0;
+        nint volumePtr = 0;
+        try
+        {
+            var clsid = ClsidMMDeviceEnumerator;
+            var iid = IidIMMDeviceEnumerator;
+            int hr = CoCreateInstance(in clsid, 0, CLSCTX_ALL, in iid, out enumeratorPtr);
+            if (hr < 0 || enumeratorPtr == 0) return null;
+
+            var enumerator = (IMMDeviceEnumerator)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                enumeratorPtr, CreateObjectFlags.UniqueInstance);
+
+            hr = enumerator.GetDefaultAudioEndpoint(0 /* eRender */, 1 /* eMultimedia */, out devicePtr);
+            if (hr < 0 || devicePtr == 0) return null;
+
+            var device = (IMMDevice)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                devicePtr, CreateObjectFlags.UniqueInstance);
+
+            var volIid = IidIAudioEndpointVolume;
+            hr = device.Activate(in volIid, CLSCTX_ALL, 0, out volumePtr);
+            if (hr < 0 || volumePtr == 0) return null;
+
+            var endpointVolume = (IAudioEndpointVolume)ComWrappersInstance.GetOrCreateObjectForComInstance(
+                volumePtr, CreateObjectFlags.UniqueInstance);
+
+            hr = endpointVolume.GetMute(out bool muted);
+            return hr >= 0 ? muted : null;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            if (volumePtr != 0) Marshal.Release(volumePtr);
+            if (devicePtr != 0) Marshal.Release(devicePtr);
+            if (enumeratorPtr != 0) Marshal.Release(enumeratorPtr);
+        }
+    }
+
     public Task<Dictionary<string, object>?> GetAttributesAsync() =>
         Task.FromResult<Dictionary<string, object>?>(null);
 
@@ -165,5 +260,23 @@ public sealed partial class AudioVolumeSensor : ISensor
 
         [PreserveSig]
         int GetMasterVolumeLevelScalar(out float pfLevel);
+
+        [PreserveSig]
+        int SetChannelVolumeLevel(uint nChannel, float fLevelDB, in Guid pguidEventContext);
+
+        [PreserveSig]
+        int SetChannelVolumeLevelScalar(uint nChannel, float fLevel, in Guid pguidEventContext);
+
+        [PreserveSig]
+        int GetChannelVolumeLevel(uint nChannel, out float pfLevelDB);
+
+        [PreserveSig]
+        int GetChannelVolumeLevelScalar(uint nChannel, out float pfLevel);
+
+        [PreserveSig]
+        int SetMute([MarshalAs(UnmanagedType.Bool)] bool bMute, in Guid pguidEventContext);
+
+        [PreserveSig]
+        int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
     }
 }

@@ -1,10 +1,14 @@
+using System.Text.Json;
 using HAWindows.Models;
 using HAWindows.Sensors;
+using Windows.Media.Devices;
+using Windows.Networking.Connectivity;
+using Windows.System.Power;
 
 namespace HAWindows.Services;
 
 /// <summary>
-/// Manages all device sensors: registration, periodic updates, and enable/disable state.
+/// Manages all device sensors: registration, periodic & event-driven updates, change-only diffing, and enable/disable state.
 /// </summary>
 public sealed partial class SensorManager : IDisposable
 {
@@ -13,14 +17,19 @@ public sealed partial class SensorManager : IDisposable
     private readonly AppLogger _logger;
     private readonly List<ISensor> _allSensors;
     private Timer? _updateTimer;
+    private Timer? _eventDebounceTimer;
     private bool _initialized;
+    private bool _eventSubscriptionsActive;
     private volatile bool _disposed;
     private readonly HashSet<string> _registeredSensors = new();
+    private readonly Dictionary<string, string> _lastSentFingerprints = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _updateLock = new(1, 1);
 
     public IReadOnlyList<ISensor> AllSensors => _allSensors;
     public DateTimeOffset? LastSuccessfulUpdateUtc { get; private set; }
     public string? LastError { get; private set; }
+
+    public event Action? SensorsUpdated;
 
     public int RegisteredSensorCount
     {
@@ -33,7 +42,11 @@ public sealed partial class SensorManager : IDisposable
         }
     }
 
-    public SensorManager(WebhookService webhook, SettingsService settings, AppLogger? logger = null)
+    public SensorManager(
+        WebhookService webhook,
+        SettingsService settings,
+        AppLogger? logger = null,
+        IAppInfoProvider? appInfo = null)
     {
         _webhook = webhook;
         _settings = settings;
@@ -54,14 +67,20 @@ public sealed partial class SensorManager : IDisposable
             new DisplayCountSensor(),
             new PrimaryDisplayResolutionSensor(),
             new BluetoothStateSensor(),
+            new ConnectedBluetoothDevicesSensor(),
             new AudioOutputSensor(),
+            new AudioInputSensor(),
             new AudioVolumeSensor(),
+            new AudioMutedSensor(),
             new ActiveWindowSensor(),
             new ScreenStateSensor(),
+            new UserActiveSensor(() => _settings.Data.UserIdleThresholdSeconds),
+            new FocusAssistSensor(),
             new PowerSourceSensor(),
             new UptimeSensor(),
             new ProcessCountSensor(),
             new CurrentUserSensor(),
+            new AppVersionSensor(appInfo),
             new MicrophoneInUseSensor(),
             new CameraInUseSensor(),
             new SystemThemeSensor(),
@@ -221,18 +240,70 @@ public sealed partial class SensorManager : IDisposable
 
         _updateTimer = new Timer(async _ =>
         {
-            try { await UpdateAllSensorsAsync(); }
+            try { await UpdateAllSensorsAsync(forceAll: false); }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Sensor update timer error: {ex.Message}");
+                _logger.Error("Sensors", "Sensor update timer error", ex);
             }
         }, null, TimeSpan.FromSeconds(5), interval);
+
+        StartEventDrivenUpdates();
     }
 
     public void StopPeriodicUpdates()
     {
+        StopEventDrivenUpdates();
         _updateTimer?.Dispose();
         _updateTimer = null;
+        _eventDebounceTimer?.Dispose();
+        _eventDebounceTimer = null;
+    }
+
+    private void StartEventDrivenUpdates()
+    {
+        if (_eventSubscriptionsActive || _disposed) return;
+        _eventSubscriptionsActive = true;
+        try { PowerManager.BatteryStatusChanged += OnPowerManagerChanged; } catch { }
+        try { PowerManager.PowerSupplyStatusChanged += OnPowerManagerChanged; } catch { }
+        try { PowerManager.EnergySaverStatusChanged += OnPowerManagerChanged; } catch { }
+        try { PowerManager.RemainingChargePercentChanged += OnPowerManagerChanged; } catch { }
+        try { NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged; } catch { }
+        try { MediaDevice.DefaultAudioRenderDeviceChanged += OnAudioDeviceChanged; } catch { }
+        try { MediaDevice.DefaultAudioCaptureDeviceChanged += OnAudioDeviceChanged; } catch { }
+    }
+
+    private void StopEventDrivenUpdates()
+    {
+        if (!_eventSubscriptionsActive) return;
+        _eventSubscriptionsActive = false;
+        try { PowerManager.BatteryStatusChanged -= OnPowerManagerChanged; } catch { }
+        try { PowerManager.PowerSupplyStatusChanged -= OnPowerManagerChanged; } catch { }
+        try { PowerManager.EnergySaverStatusChanged -= OnPowerManagerChanged; } catch { }
+        try { PowerManager.RemainingChargePercentChanged -= OnPowerManagerChanged; } catch { }
+        try { NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
+        try { MediaDevice.DefaultAudioRenderDeviceChanged -= OnAudioDeviceChanged; } catch { }
+        try { MediaDevice.DefaultAudioCaptureDeviceChanged -= OnAudioDeviceChanged; } catch { }
+    }
+
+    private void OnPowerManagerChanged(object? sender, object e) => NotifyExternalEvent("PowerManager");
+    private void OnNetworkStatusChanged(object? sender) => NotifyExternalEvent("NetworkStatusChanged");
+    private void OnAudioDeviceChanged(object? sender, DefaultAudioRenderDeviceChangedEventArgs e) => NotifyExternalEvent("DefaultAudioRenderDeviceChanged");
+    private void OnAudioDeviceChanged(object? sender, DefaultAudioCaptureDeviceChangedEventArgs e) => NotifyExternalEvent("DefaultAudioCaptureDeviceChanged");
+
+    /// <summary>Schedules a debounced change-only sensor push in response to an OS/app state event.</summary>
+    public void NotifyExternalEvent(string reason)
+    {
+        if (_disposed || !_settings.IsRegistered) return;
+        _logger.Debug("Sensors", $"Scheduled event-driven sensor check ({reason}).");
+        _eventDebounceTimer?.Dispose();
+        _eventDebounceTimer = new Timer(async _ =>
+        {
+            try { await UpdateAllSensorsAsync(forceAll: false); }
+            catch (Exception ex)
+            {
+                _logger.Error("Sensors", $"Event-driven update ({reason}) error", ex);
+            }
+        }, null, TimeSpan.FromMilliseconds(750), Timeout.InfiniteTimeSpan);
     }
 
     public void Reset()
@@ -243,9 +314,13 @@ public sealed partial class SensorManager : IDisposable
         {
             _registeredSensors.Clear();
         }
+        lock (_lastSentFingerprints)
+        {
+            _lastSentFingerprints.Clear();
+        }
     }
 
-    public async Task UpdateAllSensorsAsync()
+    public async Task UpdateAllSensorsAsync(bool forceAll = false)
     {
         if (_disposed || !_settings.IsRegistered) return;
         if (!await _updateLock.WaitAsync(0)) return;
@@ -254,6 +329,7 @@ public sealed partial class SensorManager : IDisposable
         {
             if (_disposed) return;
             var updates = new List<SensorUpdate>();
+            var pendingFingerprints = new Dictionary<string, string>(StringComparer.Ordinal);
 
             foreach (var sensor in _allSensors)
             {
@@ -278,6 +354,10 @@ public sealed partial class SensorManager : IDisposable
                         {
                             _registeredSensors.Add(sensor.UniqueId);
                         }
+                        lock (_lastSentFingerprints)
+                        {
+                            _lastSentFingerprints.Remove(sensor.UniqueId);
+                        }
                     }
                     catch { continue; }
                 }
@@ -285,11 +365,25 @@ public sealed partial class SensorManager : IDisposable
                 try
                 {
                     var update = await sensor.GetUpdateAsync();
+                    var fingerprint = JsonSerializer.Serialize(update, AppJsonContext.Default.SensorUpdate);
+                    if (!forceAll)
+                    {
+                        lock (_lastSentFingerprints)
+                        {
+                            if (_lastSentFingerprints.TryGetValue(sensor.UniqueId, out var prev) &&
+                                string.Equals(prev, fingerprint, StringComparison.Ordinal))
+                            {
+                                continue;
+                            }
+                        }
+                    }
+
                     updates.Add(update);
+                    pendingFingerprints[sensor.UniqueId] = fingerprint;
                 }
                 catch (Exception ex)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Failed to read sensor {sensor.UniqueId}: {ex.Message}");
+                    _logger.Warning("Sensors", $"Failed to read sensor {sensor.UniqueId}: {ex.Message}");
                 }
             }
 
@@ -320,6 +414,19 @@ public sealed partial class SensorManager : IDisposable
                                 {
                                     _registeredSensors.Remove(uniqueId);
                                 }
+                                lock (_lastSentFingerprints)
+                                {
+                                    _lastSentFingerprints.Remove(uniqueId);
+                                }
+                                pendingFingerprints.Remove(uniqueId);
+                            }
+                        }
+
+                        lock (_lastSentFingerprints)
+                        {
+                            foreach (var (id, fp) in pendingFingerprints)
+                            {
+                                _lastSentFingerprints[id] = fp;
                             }
                         }
 
@@ -327,6 +434,8 @@ public sealed partial class SensorManager : IDisposable
                         {
                             await _settings.SaveAsync();
                         }
+
+                        SensorsUpdated?.Invoke();
                     }
                 }
                 catch (Exception ex)
