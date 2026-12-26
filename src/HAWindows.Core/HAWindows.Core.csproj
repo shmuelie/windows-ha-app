@@ -22,6 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Shmuelie.Dsc.Hosting" Version="1.2.2" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="11.0.1" />
   </ItemGroup>
 
