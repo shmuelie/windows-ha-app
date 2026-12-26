@@ -99,8 +99,20 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
 
+        ApplyZoomPercent(App.Current.Settings.Data.PageZoomPercent);
+
         await DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
             ExternalBusProtocol.BuildInjectionScript(ViewModel.GetTrustedOrigins()));
+    }
+
+    public void ApplyZoomPercent(int percent)
+    {
+        var clamped = Math.Clamp(percent, 50, 200);
+        if (DashboardWebView.CoreWebView2 != null)
+        {
+            _ = DashboardWebView.CoreWebView2.ExecuteScriptAsync(
+                $"document.documentElement.style.zoom = '{clamped}%';");
+        }
     }
 
     private async Task NavigateToDashboardAsync()
@@ -119,6 +131,14 @@ public sealed partial class DashboardPage : Page
         }
 
         var pendingPath = Interlocked.Exchange(ref _pendingPath, null);
+        if (string.IsNullOrEmpty(pendingPath) &&
+            App.Current.Settings.Data.RememberLastPage &&
+            !string.IsNullOrWhiteSpace(App.Current.Settings.Data.LastVisitedPath) &&
+            App.Current.Settings.Data.LastVisitedPath.StartsWith('/'))
+        {
+            pendingPath = App.Current.Settings.Data.LastVisitedPath;
+        }
+
         var targetUrl = !string.IsNullOrEmpty(pendingPath)
             ? $"{baseUrl.TrimEnd('/')}{(pendingPath.StartsWith('/') ? pendingPath : "/" + pendingPath)}"
             : baseUrl;
@@ -236,6 +256,26 @@ public sealed partial class DashboardPage : Page
         ViewModel.OnNavigationCompleted(args.IsSuccess, args.WebErrorStatus.ToString());
         SyncStatusFromViewModel();
 
+        if (args.IsSuccess)
+        {
+            ApplyZoomPercent(App.Current.Settings.Data.PageZoomPercent);
+        }
+
+        if (args.IsSuccess &&
+            App.Current.Settings.Data.RememberLastPage &&
+            ViewModel.IsTrustedHaOrigin(sender.Source) &&
+            Uri.TryCreate(sender.Source, UriKind.Absolute, out var visitedUri))
+        {
+            var path = visitedUri.AbsolutePath;
+            if (!string.IsNullOrEmpty(path) &&
+                !path.StartsWith("/auth", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(App.Current.Settings.Data.LastVisitedPath, path, StringComparison.Ordinal))
+            {
+                App.Current.Settings.Data.LastVisitedPath = path;
+                _ = App.Current.Settings.SaveAsync();
+            }
+        }
+
         if (args.IsSuccess && !ViewModel.IsFrontendLoaded)
         {
             StartLoadingFallback();
@@ -323,7 +363,7 @@ public sealed partial class DashboardPage : Page
         catch { }
     }
 
-    private void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
+    private async void OnNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs args)
     {
         args.Handled = true;
         if (ViewModel.IsTrustedHaOrigin(args.Uri))
@@ -335,6 +375,21 @@ public sealed partial class DashboardPage : Page
         if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var externalUri) &&
             externalUri.Scheme is "http" or "https")
         {
+            if (App.Current.Settings.Data.ConfirmExternalLinks && this.XamlRoot != null)
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "Open external link?",
+                    Content = $"Open this URL in your default browser?\n\n{externalUri}",
+                    PrimaryButtonText = "Open",
+                    CloseButtonText = "Cancel",
+                    DefaultButton = ContentDialogButton.Primary,
+                    XamlRoot = this.XamlRoot,
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+                    return;
+            }
+
             _ = Windows.System.Launcher.LaunchUriAsync(externalUri);
         }
     }
@@ -417,6 +472,22 @@ public sealed partial class DashboardPage : Page
 
                 case ExternalBusReloadAndClearCacheMessage:
                     await ClearCacheAndReloadAsync();
+                    break;
+
+                case ExternalBusKioskModeSetMessage kioskSet:
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (App.Current.MainWindow is MainWindow mw)
+                            mw.SetFullscreen(kioskSet.Enabled);
+                    });
+                    break;
+
+                case ExternalBusKioskModeToggleMessage:
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (App.Current.MainWindow is MainWindow mw)
+                            mw.ToggleFullscreen();
+                    });
                     break;
 
                 case ExternalBusCommandResultMessage cmdResult:

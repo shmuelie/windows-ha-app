@@ -24,6 +24,10 @@ public sealed record ExternalBusThemeUpdateMessage : ExternalBusIncomingMessage;
 
 public sealed record ExternalBusReloadAndClearCacheMessage : ExternalBusIncomingMessage;
 
+public sealed record ExternalBusKioskModeSetMessage(bool Enabled) : ExternalBusIncomingMessage;
+
+public sealed record ExternalBusKioskModeToggleMessage : ExternalBusIncomingMessage;
+
 public sealed record ExternalBusCommandResultMessage(
     long Id,
     bool Success,
@@ -172,6 +176,27 @@ public static class ExternalBusProtocol
 
             case "frontend/reload_and_clear_cache":
                 message = new ExternalBusReloadAndClearCacheMessage();
+                return true;
+
+            case "kiosk_mode/set":
+            {
+                bool enabled = false;
+                if (element.TryGetProperty("payload", out var kPayload) && kPayload.ValueKind == JsonValueKind.Object &&
+                    kPayload.TryGetProperty("enabled", out var kEnabled))
+                {
+                    enabled = kEnabled.ValueKind == JsonValueKind.True;
+                }
+                else if (element.TryGetProperty("enabled", out var rootEnabled))
+                {
+                    enabled = rootEnabled.ValueKind == JsonValueKind.True;
+                }
+
+                message = new ExternalBusKioskModeSetMessage(enabled);
+                return true;
+            }
+
+            case "kiosk_mode/toggle":
+                message = new ExternalBusKioskModeToggleMessage();
                 return true;
 
             case "result":
@@ -332,6 +357,12 @@ public static class ExternalBusProtocol
                         window.chrome.webview.postMessage(JSON.stringify({
                             type: 'externalBus',
                             payload: { type: 'config_screen/show' }
+                        }));
+                    } else if (!e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey && e.key === 'F11') {
+                        e.preventDefault();
+                        window.chrome.webview.postMessage(JSON.stringify({
+                            type: 'externalBus',
+                            payload: { type: 'kiosk_mode/toggle' }
                         }));
                     }
                 }, true);

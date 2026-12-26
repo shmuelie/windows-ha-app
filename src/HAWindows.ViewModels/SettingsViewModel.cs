@@ -83,6 +83,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string AppTheme { get; set; }
 
+    [ObservableProperty]
+    public partial int PageZoomPercent { get; set; } = 100;
+
+    [ObservableProperty]
+    public partial bool LaunchInFullscreen { get; set; }
+
+    [ObservableProperty]
+    public partial bool KeepScreenOn { get; set; }
+
+    [ObservableProperty]
+    public partial bool RememberLastPage { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AutoRefreshOnResume { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ConfirmExternalLinks { get; set; }
+
     public SettingsViewModel(
         SettingsService settings,
         SensorManager sensorManager,
@@ -134,6 +152,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             NotificationsEnabled = data.NotificationsEnabled;
             RemoteCommandsEnabled = data.RemoteCommandsEnabled;
             AppTheme = NormalizeTheme(data.AppTheme);
+            PageZoomPercent = Math.Clamp(data.PageZoomPercent, 50, 200);
+            LaunchInFullscreen = data.LaunchInFullscreen;
+            KeepScreenOn = data.KeepScreenOn;
+            RememberLastPage = data.RememberLastPage;
+            AutoRefreshOnResume = data.AutoRefreshOnResume;
+            ConfirmExternalLinks = data.ConfirmExternalLinks;
             RefreshServerList();
         }
         finally
@@ -375,6 +399,57 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         RemoteCommandsEnabled = enabled;
         _settings.Data.RemoteCommandsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetPageZoomPercentAsync(double value)
+    {
+        if (_loading || double.IsNaN(value)) return;
+        var clamped = Math.Clamp((int)Math.Round(value), 50, 200);
+        PageZoomPercent = clamped;
+        _settings.Data.PageZoomPercent = clamped;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetLaunchInFullscreenAsync(bool enabled)
+    {
+        if (_loading) return;
+        LaunchInFullscreen = enabled;
+        _settings.Data.LaunchInFullscreen = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetKeepScreenOnAsync(bool enabled)
+    {
+        if (_loading) return;
+        KeepScreenOn = enabled;
+        _settings.Data.KeepScreenOn = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetRememberLastPageAsync(bool enabled)
+    {
+        if (_loading) return;
+        RememberLastPage = enabled;
+        _settings.Data.RememberLastPage = enabled;
+        if (!enabled)
+            _settings.Data.LastVisitedPath = null;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetAutoRefreshOnResumeAsync(bool enabled)
+    {
+        if (_loading) return;
+        AutoRefreshOnResume = enabled;
+        _settings.Data.AutoRefreshOnResume = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetConfirmExternalLinksAsync(bool enabled)
+    {
+        if (_loading) return;
+        ConfirmExternalLinks = enabled;
+        _settings.Data.ConfirmExternalLinks = enabled;
         await _settings.SaveAsync();
     }
 
