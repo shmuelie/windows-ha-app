@@ -1,0 +1,59 @@
+{
+  "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/manifest.json",
+  "type": "Shmuelie.HAWindows/Sensor",
+  "version": "1.0.0",
+  "description": "Manage enablement of an individual HA Windows device sensor.",
+  "tags": [
+    "windows",
+    "home-assistant",
+    "sensors",
+    "configuration"
+  ],
+  "get": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "sensor",
+      "get"
+    ],
+    "input": "stdin"
+  },
+  "test": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "sensor",
+      "test"
+    ],
+    "input": "stdin",
+    "return": "stateAndDiff"
+  },
+  "set": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "sensor",
+      "set"
+    ],
+    "input": "stdin",
+    "return": "stateAndDiff"
+  },
+  "export": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "sensor",
+      "export"
+    ]
+  },
+  "schema": {
+    "command": {
+      "executable": "hawindows.exe",
+      "args": [
+        "dsc",
+        "sensor",
+        "schema"
+      ]
+    }
+  }
+}

@@ -51,3 +51,4 @@ You can also invoke the app from any terminal via the `hawindows.exe` app execut
 - [Windows Device Sensors](sensors.md) — all 24 sensors and entity metadata
 - [Push Notifications](notifications.md) — actionable notifications, images, and remote commands
 - [Location Tracking](location.md) — GPS device tracker setup
+- [Declarative Configuration (DSC v3)](dsc.md) — configure preferences and sensors via `dsc.exe` and `.dsc.yaml`

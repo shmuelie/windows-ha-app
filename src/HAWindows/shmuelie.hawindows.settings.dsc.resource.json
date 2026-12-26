@@ -1,0 +1,59 @@
+{
+  "$schema": "https://aka.ms/dsc/schemas/v3/bundled/resource/manifest.json",
+  "type": "Shmuelie.HAWindows/Settings",
+  "version": "1.0.0",
+  "description": "Manage non-secret HA Windows application preferences.",
+  "tags": [
+    "windows",
+    "home-assistant",
+    "settings",
+    "configuration"
+  ],
+  "get": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "settings",
+      "get"
+    ],
+    "input": "stdin"
+  },
+  "test": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "settings",
+      "test"
+    ],
+    "input": "stdin",
+    "return": "stateAndDiff"
+  },
+  "set": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "settings",
+      "set"
+    ],
+    "input": "stdin",
+    "return": "stateAndDiff"
+  },
+  "export": {
+    "executable": "hawindows.exe",
+    "args": [
+      "dsc",
+      "settings",
+      "export"
+    ]
+  },
+  "schema": {
+    "command": {
+      "executable": "hawindows.exe",
+      "args": [
+        "dsc",
+        "settings",
+        "schema"
+      ]
+    }
+  }
+}

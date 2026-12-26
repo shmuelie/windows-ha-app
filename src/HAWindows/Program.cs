@@ -1,3 +1,4 @@
+using HAWindows.Dsc;
 using HAWindows.Helpers;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -10,6 +11,11 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (DscCliEntryPoint.IsDscInvocation(args))
+        {
+            return DscCliEntryPoint.Run(args);
+        }
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
 
         var mainInstance = AppInstance.FindOrRegisterForKey(LaunchArguments.SingleInstanceKey);

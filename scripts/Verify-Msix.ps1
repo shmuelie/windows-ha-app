@@ -122,10 +122,17 @@ try {
         }
     }
 
-    # 3. Verify loose Assets\trayicon.ico is present inside MSIX
+    # 3. Verify loose Assets\trayicon.ico and DSC v3 resource manifests are present inside MSIX
     $icoEntry = $zip.Entries | Where-Object { $_.FullName -ieq 'Assets/trayicon.ico' -or $_.FullName -ieq 'Assets\trayicon.ico' } | Select-Object -First 1
     if (-not $icoEntry) {
         $failures.Add('Assets/trayicon.ico missing from MSIX package.')
+    }
+
+    foreach ($dscManifest in @('shmuelie.hawindows.settings.dsc.resource.json', 'shmuelie.hawindows.sensor.dsc.resource.json')) {
+        $entry = $zip.Entries | Where-Object { $_.FullName -ieq $dscManifest } | Select-Object -First 1
+        if (-not $entry) {
+            $failures.Add("$dscManifest missing from MSIX package root.")
+        }
     }
 } finally {
     $zip.Dispose()
