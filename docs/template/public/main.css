@@ -15,3 +15,29 @@
 .share-page-btn[hidden] {
   display: none;
 }
+
+.store-badge-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.store-badge-wrap:not(.is-upgraded) ms-store-badge {
+  display: none;
+}
+
+.store-badge-wrap.is-upgraded .store-badge-fallback {
+  display: none;
+}
+
+ms-store-badge::part(img) {
+  max-height: 54px;
+}
+
+ms-store-badge:focus-visible {
+  outline: 2px solid var(--bs-focus-ring-color, currentColor);
+  outline-offset: 4px;
+  border-radius: 6px;
+}

@@ -7,6 +7,21 @@ description: Native WinUI 3 Home Assistant companion app for Windows with 24 dev
 
 A native [Home Assistant](https://www.home-assistant.io/) companion application for Windows, built with WinUI 3, .NET 11, Native AOT, and packaged as MSIX (`x64` and `arm64`).
 
+<div class="store-badge-wrap">
+  <ms-store-badge
+    productid="9N36V4TCWQ7S"
+    productname="Home Assistant App for Windows"
+    window-mode="direct"
+    theme="auto"
+    size="large"
+    language="en-us"
+    animation="on">
+  </ms-store-badge>
+  <a class="btn btn-primary store-badge-fallback" href="https://apps.microsoft.com/detail/9N36V4TCWQ7S" target="_blank" rel="noopener noreferrer">
+    Get Home Assistant App for Windows from Microsoft Store
+  </a>
+</div>
+
 ## Highlights
 
 - **Embedded Dashboard**: Full-bleed Home Assistant frontend in Microsoft Edge WebView2 with native OAuth2 authentication, `externalAppV2` / `externalBus` integration, Home Assistant theme sync, and **Settings → Companion app** launching a dedicated native settings window.
