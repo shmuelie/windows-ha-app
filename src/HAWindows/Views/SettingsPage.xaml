@@ -333,6 +333,96 @@
                     Click="SendLocationButton_Click" />
             </ctk:SettingsCard>
 
+            <!-- Dashboard & Display (#77) -->
+            <TextBlock
+                Text="Dashboard &amp; Display"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
+
+            <ctk:SettingsCard
+                Header="Page Zoom (%)"
+                Description="Adjust dashboard scaling (50% to 200%)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A3;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <NumberBox
+                    x:Name="PageZoomBox"
+                    AutomationProperties.AutomationId="PageZoomBox"
+                    AutomationProperties.Name="Page Zoom Percent"
+                    Minimum="50"
+                    Maximum="200"
+                    SmallChange="10"
+                    LargeChange="25"
+                    SpinButtonPlacementMode="Inline"
+                    ValueChanged="PageZoomBox_ValueChanged" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Launch in Fullscreen / Kiosk Mode"
+                Description="Open HA Windows directly in fullscreen mode (press F11 anytime to toggle)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE740;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="LaunchInFullscreenToggle"
+                    AutomationProperties.AutomationId="LaunchInFullscreenToggle"
+                    AutomationProperties.Name="Launch in Fullscreen"
+                    Toggled="LaunchInFullscreenToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Keep Screen On"
+                Description="Prevent Windows display sleep while HA Windows is open (ideal for wall-mounted dashboards)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE706;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="KeepScreenOnToggle"
+                    AutomationProperties.AutomationId="KeepScreenOnToggle"
+                    AutomationProperties.Name="Keep Screen On"
+                    Toggled="KeepScreenOnToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Remember Last Page"
+                Description="Reopen the last visited Home Assistant dashboard path on launch">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="RememberLastPageToggle"
+                    AutomationProperties.AutomationId="RememberLastPageToggle"
+                    AutomationProperties.Name="Remember Last Page"
+                    Toggled="RememberLastPageToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Auto-Refresh After Inactivity"
+                Description="Reload the dashboard when returning to HA Windows after extended inactivity or sleep">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72C;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="AutoRefreshOnResumeToggle"
+                    AutomationProperties.AutomationId="AutoRefreshOnResumeToggle"
+                    AutomationProperties.Name="Auto-Refresh After Inactivity"
+                    Toggled="AutoRefreshOnResumeToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Confirm Before Opening External Links"
+                Description="Ask before launching links outside Home Assistant in your default browser">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A7;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="ConfirmExternalLinksToggle"
+                    AutomationProperties.AutomationId="ConfirmExternalLinksToggle"
+                    AutomationProperties.Name="Confirm Before Opening External Links"
+                    Toggled="ConfirmExternalLinksToggle_Toggled" />
+            </ctk:SettingsCard>
+
             <!-- Notifications -->
             <TextBlock
                 x:Uid="Settings_NotificationsSection"

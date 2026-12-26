@@ -15,6 +15,7 @@
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F5" Invoked="ReloadAccelerator_Invoked" />
             <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="ReloadAccelerator_Invoked" />
+            <KeyboardAccelerator Key="F11" Invoked="FullscreenAccelerator_Invoked" />
         </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

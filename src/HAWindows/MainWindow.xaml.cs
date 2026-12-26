@@ -25,6 +25,8 @@ public sealed partial class MainWindow : Window
     private bool _isExiting;
     private int _reRegistering;
     private DashboardPage? _cachedDashboard;
+    private DateTimeOffset _lastDeactivatedUtc = DateTimeOffset.MinValue;
+    public bool IsFullscreen => _appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
     internal void RegisterDashboardPage(DashboardPage page) => _cachedDashboard = page;
 
@@ -76,6 +78,10 @@ public sealed partial class MainWindow : Window
 
         ApplyInitialWindowBounds(windowId);
         ApplyRequestedTheme(App.Current.Settings.Data.AppTheme);
+        ApplyKeepScreenOn(App.Current.Settings.Data.KeepScreenOn);
+        if (App.Current.Settings.Data.LaunchInFullscreen)
+            SetFullscreen(true);
+        this.Activated += MainWindow_Activated;
 
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
@@ -631,6 +637,66 @@ public sealed partial class MainWindow : Window
             args.Handled = true;
         }
     }
+
+    private void FullscreenAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        ToggleFullscreen();
+        args.Handled = true;
+    }
+
+    public void ToggleFullscreen() => SetFullscreen(!IsFullscreen);
+
+    public void SetFullscreen(bool enabled)
+    {
+        try
+        {
+            _appWindow.SetPresenter(enabled ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
+            AppTitleBar.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        }
+        catch { }
+    }
+
+    public void ApplyKeepScreenOn(bool enabled)
+    {
+        try
+        {
+            if (enabled)
+                SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+            else
+                SetThreadExecutionState(ES_CONTINUOUS);
+        }
+        catch { }
+    }
+
+    public void ApplyDashboardZoom(int percent)
+    {
+        DispatcherQueue.TryEnqueue(() => _cachedDashboard?.ApplyZoomPercent(percent));
+    }
+
+    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+        {
+            _lastDeactivatedUtc = DateTimeOffset.UtcNow;
+            return;
+        }
+
+        if (App.Current.Settings.Data.AutoRefreshOnResume &&
+            _lastDeactivatedUtc != DateTimeOffset.MinValue &&
+            DateTimeOffset.UtcNow - _lastDeactivatedUtc >= TimeSpan.FromMinutes(15))
+        {
+            _lastDeactivatedUtc = DateTimeOffset.MinValue;
+            _cachedDashboard?.ReloadDashboard();
+            App.Current.SensorManager.NotifyExternalEvent("WindowResume");
+        }
+    }
+
+    private const uint ES_CONTINUOUS = 0x80000000;
+    private const uint ES_DISPLAY_REQUIRED = 0x00000002;
+    private const uint ES_SYSTEM_REQUIRED = 0x00000001;
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint SetThreadExecutionState(uint esFlags);
 
     private bool _cleanedUp;
 

@@ -46,6 +46,12 @@ public sealed partial class SettingsPage : Page
             PreferEthernetToggle.IsOn = ViewModel.PreferLocalOnEthernet;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
             RemoteCommandsToggle.IsOn = ViewModel.RemoteCommandsEnabled;
+            PageZoomBox.Value = ViewModel.PageZoomPercent;
+            LaunchInFullscreenToggle.IsOn = ViewModel.LaunchInFullscreen;
+            KeepScreenOnToggle.IsOn = ViewModel.KeepScreenOn;
+            RememberLastPageToggle.IsOn = ViewModel.RememberLastPage;
+            AutoRefreshOnResumeToggle.IsOn = ViewModel.AutoRefreshOnResume;
+            ConfirmExternalLinksToggle.IsOn = ViewModel.ConfirmExternalLinks;
 
             ThemeComboBox.SelectedIndex = ViewModel.AppTheme switch
             {
@@ -152,6 +158,44 @@ public sealed partial class SettingsPage : Page
     private void OpenNotificationHistoryButton_Click(object sender, RoutedEventArgs e)
     {
         App.Current.SettingsWindow?.ShowNotificationHistory();
+    }
+
+    private async void PageZoomBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncingControls || double.IsNaN(args.NewValue)) return;
+        await ViewModel.SetPageZoomPercentAsync(args.NewValue);
+        App.Current.MainWindow?.ApplyDashboardZoom(ViewModel.PageZoomPercent);
+    }
+
+    private async void LaunchInFullscreenToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetLaunchInFullscreenAsync(LaunchInFullscreenToggle.IsOn);
+    }
+
+    private async void KeepScreenOnToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetKeepScreenOnAsync(KeepScreenOnToggle.IsOn);
+        App.Current.MainWindow?.ApplyKeepScreenOn(KeepScreenOnToggle.IsOn);
+    }
+
+    private async void RememberLastPageToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetRememberLastPageAsync(RememberLastPageToggle.IsOn);
+    }
+
+    private async void AutoRefreshOnResumeToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetAutoRefreshOnResumeAsync(AutoRefreshOnResumeToggle.IsOn);
+    }
+
+    private async void ConfirmExternalLinksToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetConfirmExternalLinksAsync(ConfirmExternalLinksToggle.IsOn);
     }
 
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)

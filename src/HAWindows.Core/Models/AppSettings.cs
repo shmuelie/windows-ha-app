@@ -67,6 +67,15 @@ public sealed class AppSettings
     public bool RemoteCommandsEnabled { get; set; } = true;
     public string AppTheme { get; set; } = "System";
 
+    // Dashboard & Display settings (#77)
+    public int PageZoomPercent { get; set; } = 100;
+    public bool LaunchInFullscreen { get; set; }
+    public bool KeepScreenOn { get; set; }
+    public bool RememberLastPage { get; set; } = true;
+    public string? LastVisitedPath { get; set; }
+    public bool AutoRefreshOnResume { get; set; } = true;
+    public bool ConfirmExternalLinks { get; set; }
+
     // Persisted window bounds (screen pixels)
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
