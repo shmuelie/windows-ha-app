@@ -8,14 +8,14 @@ description: Build HA Windows with Visual Studio 2026 and MSBuild, run the HAWin
 ## Prerequisites
 
 - Windows 10 (`19041+`) or Windows 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - **Visual Studio 2026** (MSBuild `18.x`) with:
   - **.NET desktop development**
   - **Windows application development** (required for WinUI 3 / MSIX PRI generation)
   - **Desktop development with C++** (required for Release Native AOT builds)
 
 > [!IMPORTANT]
-> Visual Studio 2022 (MSBuild `17.x`) cannot load .NET 10 SDK projects, and `dotnet msbuild` cannot execute DesktopBridge / single-project MSIX packaging targets. Use Visual Studio 2026 MSBuild for MSIX builds.
+> Visual Studio 2022 (MSBuild `17.x`) cannot load .NET 11 SDK projects, and `dotnet msbuild` cannot execute DesktopBridge / single-project MSIX packaging targets. Use Visual Studio 2026 MSBuild for MSIX builds.
 
 ## Building the App
 

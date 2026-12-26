@@ -5,8 +5,8 @@ Thank you for your interest in contributing to HA Windows!
 ## Prerequisites
 
 - Windows 10 (19041+) or Windows 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-- **Visual Studio 2026** (MSBuild 18.x) with the **.NET desktop development** and **Windows application development** workloads (required for WinUI 3 / MSIX PRI packaging; VS 2022 cannot load .NET 10 projects)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- **Visual Studio 2026** (MSBuild 18.x) with the **.NET desktop development** and **Windows application development** workloads (required for WinUI 3 / MSIX PRI packaging; VS 2022 cannot load .NET 11 projects)
 - Desktop development with C++ workload (required for Release Native AOT builds)
 
 ## Getting Started

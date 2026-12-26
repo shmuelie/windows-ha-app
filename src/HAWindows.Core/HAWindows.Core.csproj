@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows10.0.26100</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.26100</TargetFramework>
     <WindowsSdkPackageVersion>10.0.26100.84</WindowsSdkPackageVersion>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>HAWindows</RootNamespace>
@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="10.0.3" />
+    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

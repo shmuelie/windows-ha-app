@@ -19,7 +19,7 @@ and platform components.
    License: MIT License
    Copyright (c) Microsoft Corporation
 
-4. System.Diagnostics.PerformanceCounter (10.0.3) & .NET Runtime
+4. System.Diagnostics.PerformanceCounter (11.0.1) & .NET Runtime
    https://github.com/dotnet/runtime
    License: MIT License
    Copyright (c) .NET Foundation and Contributors
