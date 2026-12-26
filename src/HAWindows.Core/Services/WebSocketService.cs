@@ -22,6 +22,8 @@ public sealed partial class WebSocketService : IDisposable
     private bool _authenticated;
     private INotificationHandler? _notificationService;
     private bool _notificationSubscribed;
+    private Uri? _activeWsUri;
+    private bool _networkMonitorSubscribed;
 
     public event Action<JsonElement>? NotificationReceived;
     public event Action<bool>? ConnectionStateChanged;
@@ -76,12 +78,15 @@ public sealed partial class WebSocketService : IDisposable
                 return;
             }
 
-            var wsUri = BuildWebSocketUri(_settings.Data.ServerUrl);
+            var resolvedBaseUrl = ServerUrlResolver.ResolveBaseUrl(_settings.Data);
+            var wsUri = BuildWebSocketUri(resolvedBaseUrl);
             if (wsUri == null) return;
 
+            EnsureNetworkMonitorSubscribed();
             await DisconnectUnlockedAsync(intentional: false);
 
             _intentionalDisconnect = false;
+            _activeWsUri = wsUri;
             var generation = Interlocked.Increment(ref _connectionGeneration);
             var cts = new CancellationTokenSource();
             var ws = new ClientWebSocket();
@@ -368,8 +373,35 @@ public sealed partial class WebSocketService : IDisposable
         cts?.Dispose();
     }
 
+    private void EnsureNetworkMonitorSubscribed()
+    {
+        if (_networkMonitorSubscribed) return;
+        try
+        {
+            Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged;
+            _networkMonitorSubscribed = true;
+        }
+        catch { }
+    }
+
+    private void OnNetworkStatusChanged(object? sender)
+    {
+        if (_intentionalDisconnect || !_settings.IsAuthenticated) return;
+        var expectedUri = BuildWebSocketUri(ServerUrlResolver.ResolveBaseUrl(_settings.Data));
+        if (expectedUri != null && !Uri.Equals(expectedUri, _activeWsUri))
+        {
+            _logger.Info("WebSocket", $"Network changed; switching WebSocket endpoint to {expectedUri.GetLeftPart(UriPartial.Authority)}/api/websocket");
+            _ = ConnectAsync();
+        }
+    }
+
     public void Dispose()
     {
+        if (_networkMonitorSubscribed)
+        {
+            try { Windows.Networking.Connectivity.NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
+            _networkMonitorSubscribed = false;
+        }
         _intentionalDisconnect = true;
         Interlocked.Increment(ref _connectionGeneration);
         Interlocked.Exchange(ref _cts, null)?.Cancel();

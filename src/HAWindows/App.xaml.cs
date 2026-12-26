@@ -123,7 +123,8 @@ public partial class App : Application
         services.AddTransient<SetupViewModel>(sp => new SetupViewModel(
             sp.GetRequiredService<TokenService>(),
             sp.GetRequiredService<RegistrationService>(),
-            sp.GetRequiredService<INavigationService>()));
+            sp.GetRequiredService<INavigationService>(),
+            settings: sp.GetRequiredService<SettingsService>()));
         services.AddTransient<DashboardViewModel>(sp => new DashboardViewModel(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<TokenService>(),

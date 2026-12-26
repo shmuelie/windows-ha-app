@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
+    xmlns:vm="using:HAWindows.ViewModels"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
@@ -85,6 +86,60 @@
                     </ctk:SettingsCard>
                     <ctk:SettingsCard Header="Webhook ID">
                         <TextBlock x:Name="WebhookIdText" Text="Not registered" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </ctk:SettingsCard>
+                </ctk:SettingsExpander.Items>
+            </ctk:SettingsExpander>
+
+            <ctk:SettingsExpander
+                x:Uid="Settings_ServersCard"
+                Header="Configured Servers"
+                Description="Add, switch between, or remove Home Assistant servers"
+                IsExpanded="True">
+                <ctk:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE968;" />
+                </ctk:SettingsExpander.HeaderIcon>
+                <Button
+                    x:Name="AddServerButton"
+                    x:Uid="Settings_AddServerButton"
+                    AutomationProperties.AutomationId="AddServerButton"
+                    Content="Add Server"
+                    Click="AddServerButton_Click" />
+                <ctk:SettingsExpander.Items>
+                    <ctk:SettingsCard HorizontalContentAlignment="Stretch" ContentAlignment="Vertical">
+                        <ListView
+                            x:Name="ServersListView"
+                            AutomationProperties.AutomationId="ConfiguredServersListView"
+                            AutomationProperties.Name="Configured Home Assistant servers"
+                            ItemsSource="{x:Bind ViewModel.Servers}"
+                            SelectionMode="None">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ServerListItemViewModel">
+                                    <Grid Padding="0,6" ColumnDefinitions="*,Auto,Auto">
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="{x:Bind Url}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{x:Bind StatusLabel}"
+                                            VerticalAlignment="Center"
+                                            Margin="8,0"
+                                            Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button
+                                                Content="Switch"
+                                                IsEnabled="{x:Bind CanSwitch}"
+                                                Tag="{x:Bind Id}"
+                                                Click="SwitchServerButton_Click" />
+                                            <Button
+                                                Content="Remove"
+                                                Tag="{x:Bind Id}"
+                                                Click="RemoveServerButton_Click" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
                     </ctk:SettingsCard>
                 </ctk:SettingsExpander.Items>
             </ctk:SettingsExpander>
@@ -234,8 +289,8 @@
 
             <ctk:SettingsCard
                 x:Uid="Settings_HomeWifiCard"
-                Header="Home Wi-Fi SSID"
-                Description="Use local server URL on this network and remote UI URL elsewhere">
+                Header="Home Wi-Fi SSIDs"
+                Description="Comma-separated home Wi-Fi SSIDs that use the local server URL instead of remote UI URL">
                 <ctk:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE701;" />
                 </ctk:SettingsCard.HeaderIcon>
@@ -243,10 +298,24 @@
                     x:Name="HomeWifiBox"
                     x:Uid="Settings_HomeWifiBox"
                     AutomationProperties.AutomationId="HomeWifiBox"
-                    AutomationProperties.Name="Home Wi-Fi SSID"
-                    PlaceholderText="MyHomeWiFi"
+                    AutomationProperties.Name="Home Wi-Fi SSIDs"
+                    PlaceholderText="MyHomeWiFi, MyHomeWiFi-5G"
                     MinWidth="140"
                     LostFocus="HomeWifiBox_LostFocus" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                x:Uid="Settings_PreferEthernetCard"
+                Header="Prefer Local URL on Ethernet"
+                Description="Use the local server URL automatically when connected via wired Ethernet">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE839;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="PreferEthernetToggle"
+                    AutomationProperties.AutomationId="PreferEthernetToggle"
+                    AutomationProperties.Name="Prefer Local URL on Ethernet"
+                    Toggled="PreferEthernetToggle_Toggled" />
             </ctk:SettingsCard>
 
             <ctk:SettingsCard

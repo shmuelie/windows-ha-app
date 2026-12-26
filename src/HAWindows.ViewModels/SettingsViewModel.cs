@@ -1,8 +1,19 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HAWindows.Services;
 
 namespace HAWindows.ViewModels;
+
+public sealed record ServerListItemViewModel(
+    string Id,
+    string Name,
+    string Url,
+    bool IsActive)
+{
+    public string StatusLabel => IsActive ? "Active" : "";
+    public bool CanSwitch => !IsActive;
+}
 
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -54,6 +65,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool LocationTrackingEnabled { get; set; }
+
+    public ObservableCollection<ServerListItemViewModel> Servers { get; } = new();
+
+    [ObservableProperty]
+    public partial bool PreferLocalOnEthernet { get; set; }
 
     [ObservableProperty]
     public partial string HomeWifiSsid { get; set; }
@@ -109,9 +125,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             StartMinimized = data.StartMinimized;
             SensorUpdateIntervalSeconds = data.SensorUpdateIntervalSeconds;
             LocationTrackingEnabled = data.LocationTrackingEnabled;
-            HomeWifiSsid = data.HomeWifiSsid ?? string.Empty;
+            var ssids = ServerUrlResolver.ParseSsids(data.HomeWifiSsid, data.HomeWifiSsids);
+            HomeWifiSsid = ssids.Count > 0 ? string.Join(", ", ssids) : string.Empty;
+            PreferLocalOnEthernet = data.PreferLocalOnEthernet;
             NotificationsEnabled = data.NotificationsEnabled;
             AppTheme = NormalizeTheme(data.AppTheme);
+            RefreshServerList();
         }
         finally
         {
@@ -119,6 +138,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         await LoadStartupTaskStateAsync();
+    }
+
+    public void RefreshServerList()
+    {
+        Servers.Clear();
+        foreach (var server in _settings.Data.Servers)
+        {
+            Servers.Add(new ServerListItemViewModel(
+                Id: server.Id,
+                Name: server.Name,
+                Url: server.ServerUrl ?? server.RemoteUiUrl ?? "Not configured",
+                IsActive: string.Equals(server.Id, _settings.Data.ActiveServerId, StringComparison.Ordinal)));
+        }
     }
 
     public static string MaskSecret(string? value)
@@ -273,14 +305,57 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task SaveHomeWifiSsidAsync(string? rawSsid)
     {
         if (_loading) return;
-        var ssid = string.IsNullOrWhiteSpace(rawSsid) ? null : rawSsid.Trim();
-        HomeWifiSsid = ssid ?? string.Empty;
-        if (string.Equals(_settings.Data.HomeWifiSsid, ssid, StringComparison.Ordinal))
-            return;
+        var parsed = ServerUrlResolver.ParseSsids(rawSsid).ToList();
+        var formatted = parsed.Count > 0 ? string.Join(", ", parsed) : null;
+        HomeWifiSsid = formatted ?? string.Empty;
 
-        _settings.Data.HomeWifiSsid = ssid;
+        _settings.Data.HomeWifiSsid = formatted;
+        _settings.Data.HomeWifiSsids = parsed;
         _webhook.Reset();
         await _settings.SaveAsync();
+    }
+
+    public async Task SetPreferLocalOnEthernetAsync(bool enabled)
+    {
+        if (_loading) return;
+        PreferLocalOnEthernet = enabled;
+        _settings.Data.PreferLocalOnEthernet = enabled;
+        _webhook.Reset();
+        await _settings.SaveAsync();
+    }
+
+    [RelayCommand]
+    private void AddServer()
+    {
+        _navigation.NavigateToAddServer();
+    }
+
+    public async Task SwitchServerAsync(string serverId)
+    {
+        if (string.IsNullOrEmpty(serverId) ||
+            string.Equals(serverId, _settings.Data.ActiveServerId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await _navigation.SwitchServerAsync(serverId);
+        await InitializeAsync();
+    }
+
+    public async Task RemoveServerAsync(string serverId)
+    {
+        var server = _settings.Data.Servers.FirstOrDefault(s => s.Id == serverId);
+        if (server == null) return;
+
+        var confirmed = await _dialogs.ConfirmAsync(
+            "Remove Server?",
+            $"Remove '{server.Name}' ({server.ServerUrl}) from HA Windows?",
+            "Remove",
+            "Cancel");
+        if (!confirmed) return;
+
+        await _navigation.RemoveServerAsync(serverId);
+        await InitializeAsync();
     }
 
     public async Task SetNotificationsEnabledAsync(bool enabled)

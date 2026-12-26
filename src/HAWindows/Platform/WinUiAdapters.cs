@@ -123,10 +123,17 @@ internal sealed class MsixStartupTaskService : IStartupTaskService
 internal sealed class MainWindowNavigationService : INavigationService
 {
     public void NavigateToSetup() => App.Current.MainWindow?.NavigateToSetup();
+    public void NavigateToAddServer() => App.Current.MainWindow?.NavigateToAddServer();
     public void NavigateToDashboard() => App.Current.MainWindow?.NavigateToDashboard();
     public void NavigateToSensors() => App.Current.MainWindow?.NavigateToSensors();
     public void NavigateToSettings() => App.Current.MainWindow?.NavigateToSettings();
     public void NavigateToTroubleshooting() => App.Current.ShowSettingsWindow(openTroubleshooting: true);
+
+    public Task SwitchServerAsync(string serverId) =>
+        App.Current.MainWindow is { } window ? window.SwitchServerAsync(serverId) : Task.CompletedTask;
+
+    public Task RemoveServerAsync(string serverId) =>
+        App.Current.MainWindow is { } window ? window.RemoveServerAsync(serverId) : Task.CompletedTask;
 
     public Task DisconnectAsync() =>
         App.Current.MainWindow is { } window ? window.DisconnectAsync() : Task.CompletedTask;

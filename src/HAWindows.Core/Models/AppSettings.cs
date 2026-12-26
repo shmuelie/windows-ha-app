@@ -3,10 +3,50 @@ using System.Text.Json.Serialization;
 namespace HAWindows.Models;
 
 /// <summary>
+/// Persisted profile for a single Home Assistant server connection.
+/// </summary>
+public sealed class ServerProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Home Assistant";
+    public string? ServerUrl { get; set; }
+    public string? RemoteUiUrl { get; set; }
+    public string? CloudhookUrl { get; set; }
+    public string? AccessToken { get; set; }
+    public string? RefreshToken { get; set; }
+    public string? WebhookId { get; set; }
+    public string? WebhookSecret { get; set; }
+    public string? DeviceId { get; set; }
+    public string? DeviceName { get; set; }
+    public List<string> HomeWifiSsids { get; set; } = new();
+    public bool PreferLocalOnEthernet { get; set; } = true;
+
+    public ServerProfile Clone() => new()
+    {
+        Id = Id,
+        Name = Name,
+        ServerUrl = ServerUrl,
+        RemoteUiUrl = RemoteUiUrl,
+        CloudhookUrl = CloudhookUrl,
+        AccessToken = AccessToken,
+        RefreshToken = RefreshToken,
+        WebhookId = WebhookId,
+        WebhookSecret = WebhookSecret,
+        DeviceId = DeviceId,
+        DeviceName = DeviceName,
+        HomeWifiSsids = [.. HomeWifiSsids],
+        PreferLocalOnEthernet = PreferLocalOnEthernet,
+    };
+}
+
+/// <summary>
 /// Persistent application settings stored locally.
 /// </summary>
 public sealed class AppSettings
 {
+    public string? ActiveServerId { get; set; }
+    public List<ServerProfile> Servers { get; set; } = new();
+
     public string? ServerUrl { get; set; }
     public string? AccessToken { get; set; }
     public string? RefreshToken { get; set; }
@@ -62,6 +102,8 @@ public sealed class AppSettings
         ["system_theme"] = true,
     };
 
-    // Home WiFi SSID for local/remote URL switching
+    // Home WiFi SSIDs (legacy single SSID kept for backwards compatibility and DSC v3)
     public string? HomeWifiSsid { get; set; }
+    public List<string> HomeWifiSsids { get; set; } = new();
+    public bool PreferLocalOnEthernet { get; set; } = true;
 }

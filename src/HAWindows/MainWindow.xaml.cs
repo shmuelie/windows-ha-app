@@ -394,6 +394,80 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public void NavigateToAddServer()
+    {
+        App.Current.CloseSettingsWindow();
+        BringToFront();
+        ContentFrame.Navigate(typeof(SetupPage), parameter: "add-server");
+    }
+
+    public async Task SwitchServerAsync(string serverId)
+    {
+        var switched = await App.Current.Settings.SwitchActiveServerAsync(serverId);
+        if (!switched) return;
+
+        App.Current.RegisterCurrentSecretsForRedaction();
+        await _serviceStartLock.WaitAsync();
+        try
+        {
+            App.Current.SensorManager.Reset();
+            App.Current.Location.StopTracking();
+            App.Current.Webhook.Reset();
+            await App.Current.WebSocket.DisconnectAsync();
+        }
+        finally
+        {
+            _serviceStartLock.Release();
+        }
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ClearDashboardCache();
+            NavigateToDashboard();
+        });
+    }
+
+    public async Task RemoveServerAsync(string serverId)
+    {
+        var wasActive = string.Equals(App.Current.Settings.Data.ActiveServerId, serverId, StringComparison.Ordinal);
+        if (!await App.Current.Settings.RemoveServerAsync(serverId))
+            return;
+
+        if (!wasActive)
+            return;
+
+        await _serviceStartLock.WaitAsync();
+        try
+        {
+            App.Current.SensorManager.Reset();
+            App.Current.Location.StopTracking();
+            App.Current.Webhook.Reset();
+            await App.Current.WebSocket.DisconnectAsync();
+        }
+        finally
+        {
+            _serviceStartLock.Release();
+        }
+
+        if (App.Current.Settings.IsAuthenticated)
+        {
+            App.Current.RegisterCurrentSecretsForRedaction();
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ClearDashboardCache();
+                NavigateToDashboard();
+            });
+        }
+        else
+        {
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                BringToFront();
+                NavigateToSetup();
+            });
+        }
+    }
+
     private void ShowDashboard()
     {
         if (!App.Current.Settings.IsAuthenticated) return;

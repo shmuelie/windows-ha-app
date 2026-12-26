@@ -35,57 +35,16 @@ public sealed class WebhookService
         LastError = null;
     }
 
-    internal List<string> GetWebhookUrls()
-    {
-        var urls = new List<string>();
-        var webhookId = _settings.Data.WebhookId;
-
-        if (!string.IsNullOrEmpty(webhookId))
-        {
-            var localUrl = !string.IsNullOrEmpty(_settings.Data.ServerUrl)
-                ? $"{_settings.Data.ServerUrl.TrimEnd('/')}/api/webhook/{webhookId}"
-                : null;
-            var cloudUrl = !string.IsNullOrEmpty(_settings.Data.CloudhookUrl)
-                ? _settings.Data.CloudhookUrl
-                : null;
-            var remoteUrl = !string.IsNullOrEmpty(_settings.Data.RemoteUiUrl)
-                ? $"{_settings.Data.RemoteUiUrl.TrimEnd('/')}/api/webhook/{webhookId}"
-                : null;
-
-            if (IsOnHomeWifi(_settings.Data.HomeWifiSsid))
-            {
-                if (localUrl != null) urls.Add(localUrl);
-                if (cloudUrl != null) urls.Add(cloudUrl);
-                if (remoteUrl != null) urls.Add(remoteUrl);
-            }
-            else
-            {
-                if (cloudUrl != null) urls.Add(cloudUrl);
-                if (remoteUrl != null) urls.Add(remoteUrl);
-                if (localUrl != null) urls.Add(localUrl);
-            }
-        }
-
-        return urls;
-    }
+    internal List<string> GetWebhookUrls() =>
+        ServerUrlResolver.GetOrderedWebhookUrls(_settings.Data);
 
     internal static bool IsOnHomeWifi(string? homeWifiSsid)
     {
         if (string.IsNullOrWhiteSpace(homeWifiSsid))
             return false;
 
-        try
-        {
-            var profile = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
-            if (profile?.IsWlanConnectionProfile == true)
-            {
-                var currentSsid = profile.WlanConnectionProfileDetails?.GetConnectedSsid();
-                return string.Equals(currentSsid, homeWifiSsid.Trim(), StringComparison.OrdinalIgnoreCase);
-            }
-        }
-        catch { }
-
-        return false;
+        var temp = new AppSettings { HomeWifiSsid = homeWifiSsid, PreferLocalOnEthernet = false };
+        return ServerUrlResolver.IsOnHomeNetwork(temp);
     }
 
     public async Task<string?> SendAsync(string type, object? data = null)

@@ -10,7 +10,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     private readonly SettingsService _settings;
     private readonly TokenService _tokenService;
     private readonly IAppInfoProvider _appInfo;
-    private readonly Func<string, bool> _isOnHomeWifi;
+    private readonly Func<string, bool>? _customIsOnHomeWifi;
 
     [GeneratedRegex(@"^[A-Za-z_$][A-Za-z0-9_$]*$")]
     private static partial Regex ValidJsIdentifierRegex();
@@ -44,7 +44,7 @@ public sealed partial class DashboardViewModel : ObservableObject
     {
         _settings = settings;
         _tokenService = tokenService;
-        _isOnHomeWifi = isOnHomeWifi ?? WebhookService.IsOnHomeWifi;
+        _customIsOnHomeWifi = isOnHomeWifi;
         _appInfo = appInfo ?? AssemblyAppInfoProvider.Default;
 
         ConnectionStatus = "Connecting...";
@@ -64,14 +64,19 @@ public sealed partial class DashboardViewModel : ObservableObject
     public string? ResolveDashboardBaseUrl()
     {
         var data = _settings.Data;
-        if (!string.IsNullOrWhiteSpace(data.HomeWifiSsid) &&
-            !_isOnHomeWifi(data.HomeWifiSsid) &&
-            !string.IsNullOrEmpty(data.RemoteUiUrl))
+        if (_customIsOnHomeWifi != null)
         {
-            return data.RemoteUiUrl;
+            var configuredSsids = ServerUrlResolver.ParseSsids(data.HomeWifiSsid, data.HomeWifiSsids);
+            if (configuredSsids.Count > 0 &&
+                !configuredSsids.Any(ssid => _customIsOnHomeWifi(ssid)) &&
+                !string.IsNullOrEmpty(data.RemoteUiUrl))
+            {
+                return data.RemoteUiUrl;
+            }
+            return data.ServerUrl;
         }
 
-        return data.ServerUrl;
+        return ServerUrlResolver.ResolveBaseUrl(data);
     }
 
     public static string BuildDashboardUrl(string serverUrl)

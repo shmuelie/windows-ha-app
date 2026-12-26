@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Security.Cryptography;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -19,8 +20,22 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly TokenService _tokenService;
     private readonly RegistrationService _registration;
     private readonly INavigationService _navigation;
+    private readonly SettingsService? _settings;
     private readonly Func<string, CancellationToken, Task<HttpResponseMessage>> _probeServerAsync;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<DiscoveredHomeAssistantServer>>> _discoverServersAsync;
     private string? _oauthState;
+    private string? _selectedServerName;
+
+    public ObservableCollection<DiscoveredHomeAssistantServer> DiscoveredServers { get; } = new();
+
+    [ObservableProperty]
+    public partial bool IsDiscovering { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasDiscoveredServers { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsAddingAdditionalServer { get; set; }
 
     [ObservableProperty]
     public partial string ServerUrl { get; set; }
@@ -47,17 +62,54 @@ public sealed partial class SetupViewModel : ObservableObject
         TokenService tokenService,
         RegistrationService registration,
         INavigationService navigation,
-        Func<string, CancellationToken, Task<HttpResponseMessage>>? probeServerAsync = null)
+        Func<string, CancellationToken, Task<HttpResponseMessage>>? probeServerAsync = null,
+        Func<CancellationToken, Task<IReadOnlyList<DiscoveredHomeAssistantServer>>>? discoverServersAsync = null,
+        SettingsService? settings = null)
     {
         _tokenService = tokenService;
         _registration = registration;
         _navigation = navigation;
+        _settings = settings;
         _probeServerAsync = probeServerAsync ?? DefaultProbeServerAsync;
+        _discoverServersAsync = discoverServersAsync ?? DefaultDiscoverServersAsync;
 
         ServerUrl = string.Empty;
         ErrorMessage = string.Empty;
         ProgressMessage = "Connecting...";
         CurrentStep = SetupStep.ServerEntry;
+    }
+
+    private static Task<IReadOnlyList<DiscoveredHomeAssistantServer>> DefaultDiscoverServersAsync(CancellationToken ct) =>
+        new MdnsDiscoveryService().DiscoverAsync(TimeSpan.FromSeconds(3), ct);
+
+    public async Task DiscoverLocalServersAsync(CancellationToken ct = default)
+    {
+        if (IsDiscovering) return;
+        IsDiscovering = true;
+        try
+        {
+            var found = await _discoverServersAsync(ct);
+            DiscoveredServers.Clear();
+            foreach (var server in found)
+            {
+                DiscoveredServers.Add(server);
+            }
+            HasDiscoveredServers = DiscoveredServers.Count > 0;
+        }
+        catch
+        {
+            HasDiscoveredServers = DiscoveredServers.Count > 0;
+        }
+        finally
+        {
+            IsDiscovering = false;
+        }
+    }
+
+    public void SelectDiscoveredServer(DiscoveredHomeAssistantServer server)
+    {
+        _selectedServerName = server.Name;
+        ServerUrl = server.Url;
     }
 
     private static async Task<HttpResponseMessage> DefaultProbeServerAsync(string configUrl, CancellationToken ct)
@@ -177,6 +229,18 @@ public sealed partial class SetupViewModel : ObservableObject
 
         try
         {
+            if (_settings != null && IsAddingAdditionalServer)
+            {
+                // Preserve current active server profile before replacing top-level credentials for the new server
+                _settings.SyncTopLevelToActiveServer();
+                _settings.Data.ActiveServerId = null;
+                _settings.Data.DeviceId = Guid.NewGuid().ToString("N");
+                _settings.Data.WebhookId = null;
+                _settings.Data.WebhookSecret = null;
+                _settings.Data.CloudhookUrl = null;
+                _settings.Data.RemoteUiUrl = null;
+            }
+
             var tokenResponse = await _tokenService.ExchangeCodeAsync(NormalizedServerUrl!, code);
             if (tokenResponse == null)
             {
@@ -190,6 +254,11 @@ public sealed partial class SetupViewModel : ObservableObject
             {
                 ShowError("Failed to register device with Home Assistant. Ensure mobile_app integration is loaded.");
                 return false;
+            }
+
+            if (_settings != null)
+            {
+                await _settings.SaveNewServerProfileAsync(_selectedServerName);
             }
 
             ProgressMessage = "Connected!";
