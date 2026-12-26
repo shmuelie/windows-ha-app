@@ -486,6 +486,81 @@
                     Click="TestNotificationButton_Click" />
             </ctk:SettingsCard>
 
+            <!-- Security & Privacy (#80) -->
+            <TextBlock
+                Text="Security &amp; Privacy"
+                Style="{StaticResource BodyStrongTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level2"
+                Margin="0,16,0,4" />
+
+            <ctk:SettingsCard
+                Header="Client TLS Certificate (mTLS)"
+                Description="Present a personal client certificate from Windows Current User certificate store to this server">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8D7;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ComboBox
+                    x:Name="ClientCertComboBox"
+                    AutomationProperties.AutomationId="ClientCertComboBox"
+                    AutomationProperties.Name="Client TLS Certificate"
+                    ItemsSource="{x:Bind ViewModel.AvailableClientCertificates}"
+                    DisplayMemberPath="DisplayName"
+                    MinWidth="180"
+                    MaxWidth="320"
+                    SelectionChanged="ClientCertComboBox_SelectionChanged" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Private / Self-Signed Certificates"
+                Description="HA Windows uses strict Windows OS trust. Install your private CA into Trusted Root Certification Authorities.">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="TlsGuidanceButton"
+                    Content="View Trust Guide"
+                    Click="TlsGuidanceButton_Click" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Windows Hello App Lock"
+                Description="{x:Bind ViewModel.WindowsHelloStatus, Mode=OneWay}">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72E;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="AppLockToggle"
+                    AutomationProperties.AutomationId="AppLockToggle"
+                    AutomationProperties.Name="Windows Hello App Lock"
+                    Toggled="AppLockToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="App Lock Auto-Lock Timeout"
+                Description="Require Windows Hello again after inactivity or when minimized to tray">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE823;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox
+                        x:Name="AppLockTimeoutCombo"
+                        AutomationProperties.AutomationId="AppLockTimeoutCombo"
+                        AutomationProperties.Name="App Lock Timeout"
+                        SelectionChanged="AppLockTimeoutCombo_SelectionChanged">
+                        <ComboBoxItem Content="Immediately on minimize" Tag="0" />
+                        <ComboBoxItem Content="After 1 minute" Tag="1" />
+                        <ComboBoxItem Content="After 5 minutes" Tag="5" />
+                        <ComboBoxItem Content="After 15 minutes" Tag="15" />
+                        <ComboBoxItem Content="After 30 minutes" Tag="30" />
+                    </ComboBox>
+                    <Button
+                        x:Name="LockNowButton"
+                        Content="Lock Now"
+                        IsEnabled="{x:Bind ViewModel.AppLockEnabled, Mode=OneWay}"
+                        Click="LockNowButton_Click" />
+                </StackPanel>
+            </ctk:SettingsCard>
+
             <!-- Diagnostics -->
             <TextBlock
                 x:Uid="Settings_DiagnosticsSection"

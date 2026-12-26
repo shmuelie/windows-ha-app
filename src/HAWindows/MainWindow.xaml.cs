@@ -83,6 +83,9 @@ public sealed partial class MainWindow : Window
             SetFullscreen(true);
         this.Activated += MainWindow_Activated;
 
+        App.Current.AppLock.LockStateChanged += OnAppLockStateChanged;
+        ApplyAppLockOverlay(App.Current.AppLock.IsLocked);
+
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
         // Navigate to appropriate page
@@ -199,7 +202,7 @@ public sealed partial class MainWindow : Window
         catch { }
     }
 
-    private void ShowBackgroundError(string title, string message)
+    internal void ShowBackgroundError(string title, string message)
     {
         System.Diagnostics.Debug.WriteLine($"[{title}] {message}");
         DispatcherQueue.TryEnqueue(() =>
@@ -678,7 +681,17 @@ public sealed partial class MainWindow : Window
         if (args.WindowActivationState == WindowActivationState.Deactivated)
         {
             _lastDeactivatedUtc = DateTimeOffset.UtcNow;
+            App.Current.AppLock.NotifyUserActivity();
             return;
+        }
+
+        if (App.Current.AppLock.EvaluateInactivityLock() || App.Current.AppLock.IsLocked)
+        {
+            ApplyAppLockOverlay(true);
+        }
+        else
+        {
+            App.Current.AppLock.NotifyUserActivity();
         }
 
         if (App.Current.Settings.Data.AutoRefreshOnResume &&
@@ -688,6 +701,38 @@ public sealed partial class MainWindow : Window
             _lastDeactivatedUtc = DateTimeOffset.MinValue;
             _cachedDashboard?.ReloadDashboard();
             App.Current.SensorManager.NotifyExternalEvent("WindowResume");
+        }
+    }
+
+    private void OnAppLockStateChanged(bool locked)
+    {
+        DispatcherQueue.TryEnqueue(() => ApplyAppLockOverlay(locked));
+    }
+
+    private void ApplyAppLockOverlay(bool locked)
+    {
+        AppLockOverlay.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        ContentFrame.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+        if (locked)
+        {
+            AppLockStatusText.Text = "Verify your identity with Windows Hello to view Home Assistant.";
+        }
+    }
+
+    private async void UnlockAppButton_Click(object sender, RoutedEventArgs e)
+    {
+        UnlockAppButton.IsEnabled = false;
+        try
+        {
+            var unlocked = await App.Current.AppLock.UnlockAsync("Unlock HA Windows");
+            if (!unlocked)
+            {
+                AppLockStatusText.Text = "Verification was cancelled or failed. Try again.";
+            }
+        }
+        finally
+        {
+            UnlockAppButton.IsEnabled = true;
         }
     }
 
@@ -706,6 +751,7 @@ public sealed partial class MainWindow : Window
         {
             args.Cancel = true;
             _ = PersistWindowBoundsIfDirtyAsync();
+            App.Current.AppLock.OnWindowHiddenOrMinimized();
             _appWindow.Hide();
             return;
         }

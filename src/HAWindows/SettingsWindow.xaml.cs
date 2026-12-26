@@ -36,6 +36,8 @@ public sealed partial class SettingsWindow : Window
             _appWindow.SetIcon(iconPath);
 
         ApplyInitialBounds(windowId);
+        App.Current.AppLock.LockStateChanged += OnAppLockStateChanged;
+        ApplyAppLockOverlay(App.Current.AppLock.IsLocked);
         this.Closed += OnClosed;
     }
 
@@ -247,9 +249,34 @@ public sealed partial class SettingsWindow : Window
         args.Handled = true;
     }
 
+    private void OnAppLockStateChanged(bool locked)
+    {
+        DispatcherQueue.TryEnqueue(() => ApplyAppLockOverlay(locked));
+    }
+
+    private void ApplyAppLockOverlay(bool locked)
+    {
+        SettingsLockOverlay.Visibility = locked ? Visibility.Visible : Visibility.Collapsed;
+        SettingsFrame.Visibility = locked ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void UnlockSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        UnlockSettingsButton.IsEnabled = false;
+        try
+        {
+            await App.Current.AppLock.UnlockAsync("Unlock HA Windows Settings");
+        }
+        finally
+        {
+            UnlockSettingsButton.IsEnabled = true;
+        }
+    }
+
     private void OnClosed(object sender, WindowEventArgs args)
     {
         this.Closed -= OnClosed;
+        App.Current.AppLock.LockStateChanged -= OnAppLockStateChanged;
         App.Current.OnSettingsWindowClosed(this);
     }
 

@@ -203,6 +203,7 @@ public sealed class SettingsService
         active.DeviceName = Data.DeviceName;
         active.HomeWifiSsids = ssids;
         active.PreferLocalOnEthernet = Data.PreferLocalOnEthernet;
+        active.ClientCertificateThumbprint = Data.ClientCertificateThumbprint;
         Data.ActiveServerId = active.Id;
     }
 
@@ -220,6 +221,7 @@ public sealed class SettingsService
             Data.WebhookSecret = null;
             Data.HomeWifiSsid = null;
             Data.HomeWifiSsids = new List<string>();
+            Data.ClientCertificateThumbprint = null;
             return;
         }
 
@@ -236,6 +238,7 @@ public sealed class SettingsService
         Data.HomeWifiSsids = [.. server.HomeWifiSsids];
         Data.HomeWifiSsid = server.HomeWifiSsids.Count > 0 ? string.Join(", ", server.HomeWifiSsids) : null;
         Data.PreferLocalOnEthernet = server.PreferLocalOnEthernet;
+        Data.ClientCertificateThumbprint = server.ClientCertificateThumbprint;
     }
 
     public async Task<bool> SwitchActiveServerAsync(string serverId)
@@ -368,6 +371,9 @@ public sealed class SettingsService
                 LastVisitedPath = Data.LastVisitedPath,
                 AutoRefreshOnResume = Data.AutoRefreshOnResume,
                 ConfirmExternalLinks = Data.ConfirmExternalLinks,
+                ClientCertificateThumbprint = Data.ClientCertificateThumbprint,
+                AppLockEnabled = Data.AppLockEnabled,
+                AppLockTimeoutMinutes = Data.AppLockTimeoutMinutes,
                 WindowX = Data.WindowX,
                 WindowY = Data.WindowY,
                 WindowWidth = Data.WindowWidth,

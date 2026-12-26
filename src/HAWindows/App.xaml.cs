@@ -22,6 +22,7 @@ public partial class App : Application
     public SettingsService Settings { get; } = new();
     public NotificationHistoryService NotificationHistory { get; } = new();
     public AppLogger Logger => AppLogger.Shared;
+    public AppLockService AppLock { get; private set; } = null!;
     public TokenService TokenService { get; private set; } = null!;
     public HaApiService HaApi { get; private set; } = null!;
     public WebhookService Webhook { get; private set; } = null!;
@@ -101,6 +102,7 @@ public partial class App : Application
         services.AddSingleton(AppLogger.Shared);
         services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
         services.AddSingleton(Settings);
+        services.AddSingleton<AppLockService>(sp => new AppLockService(sp.GetRequiredService<SettingsService>()));
         services.AddSingleton(NotificationHistory);
         services.AddSingleton(Notifications);
         services.AddSingleton<INotificationHandler>(Notifications);
@@ -158,7 +160,8 @@ public partial class App : Application
             sp.GetRequiredService<IDialogService>(),
             sp.GetRequiredService<INavigationService>(),
             sp.GetRequiredService<IAppInfoProvider>(),
-            sp.GetRequiredService<IThemeService>()));
+            sp.GetRequiredService<IThemeService>(),
+            sp.GetRequiredService<AppLockService>()));
         services.AddTransient<TroubleshootingViewModel>(sp => new TroubleshootingViewModel(
             sp.GetRequiredService<AppLogger>(),
             sp.GetRequiredService<SettingsService>(),
@@ -179,6 +182,8 @@ public partial class App : Application
         SensorManager = Services.GetRequiredService<SensorManager>();
         WebSocket = Services.GetRequiredService<WebSocketService>();
         Location = Services.GetRequiredService<LocationService>();
+        AppLock = Services.GetRequiredService<AppLockService>();
+        AppLock.InitializeForStartup();
 
         var initialProtocolUri = TryExtractNavigationUri(activationArgs);
         if (initialProtocolUri == null &&

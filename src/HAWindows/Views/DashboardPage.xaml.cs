@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using HAWindows.Helpers;
+using HAWindows.Services;
 using HAWindows.ViewModels;
 
 namespace HAWindows.Views;
@@ -58,6 +59,8 @@ public sealed partial class DashboardPage : Page
             core.NavigationCompleted -= OnNavigationCompleted;
             core.NewWindowRequested -= OnNewWindowRequested;
             core.WebMessageReceived -= OnWebMessageReceived;
+            core.ClientCertificateRequested -= OnClientCertificateRequested;
+            core.ServerCertificateErrorDetected -= OnServerCertificateErrorDetected;
         }
         DashboardWebView.Close();
         _initialized = false;
@@ -98,6 +101,8 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
         DashboardWebView.CoreWebView2.NewWindowRequested += OnNewWindowRequested;
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+        DashboardWebView.CoreWebView2.ClientCertificateRequested += OnClientCertificateRequested;
+        DashboardWebView.CoreWebView2.ServerCertificateErrorDetected += OnServerCertificateErrorDetected;
 
         ApplyZoomPercent(App.Current.Settings.Data.PageZoomPercent);
 
@@ -499,6 +504,50 @@ public sealed partial class DashboardPage : Page
             }
         }
         catch { }
+    }
+
+    private void OnClientCertificateRequested(CoreWebView2 sender, CoreWebView2ClientCertificateRequestedEventArgs args)
+    {
+        var desiredThumb = ClientCertificateService.NormalizeThumbprint(
+            App.Current.Settings.Data.ClientCertificateThumbprint);
+        if (string.IsNullOrEmpty(desiredThumb))
+            return;
+
+        foreach (var cert in args.MutuallyTrustedCertificates)
+        {
+            var raw = cert.ToPemEncoding();
+            using var x509 = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(raw);
+            if (string.Equals(
+                ClientCertificateService.NormalizeThumbprint(x509.Thumbprint),
+                desiredThumb,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                args.SelectedCertificate = cert;
+                args.Handled = true;
+                App.Current.Logger.Info("TLS", $"Presented configured mTLS client certificate for {args.Host}.");
+                return;
+            }
+        }
+    }
+
+    private void OnServerCertificateErrorDetected(CoreWebView2 sender, CoreWebView2ServerCertificateErrorDetectedEventArgs args)
+    {
+        // Strict OS trust policy: never bypass untrusted server certificates.
+        args.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
+        var host = Uri.TryCreate(args.RequestUri, UriKind.Absolute, out var uri) ? uri.Host : args.RequestUri;
+        App.Current.Logger.Warning("TLS", $"Server certificate error ({args.ErrorStatus}) for {host}.");
+
+        if (ViewModel.IsTrustedHaOrigin(args.RequestUri))
+        {
+            var guidance = ClientCertificateService.BuildTrustedRootGuidance(host, args.ErrorStatus.ToString());
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (App.Current.MainWindow is MainWindow mw)
+                {
+                    mw.ShowBackgroundError("Untrusted TLS Certificate", guidance);
+                }
+            });
+        }
     }
 
     private void SyncStatusFromViewModel()

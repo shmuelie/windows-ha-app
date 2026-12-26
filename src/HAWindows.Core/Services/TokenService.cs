@@ -21,7 +21,10 @@ public sealed partial class TokenService : IDisposable
         _settings = settings;
         _httpClient = handler != null
             ? new HttpClient(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) }
-            : new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            : new HttpClient(ClientCertificateService.CreateHttpMessageHandler(settings), disposeHandler: true)
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
     }
 
     public async Task<string?> GetAccessTokenAsync(bool forceRefresh = false)
