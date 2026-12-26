@@ -503,6 +503,26 @@ public sealed partial class DashboardPage : Page
                     });
                     break;
 
+                case ExternalBusEntityAddToGetActionsMessage getActions:
+                {
+                    var actionsJson = ExternalBusProtocol.SerializeEntityAddToGetActionsResponse(getActions.Id);
+                    await DashboardWebView.CoreWebView2.ExecuteScriptAsync(
+                        ExternalBusProtocol.BuildExternalBusDispatchScript(actionsJson));
+                    break;
+                }
+
+                case ExternalBusEntityAddToMessage addTo:
+                {
+                    await App.Current.QuickControls.AddFromFrontendAsync(addTo.EntityId, addTo.AppPayload);
+                    if (addTo.Id > 0)
+                    {
+                        var ackJson = ExternalBusProtocol.SerializeSimpleResultResponse(addTo.Id, success: true);
+                        await DashboardWebView.CoreWebView2.ExecuteScriptAsync(
+                            ExternalBusProtocol.BuildExternalBusDispatchScript(ackJson));
+                    }
+                    break;
+                }
+
                 case ExternalBusCommandResultMessage cmdResult:
                     if (_pendingCommands.TryRemove(cmdResult.Id, out var tcs))
                     {

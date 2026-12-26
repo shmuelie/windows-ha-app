@@ -319,6 +319,11 @@ public sealed partial class SettingsPage : Page
         await ViewModel.SetAssistAutoPlayTtsAsync(AssistAutoPlayTtsToggle.IsOn);
     }
 
+    private void OpenQuickControlsButton_Click(object sender, RoutedEventArgs e)
+    {
+        App.Current.SettingsWindow?.ShowQuickControls();
+    }
+
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.SendTestNotificationCommand.Execute(null);

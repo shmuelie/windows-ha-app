@@ -89,6 +89,9 @@ public sealed class AppSettings
     public bool AssistAutoPlayTts { get; set; } = true;
     public string? AssistPreferredPipelineId { get; set; }
 
+    // Quick Entity Controls (#78)
+    public List<QuickActionItem> QuickActions { get; set; } = new();
+
     // Persisted window bounds (screen pixels)
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }

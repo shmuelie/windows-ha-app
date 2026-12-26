@@ -13,6 +13,7 @@ public static class LaunchArguments
     public const string SensorsUri = "hawindows://sensors";
     public const string SettingsUri = "hawindows://settings";
     public const string AssistUri = "hawindows://assist";
+    public const string ActionUriPrefix = "hawindows://action/";
 
     public static bool HasMinimizedFlag(IEnumerable<string>? args)
     {

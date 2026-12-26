@@ -92,6 +92,9 @@ public sealed partial class MainWindow : Window
         _hotkeyManager = new GlobalHotkeyManager(_hWnd, () => DispatcherQueue.TryEnqueue(() => OpenAssist()));
         RefreshAssistHotkey();
 
+        App.Current.QuickControls.ActionsChanged += OnQuickActionsChanged;
+        RebuildTrayQuickActions();
+
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
         // Navigate to appropriate page
@@ -552,6 +555,53 @@ public sealed partial class MainWindow : Window
         App.Current.ShowAssistWindow(pipelineId, startListening);
     }
 
+    private readonly List<MenuFlyoutItemBase> _dynamicTrayQuickItems = new();
+
+    private void OnQuickActionsChanged()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            RebuildTrayQuickActions();
+            _ = JumpListService.UpdateAsync(App.Current.Settings.IsAuthenticated, App.Current.QuickControls.GetActions());
+            _ = Widgets.WidgetComServer.PushActiveWidgetsUpdateAsync(App.Current.Settings, App.Current.QuickControls);
+        });
+    }
+
+    private void RebuildTrayQuickActions()
+    {
+        foreach (var existing in _dynamicTrayQuickItems)
+        {
+            TrayMenuFlyout.Items.Remove(existing);
+        }
+        _dynamicTrayQuickItems.Clear();
+
+        if (!App.Current.Settings.IsAuthenticated)
+            return;
+
+        var trayActions = App.Current.QuickControls.GetTrayActions();
+        if (trayActions.Count == 0)
+            return;
+
+        // Insert right before the separator + Exit item at the end of TrayMenuFlyout
+        int insertIndex = Math.Max(0, TrayMenuFlyout.Items.Count - 2);
+        var sep = new MenuFlyoutSeparator();
+        TrayMenuFlyout.Items.Insert(insertIndex++, sep);
+        _dynamicTrayQuickItems.Add(sep);
+
+        foreach (var action in trayActions.Take(10))
+        {
+            var actionId = action.Id;
+            var item = new MenuFlyoutItem
+            {
+                Text = action.DisplayName,
+                Icon = new FontIcon { Glyph = "\uE945" },
+            };
+            item.Click += (_, _) => _ = App.Current.QuickControls.ExecuteByIdAsync(actionId);
+            TrayMenuFlyout.Items.Insert(insertIndex++, item);
+            _dynamicTrayQuickItems.Add(item);
+        }
+    }
+
     public bool RefreshAssistHotkey()
     {
         var data = App.Current.Settings.Data;
@@ -596,6 +646,13 @@ public sealed partial class MainWindow : Window
         var host = uri.Host.ToLowerInvariant();
         switch (host)
         {
+            case "action":
+            {
+                var actionId = uri.AbsolutePath.Trim('/');
+                if (!string.IsNullOrWhiteSpace(actionId))
+                    _ = App.Current.QuickControls.ExecuteByIdAsync(actionId);
+                break;
+            }
             case "assist":
                 OpenAssist();
                 break;
@@ -818,6 +875,7 @@ public sealed partial class MainWindow : Window
 
         App.Current.CloseSettingsWindow();
         App.Current.CloseAssistWindow();
+        App.Current.QuickControls.ActionsChanged -= OnQuickActionsChanged;
         _hotkeyManager?.Dispose();
         _hotkeyManager = null;
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;

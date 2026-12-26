@@ -378,6 +378,7 @@ public sealed class SettingsService
                 AssistHotkey = Data.AssistHotkey,
                 AssistAutoPlayTts = Data.AssistAutoPlayTts,
                 AssistPreferredPipelineId = Data.AssistPreferredPipelineId,
+                QuickActions = Data.QuickActions.Select(a => a.Clone()).ToList(),
                 WindowX = Data.WindowX,
                 WindowY = Data.WindowY,
                 WindowWidth = Data.WindowWidth,
