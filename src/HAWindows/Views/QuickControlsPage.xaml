@@ -1,0 +1,116 @@
+<Page
+    x:Class="HAWindows.Views.QuickControlsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ctk="using:CommunityToolkit.WinUI.Controls"
+    xmlns:models="using:HAWindows.Models"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <ScrollViewer Padding="24,16,24,36">
+        <StackPanel Spacing="14" MaxWidth="900">
+            <BreadcrumbBar
+                x:Name="QuickControlsBreadcrumbBar"
+                AutomationProperties.Name="Navigation breadcrumb"
+                ItemClicked="QuickControlsBreadcrumbBar_ItemClicked" />
+
+            <TextBlock
+                Text="Quick Controls &amp; Widgets"
+                Style="{StaticResource TitleTextBlockStyle}"
+                AutomationProperties.HeadingLevel="Level1" />
+
+            <TextBlock
+                Text="Pin Home Assistant entities to the System Tray flyout, Taskbar Jump List, and Windows 11 Widgets Board. You can also pin entities directly from any Home Assistant More Info dialog."
+                TextWrapping="Wrap"
+                Opacity="0.8" />
+
+            <!-- Add Quick Control Card -->
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Pin an Entity" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ctk:WrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                        <TextBox
+                            Header="Entity ID"
+                            PlaceholderText="light.kitchen"
+                            Text="{x:Bind ViewModel.NewEntityId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            MinWidth="200" />
+                        <TextBox
+                            Header="Label (optional)"
+                            PlaceholderText="Kitchen Lights"
+                            Text="{x:Bind ViewModel.NewDisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            MinWidth="180" />
+                        <TextBox
+                            Header="Service (optional)"
+                            PlaceholderText="toggle / turn_on / press"
+                            Text="{x:Bind ViewModel.NewServiceOverride, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            MinWidth="160" />
+                    </ctk:WrapPanel>
+                    <ctk:WrapPanel HorizontalSpacing="16" VerticalSpacing="8">
+                        <CheckBox Content="System Tray" IsChecked="{x:Bind ViewModel.NewPinToTray, Mode=TwoWay}" />
+                        <CheckBox Content="Taskbar Jump List" IsChecked="{x:Bind ViewModel.NewPinToJumpList, Mode=TwoWay}" />
+                        <CheckBox Content="Windows 11 Widget" IsChecked="{x:Bind ViewModel.NewPinToWidget, Mode=TwoWay}" />
+                        <Button
+                            Style="{StaticResource AccentButtonStyle}"
+                            Content="Add Quick Control"
+                            Command="{x:Bind ViewModel.AddActionCommand}" />
+                    </ctk:WrapPanel>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Opacity="0.75" />
+                </StackPanel>
+            </Border>
+
+            <!-- Empty state -->
+            <Border
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="24"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+                <TextBlock
+                    Text="No quick controls pinned yet."
+                    Opacity="0.7"
+                    HorizontalAlignment="Center" />
+            </Border>
+
+            <!-- Pinned list -->
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Actions}">
+                <ItemsRepeater.Layout>
+                    <StackLayout Spacing="8" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="models:QuickActionItem">
+                        <Border
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="14,10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind DisplayName}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="{x:Bind EntityId}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.65" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Button Content="Run" Tag="{x:Bind Id}" Click="RunAction_Click" />
+                                    <Button Content="Up" Tag="{x:Bind Id}" Click="MoveUp_Click" />
+                                    <Button Content="Down" Tag="{x:Bind Id}" Click="MoveDown_Click" />
+                                    <Button Content="Remove" Tag="{x:Bind Id}" Click="RemoveAction_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

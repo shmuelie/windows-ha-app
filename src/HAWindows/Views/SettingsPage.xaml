@@ -541,6 +541,18 @@
                     Toggled="AssistAutoPlayTtsToggle_Toggled" />
             </ctk:SettingsCard>
 
+            <ctk:SettingsCard
+                Header="Quick Controls &amp; Widgets"
+                Description="Pin Home Assistant entities to the System Tray flyout, Taskbar Jump List, and Windows 11 Widgets Board">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE945;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <Button
+                    x:Name="OpenQuickControlsButton"
+                    Content="Manage Quick Controls"
+                    Click="OpenQuickControlsButton_Click" />
+            </ctk:SettingsCard>
+
             <!-- Security & Privacy (#80) -->
             <TextBlock
                 Text="Security &amp; Privacy"

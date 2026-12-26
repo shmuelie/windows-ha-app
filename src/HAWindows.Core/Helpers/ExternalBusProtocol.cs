@@ -30,6 +30,10 @@ public sealed record ExternalBusKioskModeToggleMessage : ExternalBusIncomingMess
 
 public sealed record ExternalBusAssistShowMessage(string? PipelineId, bool StartListening) : ExternalBusIncomingMessage;
 
+public sealed record ExternalBusEntityAddToGetActionsMessage(long Id, string EntityId) : ExternalBusIncomingMessage;
+
+public sealed record ExternalBusEntityAddToMessage(long Id, string EntityId, string AppPayload) : ExternalBusIncomingMessage;
+
 public sealed record ExternalBusCommandResultMessage(
     long Id,
     bool Success,
@@ -216,6 +220,38 @@ public static class ExternalBusProtocol
                 return true;
             }
 
+            case "entity/add_to/get_actions":
+            {
+                if (!element.TryGetProperty("id", out var idP) || !idP.TryGetInt64(out var getActionsId))
+                    return false;
+                string entityId = "";
+                if (element.TryGetProperty("payload", out var ep) && ep.ValueKind == JsonValueKind.Object &&
+                    ep.TryGetProperty("entity_id", out var eidP) && eidP.ValueKind == JsonValueKind.String)
+                {
+                    entityId = eidP.GetString() ?? "";
+                }
+                message = new ExternalBusEntityAddToGetActionsMessage(getActionsId, entityId);
+                return true;
+            }
+
+            case "entity/add_to":
+            {
+                long addToId = element.TryGetProperty("id", out var idP) && idP.TryGetInt64(out var idVal) ? idVal : 0;
+                string entityId = "";
+                string appPayload = "all";
+                if (element.TryGetProperty("payload", out var ep) && ep.ValueKind == JsonValueKind.Object)
+                {
+                    if (ep.TryGetProperty("entity_id", out var eidP) && eidP.ValueKind == JsonValueKind.String)
+                        entityId = eidP.GetString() ?? "";
+                    if (ep.TryGetProperty("app_payload", out var apP) && apP.ValueKind == JsonValueKind.String)
+                        appPayload = apP.GetString() ?? "all";
+                }
+                if (string.IsNullOrWhiteSpace(entityId))
+                    return false;
+                message = new ExternalBusEntityAddToMessage(addToId, entityId, appPayload);
+                return true;
+            }
+
             case "result":
                 if (!element.TryGetProperty("id", out var resIdProp) ||
                     resIdProp.ValueKind != JsonValueKind.Number ||
@@ -257,12 +293,37 @@ public static class ExternalBusProtocol
                 HasSplashscreen = true,
                 DownloadFileSupported = true,
                 HasAssist = true,
+                HasEntityAddTo = true,
                 AppVersion = string.IsNullOrWhiteSpace(appVersion) ? null : appVersion,
             },
         };
 
     public static string SerializeConfigResponse(long id, string? appVersion) =>
         JsonSerializer.Serialize(CreateConfigResponse(id, appVersion), AppJsonContext.Default.ExternalBusConfigResponse);
+
+    public static string SerializeEntityAddToGetActionsResponse(long id)
+    {
+        var resp = new ExternalBusEntityAddToGetActionsResponse
+        {
+            Id = id,
+            Result = new ExternalBusEntityAddToGetActionsResult
+            {
+                Actions =
+                [
+                    new ExternalBusEntityAddToActionItem { AppPayload = "all", Name = "Windows Quick Controls (Tray, Jump List & Widget)", MdiIcon = "mdi:lightning-bolt" },
+                    new ExternalBusEntityAddToActionItem { AppPayload = "tray", Name = "System Tray Menu", MdiIcon = "mdi:dock-bottom" },
+                    new ExternalBusEntityAddToActionItem { AppPayload = "jumplist", Name = "Taskbar Jump List", MdiIcon = "mdi:format-list-bulleted" },
+                    new ExternalBusEntityAddToActionItem { AppPayload = "widget", Name = "Windows 11 Widget", MdiIcon = "mdi:widgets-outline" },
+                ],
+            },
+        };
+        return JsonSerializer.Serialize(resp, AppJsonContext.Default.ExternalBusEntityAddToGetActionsResponse);
+    }
+
+    public static string SerializeSimpleResultResponse(long id, bool success = true) =>
+        JsonSerializer.Serialize(
+            new ExternalBusSimpleResultResponse { Id = id, Success = success },
+            AppJsonContext.Default.ExternalBusSimpleResultResponse);
 
     public static string SerializeNavigateCommand(long id, string path, bool replace = false)
     {

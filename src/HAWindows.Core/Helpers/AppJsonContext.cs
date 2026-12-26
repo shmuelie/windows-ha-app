@@ -12,6 +12,8 @@ namespace HAWindows;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(ServerProfile))]
 [JsonSerializable(typeof(List<ServerProfile>))]
+[JsonSerializable(typeof(QuickActionItem))]
+[JsonSerializable(typeof(List<QuickActionItem>))]
 [JsonSerializable(typeof(NotificationHistoryEntry))]
 [JsonSerializable(typeof(List<NotificationHistoryEntry>))]
 [JsonSerializable(typeof(List<string>))]
@@ -45,6 +47,11 @@ namespace HAWindows;
 [JsonSerializable(typeof(ExternalAuthTokenPayload))]
 [JsonSerializable(typeof(ExternalBusConfigResponse))]
 [JsonSerializable(typeof(ExternalBusConfigResult))]
+[JsonSerializable(typeof(ExternalBusSimpleResultResponse))]
+[JsonSerializable(typeof(ExternalBusEntityAddToGetActionsResponse))]
+[JsonSerializable(typeof(ExternalBusEntityAddToGetActionsResult))]
+[JsonSerializable(typeof(ExternalBusEntityAddToActionItem))]
+[JsonSerializable(typeof(List<ExternalBusEntityAddToActionItem>))]
 [JsonSerializable(typeof(ExternalBusSimpleCommandMessage))]
 [JsonSerializable(typeof(ExternalBusNavigateCommandMessage))]
 [JsonSerializable(typeof(ExternalBusNavigatePayload))]
@@ -68,6 +75,8 @@ public partial class AppJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(ServerProfile))]
 [JsonSerializable(typeof(List<ServerProfile>))]
+[JsonSerializable(typeof(QuickActionItem))]
+[JsonSerializable(typeof(List<QuickActionItem>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
@@ -158,8 +167,59 @@ public sealed class ExternalBusConfigResult
     [JsonPropertyName("hasAssist")]
     public bool HasAssist { get; set; } = true;
 
+    [JsonPropertyName("hasEntityAddTo")]
+    public bool HasEntityAddTo { get; set; } = true;
+
     [JsonPropertyName("appVersion")]
     public string? AppVersion { get; set; }
+}
+
+public sealed class ExternalBusSimpleResultResponse
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "result";
+
+    [JsonPropertyName("success")]
+    public bool Success { get; set; } = true;
+}
+
+public sealed class ExternalBusEntityAddToGetActionsResponse
+{
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "result";
+
+    [JsonPropertyName("success")]
+    public bool Success { get; set; } = true;
+
+    [JsonPropertyName("result")]
+    public ExternalBusEntityAddToGetActionsResult Result { get; set; } = new();
+}
+
+public sealed class ExternalBusEntityAddToGetActionsResult
+{
+    [JsonPropertyName("actions")]
+    public List<ExternalBusEntityAddToActionItem> Actions { get; set; } = new();
+}
+
+public sealed class ExternalBusEntityAddToActionItem
+{
+    [JsonPropertyName("app_payload")]
+    public string AppPayload { get; set; } = "";
+
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("mdi_icon")]
+    public string MdiIcon { get; set; } = "mdi:lightning-bolt";
+
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; } = true;
 }
 
 public sealed class ExternalBusSimpleCommandMessage

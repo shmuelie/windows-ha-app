@@ -2,12 +2,14 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:uap17="http://schemas.microsoft.com/appx/manifest/uap/windows10/17"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  IgnorableNamespaces="uap uap5 uap10 uap17 rescap desktop">
+  IgnorableNamespaces="uap uap3 uap5 uap10 uap17 com rescap desktop">
 
   <Identity
     Name="56889Shmuelie.HomeAssistantAppforWindows"
@@ -60,6 +62,52 @@
             <uap5:ExecutionAlias Alias="hawindows.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="HAWindows.exe" Arguments="-RegisterProcessAsComServer" DisplayName="HA Windows Widget Provider">
+              <com:Class Id="8C3A7E4B-5D21-4F92-9A63-1E7C4D8B2F10" DisplayName="HA Windows Quick Controls Widget Provider" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Home Assistant Widgets" Id="HAWindowsWidgets" PublicFolder="Assets">
+            <uap3:Properties>
+              <WidgetProvider>
+                <ProviderIcons>
+                  <Icon Path="Square44x44Logo.png" />
+                </ProviderIcons>
+                <Activation>
+                  <CreateInstance ClassId="8C3A7E4B-5D21-4F92-9A63-1E7C4D8B2F10" />
+                </Activation>
+                <Definitions>
+                  <Definition Id="HAWindows_QuickControls" DisplayName="Home Assistant Quick Controls" Description="Toggle pinned Home Assistant lights, switches, scripts, and scenes from the Widgets Board." AllowMultiple="true">
+                    <Capabilities>
+                      <Capability>
+                        <Size Name="small" />
+                      </Capability>
+                      <Capability>
+                        <Size Name="medium" />
+                      </Capability>
+                      <Capability>
+                        <Size Name="large" />
+                      </Capability>
+                    </Capabilities>
+                    <ThemeResources>
+                      <Icons>
+                        <Icon Path="Square44x44Logo.png" />
+                      </Icons>
+                      <Screenshots>
+                        <Screenshot Path="Wide310x150Logo.png" DisplayAltText="Home Assistant Quick Controls widget" />
+                      </Screenshots>
+                      <DarkMode />
+                      <LightMode />
+                    </ThemeResources>
+                  </Definition>
+                </Definitions>
+              </WidgetProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>

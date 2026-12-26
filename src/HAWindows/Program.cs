@@ -1,5 +1,6 @@
 using HAWindows.Dsc;
 using HAWindows.Helpers;
+using HAWindows.Widgets;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -14,6 +15,11 @@ public static class Program
         if (DscCliEntryPoint.IsDscInvocation(args))
         {
             return DscCliEntryPoint.Run(args);
+        }
+
+        if (WidgetComServer.IsComServerInvocation(args))
+        {
+            return WidgetComServer.Run();
         }
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

@@ -140,6 +140,24 @@ public sealed partial class SettingsWindow : Window
         UpdateTitleBarNavigation();
     }
 
+    public void ShowQuickControls()
+    {
+        if (SettingsFrame.CurrentSourcePageType == typeof(QuickControlsPage))
+        {
+            UpdateTitleBarNavigation();
+            return;
+        }
+
+        if (SettingsFrame.CurrentSourcePageType != typeof(SettingsPage))
+        {
+            SettingsFrame.Navigate(typeof(SettingsPage));
+            SettingsFrame.BackStack.Clear();
+        }
+
+        SettingsFrame.Navigate(typeof(QuickControlsPage));
+        UpdateTitleBarNavigation();
+    }
+
     public void NavigateBack()
     {
         if (SettingsFrame.CanGoBack)
@@ -220,7 +238,9 @@ public sealed partial class SettingsWindow : Window
                     ? ResourceStrings.Get("Troubleshooting_TitleText", "Troubleshooting")
                     : SettingsFrame.CurrentSourcePageType == typeof(NotificationHistoryPage)
                         ? "Notification History"
-                        : ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings");
+                        : SettingsFrame.CurrentSourcePageType == typeof(QuickControlsPage)
+                            ? "Quick Controls & Widgets"
+                            : ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings");
     }
 
     private void SettingsTitleBar_BackRequested(TitleBar sender, object args)

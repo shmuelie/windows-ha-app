@@ -32,6 +32,7 @@ public partial class App : Application
     public WebSocketService WebSocket { get; private set; } = null!;
     public NotificationService Notifications { get; private set; } = null!;
     public LocationService Location { get; private set; } = null!;
+    public QuickControlsService QuickControls { get; private set; } = null!;
 
     public App() : this(null, false)
     {
@@ -128,6 +129,11 @@ public partial class App : Application
             sp.GetRequiredService<TokenService>(),
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<QuickControlsService>(sp => new QuickControlsService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<WebhookService>(),
+            sp.GetRequiredService<HaApiService>(),
+            sp.GetRequiredService<AppLogger>()));
 
         services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<IDialogService, WinUiDialogService>();
@@ -159,6 +165,9 @@ public partial class App : Application
         services.AddTransient<AssistViewModel>(sp => new AssistViewModel(
             sp.GetRequiredService<IAssistService>(),
             sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<IUiDispatcher>()));
+        services.AddTransient<QuickControlsViewModel>(sp => new QuickControlsViewModel(
+            sp.GetRequiredService<QuickControlsService>(),
             sp.GetRequiredService<IUiDispatcher>()));
         services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
             sp.GetRequiredService<SettingsService>(),
@@ -192,6 +201,7 @@ public partial class App : Application
         SensorManager = Services.GetRequiredService<SensorManager>();
         WebSocket = Services.GetRequiredService<WebSocketService>();
         Location = Services.GetRequiredService<LocationService>();
+        QuickControls = Services.GetRequiredService<QuickControlsService>();
         AppLock = Services.GetRequiredService<AppLockService>();
         AppLock.InitializeForStartup();
 
