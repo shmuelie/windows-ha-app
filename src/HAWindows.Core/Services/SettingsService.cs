@@ -359,6 +359,7 @@ public sealed class SettingsService
                 SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
                 UserIdleThresholdSeconds = Data.UserIdleThresholdSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
+                RemoteCommandsEnabled = Data.RemoteCommandsEnabled,
                 AppTheme = Data.AppTheme,
                 WindowX = Data.WindowX,
                 WindowY = Data.WindowY,

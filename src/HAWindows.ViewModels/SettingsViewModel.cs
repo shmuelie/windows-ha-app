@@ -78,6 +78,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool NotificationsEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool RemoteCommandsEnabled { get; set; }
+
+    [ObservableProperty]
     public partial string AppTheme { get; set; }
 
     public SettingsViewModel(
@@ -129,6 +132,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             HomeWifiSsid = ssids.Count > 0 ? string.Join(", ", ssids) : string.Empty;
             PreferLocalOnEthernet = data.PreferLocalOnEthernet;
             NotificationsEnabled = data.NotificationsEnabled;
+            RemoteCommandsEnabled = data.RemoteCommandsEnabled;
             AppTheme = NormalizeTheme(data.AppTheme);
             RefreshServerList();
         }
@@ -363,6 +367,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         NotificationsEnabled = enabled;
         _settings.Data.NotificationsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetRemoteCommandsEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        RemoteCommandsEnabled = enabled;
+        _settings.Data.RemoteCommandsEnabled = enabled;
         await _settings.SaveAsync();
     }
 
