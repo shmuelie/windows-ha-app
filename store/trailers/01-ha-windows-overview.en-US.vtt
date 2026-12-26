@@ -1,7 +1,7 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:02.500
-Home Assistant App for Windows -- a native WinUI 3 companion for your smart home.
+Home Assistant App for Windows -- a native Windows 11 companion for your smart home.
 
 00:00:02.500 --> 00:00:06.000
 Control lights, climate, energy, and security from an embedded Home Assistant dashboard.
@@ -22,7 +22,7 @@ Receive real-time actionable Windows toast notifications over Home Assistant Web
 Keep sensors and alerts running quietly in the Windows system tray.
 
 00:00:21.500 --> 00:00:24.500
-Configure startup tasks, update intervals, and DPAPI-encrypted server credentials.
+Configure startup tasks, update intervals, and locally encrypted server credentials.
 
 00:00:24.500 --> 00:00:28.000
 Connect directly to your local or remote Home Assistant server with OAuth2 and zero telemetry.

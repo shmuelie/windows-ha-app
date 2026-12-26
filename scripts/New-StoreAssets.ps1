@@ -81,6 +81,12 @@ function Render-HtmlToPng {
     $args = @(
         '--headless=new',
         "--user-data-dir=`"$profileDir`"",
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--disable-sync',
+        '--disable-component-update',
         '--disable-gpu',
         '--hide-scrollbars',
         "--default-background-color=$bgColor",
@@ -90,10 +96,39 @@ function Render-HtmlToPng {
         "`"$uri`""
     )
 
-    $proc = Start-Process -FilePath $edgeExe -ArgumentList $args -Wait -PassThru -NoNewWindow -RedirectStandardError $errFile
-    if ($proc.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $OutputPath)) {
+    if (Test-Path -LiteralPath $OutputPath) {
+        Remove-Item -LiteralPath $OutputPath -Force
+    }
+
+    $proc = Start-Process -FilePath $edgeExe -ArgumentList $args -PassThru -NoNewWindow -RedirectStandardError $errFile
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    $rendered = $false
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if ($proc.HasExited) {
+            $rendered = (Test-Path -LiteralPath $OutputPath) -and ((Get-Item -LiteralPath $OutputPath).Length -gt 0)
+            break
+        }
+        if ((Test-Path -LiteralPath $OutputPath) -and ((Get-Item -LiteralPath $OutputPath).Length -gt 0)) {
+            $len1 = (Get-Item -LiteralPath $OutputPath).Length
+            Start-Sleep -Milliseconds 300
+            if ((Test-Path -LiteralPath $OutputPath) -and ((Get-Item -LiteralPath $OutputPath).Length -eq $len1)) {
+                $rendered = $true
+                break
+            }
+        }
+        Start-Sleep -Milliseconds 150
+    }
+
+    if (-not $proc.HasExited) {
+        $null = $proc.WaitForExit(1500)
+        if (-not $proc.HasExited) {
+            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    if (-not $rendered -or -not (Test-Path -LiteralPath $OutputPath)) {
         $errText = if (Test-Path -LiteralPath $errFile) { Get-Content -LiteralPath $errFile -Raw } else { '' }
-        throw "Failed to render $OutputPath (${Width}x${Height}). Exit=$($proc.ExitCode). $errText"
+        throw "Failed to render $OutputPath (${Width}x${Height}). $errText"
     }
 }
 
@@ -395,7 +430,7 @@ html,body{margin:0;padding:0;width:1440px;height:2160px;overflow:hidden;font-fam
 .title{margin:0;font-size:96px;font-weight:700;letter-spacing:-0.025em;line-height:1.08;color:#FFFFFF;text-shadow:0 8px 24px rgba(2,16,29,0.55)}
 .subtitle{margin:28px 0 0;font-size:44px;font-weight:450;letter-spacing:0.01em;color:#B3E5FC}
 .fade{position:absolute;left:0;bottom:0;width:1440px;height:780px;background:linear-gradient(180deg, rgba(4,16,29,0) 0%, rgba(4,16,29,0.62) 55%, rgba(3,11,20,0.95) 100%)}
-</style></head><body><div class="ring1"></div><div class="ring2"></div><div class="safe-zone"><div class="icon">$icon1080Svg</div><h1 class="title">Home Assistant<br/>App for Windows</h1><p class="subtitle">Native WinUI 3 Smart Home Companion</p></div><div class="fade"></div></body></html>
+</style></head><body><div class="ring1"></div><div class="ring2"></div><div class="safe-zone"><div class="icon">$icon1080Svg</div><h1 class="title">Home Assistant<br/>App for Windows</h1><p class="subtitle">Native Windows 11 Companion</p></div><div class="fade"></div></body></html>
 "@
             Render-HtmlToPng -Html $posterHtml -Width 1440 -Height 2160 -OutputPath (Join-Path $storeAssetsDir 'poster-art-1440x2160.png') -Transparent $false
 
