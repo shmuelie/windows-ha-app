@@ -23,13 +23,34 @@ Self-contained Native AOT MSIX releases bundle the .NET and Windows App SDK runt
 
 ## Installing HA Windows
 
-### Option 1: Install a Packaged MSIX
+### Option 1: Install from the Microsoft Store (Recommended)
+
+Install **Home Assistant App for Windows** directly from the Microsoft Store for automatic updates on Windows 10 and Windows 11 (`x64` and `arm64`):
+
+<div class="store-badge-wrap">
+  <ms-store-badge
+    productid="9N36V4TCWQ7S"
+    productname="Home Assistant App for Windows"
+    window-mode="direct"
+    theme="auto"
+    size="large"
+    language="en-us"
+    animation="on">
+  </ms-store-badge>
+  <a class="btn btn-primary store-badge-fallback" href="https://apps.microsoft.com/detail/9N36V4TCWQ7S" target="_blank" rel="noopener noreferrer">
+    Get Home Assistant App for Windows from Microsoft Store
+  </a>
+</div>
+
+You can also open the [Microsoft Store listing directly](https://apps.microsoft.com/detail/9N36V4TCWQ7S).
+
+### Option 2: Install a Packaged MSIX
 
 1. Download the `.msix` package matching your CPU architecture (`x64` or `arm64`) from the project's GitHub Releases or CI artifacts.
 2. If sideloading a self-signed test build, trust the signing certificate in the **Local Machine → Trusted People** certificate store (or enable Developer Mode in **Windows Settings → System → For developers**).
 3. Double-click the `.msix` file (or run `Add-AppxPackage -Path .\HAWindows.msix` in PowerShell) to install.
 
-### Option 2: Build from Source
+### Option 3: Build from Source
 
 See [Building & Testing](../development/index.md) for Visual Studio 2026 / MSBuild instructions.
 
