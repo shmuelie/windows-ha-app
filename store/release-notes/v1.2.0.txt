@@ -1,0 +1,14 @@
+Home Assistant App for Windows v1.2.0
+
+What's New:
+- Dedicated Companion App Settings window integrated with Home Assistant's Settings > Companion app menu and Ctrl+, shortcut, with full-bleed dashboard and Follow Home Assistant theme.
+- Local network server discovery, multi-server profiles, and automatic local/remote URL switching across Wi-Fi and Ethernet.
+- 6 new Windows desktop sensors (30 total) with event-driven updates, plus a redesigned Sensors page with category grouping, status filters, permission shortcuts, and Sensor Details.
+- Home Assistant Assist popup with text and voice input, spoken responses, and a configurable global hotkey.
+- Quick Entity Controls pinned from Home Assistant to the System Tray, Taskbar Jump List, and Windows 11 Widgets Board.
+- Inline notification replies, priority/silent/persistent toast options, remote commands, and Notification History.
+- Persistent page zoom, F11 fullscreen/kiosk mode, Keep Screen On, Remember Last Page, and external link confirmation.
+- Per-server client TLS certificates, Windows Hello App Lock, and an in-app Troubleshooting & Diagnostics page.
+
+Bug Fixes:
+- Fixed Settings window and page layout clipping at narrow and resized window sizes.

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+### Added
+- Dedicated Companion App Settings window integrated with Home Assistant's Settings > Companion app menu and Ctrl+, shortcut, with full-bleed dashboard and Follow Home Assistant theme (#69, #70).
+- Local network server discovery, multi-server profiles, and automatic local/remote URL switching across Wi-Fi networks and Ethernet (#71, #72).
+- 6 new Windows desktop sensors (30 total: User Active, Focus Assist, Audio Muted, Audio Input, Connected Bluetooth Devices, and App Version) with event-driven updates and change-only syncing (#73, #74).
+- Redesigned Sensors page with category grouping, status filters, per-sensor icons, Windows privacy permission shortcuts, inline update frequency, and a Sensor Detail page (#74, #82, #83, #84, #85).
+- Home Assistant Assist popup with text and voice input, spoken responses, and a configurable global hotkey (#76).
+- Quick Entity Controls pinned from Home Assistant's More Info dialog to the System Tray, Taskbar Jump List, and Windows 11 Widgets Board (#78).
+- Inline notification replies, rich toast options (priority, silent, persistent), remote notification commands, and Notification History (#75).
+- Dashboard display settings: persistent page zoom, F11 fullscreen/kiosk mode, Keep Screen On, Remember Last Page, auto-refresh after inactivity, and external link confirmation (#77).
+- Per-server client TLS certificates, strict Windows certificate trust guidance, and optional Windows Hello App Lock (#80).
+- In-app Troubleshooting and Diagnostics page with redacted logs, connection status, cache clearing, and sensor re-sync (#79).
+
+### Fixed
+- Fixed Settings window and Settings page layout clipping at narrow and resized window sizes (#81).
+
 ## [1.1.0] - 2026-12-25
 
 ### Added
