@@ -14,10 +14,9 @@ namespace HAWindows;
 
 public sealed partial class SettingsWindow : Window
 {
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private readonly WindowTitleBarThemeHelper _titleBarTheme;
 
     public SettingsWindow()
     {
@@ -30,6 +29,7 @@ public sealed partial class SettingsWindow : Window
         _hWnd = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _titleBarTheme = new WindowTitleBarThemeHelper(_hWnd, _appWindow, RootGrid, DispatcherQueue);
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "trayicon.ico");
         if (File.Exists(iconPath))
@@ -189,38 +189,7 @@ public sealed partial class SettingsWindow : Window
         ApplyTitleBarTheme();
     }
 
-    private void ApplyTitleBarTheme()
-    {
-        bool isDark = RootGrid.ActualTheme == ElementTheme.Dark;
-        int useDark = isDark ? 1 : 0;
-        _ = DwmSetWindowAttribute(_hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
-
-        if (!AppWindowTitleBar.IsCustomizationSupported())
-            return;
-
-        var titleBar = _appWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Colors.White;
-            titleBar.ButtonHoverForegroundColor = Colors.White;
-            titleBar.ButtonPressedForegroundColor = Colors.White;
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Colors.Black;
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonPressedForegroundColor = Colors.Black;
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0x00, 0x00, 0x00);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x14, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x22, 0x00, 0x00, 0x00);
-        }
-    }
+    private void ApplyTitleBarTheme() => _titleBarTheme.Apply();
 
     private void SettingsFrame_Navigated(object sender, NavigationEventArgs e)
     {
@@ -237,9 +206,9 @@ public sealed partial class SettingsWindow : Window
                 : SettingsFrame.CurrentSourcePageType == typeof(TroubleshootingPage)
                     ? ResourceStrings.Get("Troubleshooting_TitleText", "Troubleshooting")
                     : SettingsFrame.CurrentSourcePageType == typeof(NotificationHistoryPage)
-                        ? "Notification History"
+                        ? ResourceStrings.Get("NotificationHistory_TitleText", "Notification History")
                         : SettingsFrame.CurrentSourcePageType == typeof(QuickControlsPage)
-                            ? "Quick Controls & Widgets"
+                            ? ResourceStrings.Get("QuickControls_TitleText", "Quick Controls & Widgets")
                             : ResourceStrings.Get("Sensors_BreadcrumbSettings", "Companion App Settings");
     }
 
@@ -296,6 +265,7 @@ public sealed partial class SettingsWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         this.Closed -= OnClosed;
+        _titleBarTheme.Dispose();
         App.Current.AppLock.LockStateChanged -= OnAppLockStateChanged;
         App.Current.OnSettingsWindowClosed(this);
     }
@@ -306,7 +276,4 @@ public sealed partial class SettingsWindow : Window
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint hwnd);
-
-    [LibraryImport("dwmapi.dll")]
-    private static partial int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 }

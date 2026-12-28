@@ -17,10 +17,9 @@ namespace HAWindows;
 
 public sealed partial class MainWindow : Window
 {
-    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private readonly WindowTitleBarThemeHelper _titleBarTheme;
     private GlobalHotkeyManager? _hotkeyManager;
     private ApplicationRestartManager? _restartManager;
     private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
@@ -73,6 +72,7 @@ public sealed partial class MainWindow : Window
         _hWnd = WindowNative.GetWindowHandle(this);
         var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _titleBarTheme = new WindowTitleBarThemeHelper(_hWnd, _appWindow, RootGrid, DispatcherQueue);
         _appWindow.Closing += OnClosing;
         _appWindow.Changed += OnAppWindowChanged;
 
@@ -273,6 +273,7 @@ public sealed partial class MainWindow : Window
         TrayIcon.RequestedTheme = requested;
         ApplyTitleBarTheme();
         App.Current.SettingsWindow?.ApplyRequestedTheme(requested);
+        App.Current.AssistWindow?.ApplyRequestedTheme(requested);
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -280,38 +281,7 @@ public sealed partial class MainWindow : Window
         ApplyTitleBarTheme();
     }
 
-    private void ApplyTitleBarTheme()
-    {
-        bool isDark = RootGrid.ActualTheme == ElementTheme.Dark;
-        int useDark = isDark ? 1 : 0;
-        _ = DwmSetWindowAttribute(_hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
-
-        if (!AppWindowTitleBar.IsCustomizationSupported())
-            return;
-
-        var titleBar = _appWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Colors.White;
-            titleBar.ButtonHoverForegroundColor = Colors.White;
-            titleBar.ButtonPressedForegroundColor = Colors.White;
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x19, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Colors.Black;
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonPressedForegroundColor = Colors.Black;
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x99, 0x00, 0x00, 0x00);
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x14, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x22, 0x00, 0x00, 0x00);
-        }
-    }
+    private void ApplyTitleBarTheme() => _titleBarTheme.Apply();
 
     private void UpdateNavigationAvailability(bool isAuthenticated)
     {
@@ -1126,6 +1096,7 @@ public sealed partial class MainWindow : Window
         _hotkeyManager = null;
         _restartManager?.Dispose();
         _restartManager = null;
+        _titleBarTheme.Dispose();
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
         TrayIcon.Dispose();
@@ -1151,7 +1122,4 @@ public sealed partial class MainWindow : Window
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint hwnd);
-
-    [LibraryImport("dwmapi.dll")]
-    private static partial int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
 }
