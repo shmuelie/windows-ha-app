@@ -516,11 +516,7 @@ public sealed partial class DashboardPage : Page
                     }
                     else
                     {
-                        App.Current.SensorManager.Reset();
-                        App.Current.Location.StopTracking();
-                        App.Current.Webhook.Reset();
-                        await App.Current.WebSocket.DisconnectAsync();
-                        await App.Current.TokenService.RevokeAsync();
+                        await App.Current.Session.DisconnectAsync();
                     }
                     break;
 

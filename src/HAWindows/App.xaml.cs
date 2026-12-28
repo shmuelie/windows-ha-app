@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using HAWindows.DependencyInjection;
 using HAWindows.Helpers;
 using HAWindows.Platform;
 using HAWindows.Services;
@@ -15,6 +16,7 @@ public partial class App : Application
     public SettingsWindow? SettingsWindow { get; private set; }
     public AssistWindow? AssistWindow { get; private set; }
     public IServiceProvider Services { get; private set; } = null!;
+    public AppSessionCoordinator Session { get; private set; } = null!;
 
     private readonly AppInstance? _mainInstance;
     private readonly bool _startMinimized;
@@ -23,21 +25,21 @@ public partial class App : Application
     public KioskEnvironmentState KioskState { get; private set; } = KioskEnvironmentState.NormalDesktop;
 
     // Convenience accessors backed by DI container
-    public IAppStoragePaths StoragePaths { get; } = DesktopAppStoragePaths.Default;
-    public SettingsService Settings { get; } = new(DesktopAppStoragePaths.Default, DpapiSecretProtector.Instance);
-    public NotificationHistoryService NotificationHistory { get; } = new(DesktopAppStoragePaths.Default);
+    public IAppStoragePaths StoragePaths => Services.GetRequiredService<IAppStoragePaths>();
+    public SettingsService Settings => Session.Settings;
+    public NotificationHistoryService NotificationHistory => Session.NotificationHistory;
     public AppLogger Logger => AppLogger.Shared;
-    public AppLockService AppLock { get; private set; } = null!;
-    public TokenService TokenService { get; private set; } = null!;
-    public HaApiService HaApi { get; private set; } = null!;
-    public WebhookService Webhook { get; private set; } = null!;
-    public RegistrationService Registration { get; private set; } = null!;
-    public SensorManager SensorManager { get; private set; } = null!;
-    public WebSocketService WebSocket { get; private set; } = null!;
+    public AppLockService AppLock => Session.AppLock;
+    public TokenService TokenService => Session.TokenService;
+    public HaApiService HaApi => Services.GetRequiredService<HaApiService>();
+    public WebhookService Webhook => Session.Webhook;
+    public RegistrationService Registration => Session.Registration;
+    public SensorManager SensorManager => Session.SensorManager;
+    public WebSocketService WebSocket => Session.WebSocket;
     public NotificationService Notifications { get; private set; } = null!;
-    public LocationService Location { get; private set; } = null!;
-    public QuickControlsService QuickControls { get; private set; } = null!;
-    public DynamicLightingService DynamicLighting { get; private set; } = null!;
+    public LocationService Location => Session.Location;
+    public QuickControlsService QuickControls => Services.GetRequiredService<QuickControlsService>();
+    public DynamicLightingService DynamicLighting => Session.DynamicLighting;
 
     public App() : this(null, false, false)
     {
@@ -104,147 +106,38 @@ public partial class App : Application
         mainInstance.Activated += OnAppInstanceActivated;
         var activationArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
 
-        // Load settings
-        await Settings.LoadAsync();
-        _ = NotificationHistory.LoadAsync();
-        RegisterCurrentSecretsForRedaction();
-
-        KioskState = KioskModeResolver.Resolve(
-            cliFlag: _kioskFlag,
-            settingEnabled: Settings.Data.KioskLockdownEnabled,
-            detector: new WindowsKioskEnvironmentDetector());
-        if (KioskState.IsKioskActive)
-        {
-            Logger.Info("App", $"Kiosk mode active (cli={KioskState.IsCliFlagSet}, setting={KioskState.IsSettingEnabled}, shellAbsent={KioskState.IsShellAbsent}, assignedAccess={KioskState.IsAssignedAccessDetected}).");
-        }
-
-        // Build explicit AOT-safe DI container
+        // Build explicit AOT-safe DI container using shared extensions
         var services = new ServiceCollection();
-        services.AddSingleton<IAppStoragePaths>(StoragePaths);
-        services.AddSingleton<ISecretProtector>(DpapiSecretProtector.Instance);
-        services.AddSingleton<IDeviceInfoProvider>(RegistryDeviceInfoProvider.Default);
-        services.AddSingleton<IPermissionStatusProvider>(RegistryPermissionStatusProvider.Default);
-        services.AddSingleton<IMicrophoneRecorderFactory>(Win32MicrophoneRecorderFactory.Default);
-        services.AddSingleton<IKioskEnvironmentDetector, WindowsKioskEnvironmentDetector>();
-        services.AddSingleton(AppLogger.Shared);
+        services.AddHAWindowsDesktopPlatform();
+        services.AddHAWindowsCoreSensors();
+        services.AddHAWindowsDesktopSensors();
         services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
-        services.AddSingleton(Settings);
-        services.AddSingleton<AppLockService>(sp => new AppLockService(sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton(NotificationHistory);
         services.AddSingleton(Notifications);
         services.AddSingleton<INotificationHandler>(Notifications);
         services.AddSingleton<IAppNotificationService>(Notifications);
-        services.AddSingleton<TokenService>(sp => new TokenService(sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<HaApiService>(sp => new HaApiService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>()));
-        services.AddSingleton<WebhookService>(sp => new WebhookService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<HaApiService>(), sp.GetRequiredService<AppLogger>()));
-        services.AddSingleton<RegistrationService>(sp => new RegistrationService(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<HaApiService>(),
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<IAppInfoProvider>(),
-            sp.GetRequiredService<IDeviceInfoProvider>()));
-        services.AddSingleton<SensorManager>(sp =>
-        {
-            var settingsService = sp.GetRequiredService<SettingsService>();
-            var sensors = Sensors.DesktopSensorCatalog.CreateAllSensors(
-                sp.GetRequiredService<IAppInfoProvider>(),
-                () => settingsService.Data.UserIdleThresholdSeconds);
-            return new SensorManager(
-                sp.GetRequiredService<WebhookService>(),
-                settingsService,
-                sensors,
-                sp.GetRequiredService<AppLogger>());
-        });
-        services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>(), sp.GetRequiredService<AppLogger>()));
-        services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
-        services.AddSingleton<IAssistService>(sp => new AssistService(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<TokenService>(),
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<AppLogger>()));
-        services.AddSingleton<QuickControlsService>(sp => new QuickControlsService(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<HaApiService>(),
-            sp.GetRequiredService<AppLogger>()));
-        services.AddSingleton<DynamicLightingService>(sp => new DynamicLightingService(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<AppLogger>()));
-
+        services.AddHAWindowsCore();
         services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<IDialogService, WinUiDialogService>();
         services.AddSingleton<IStartupTaskService, MsixStartupTaskService>();
         services.AddSingleton<INavigationService, MainWindowNavigationService>();
         services.AddSingleton<IThemeService, WinUiThemeService>();
         services.AddSingleton<ITroubleshootingPlatformService, WinUiTroubleshootingPlatformService>();
-
-        services.AddTransient<SetupViewModel>(sp => new SetupViewModel(
-            sp.GetRequiredService<TokenService>(),
-            sp.GetRequiredService<RegistrationService>(),
-            sp.GetRequiredService<INavigationService>(),
-            settings: sp.GetRequiredService<SettingsService>()));
-        services.AddTransient<DashboardViewModel>(sp => new DashboardViewModel(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<TokenService>(),
-            appInfo: sp.GetRequiredService<IAppInfoProvider>()));
-        services.AddTransient<SensorsViewModel>(sp => new SensorsViewModel(
-            sp.GetRequiredService<SensorManager>(),
-            sp.GetRequiredService<IUiDispatcher>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<IPermissionStatusProvider>()));
-        services.AddTransient<SensorDetailViewModel>(sp => new SensorDetailViewModel(
-            sp.GetRequiredService<SensorManager>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<IUiDispatcher>()));
-        services.AddTransient<NotificationHistoryViewModel>(sp => new NotificationHistoryViewModel(
-            sp.GetRequiredService<NotificationHistoryService>(),
-            sp.GetRequiredService<IUiDispatcher>()));
-        services.AddTransient<AssistViewModel>(sp => new AssistViewModel(
-            sp.GetRequiredService<IAssistService>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<IUiDispatcher>(),
-            sp.GetRequiredService<IMicrophoneRecorderFactory>()));
-        services.AddTransient<QuickControlsViewModel>(sp => new QuickControlsViewModel(
-            sp.GetRequiredService<QuickControlsService>(),
-            sp.GetRequiredService<IUiDispatcher>()));
-        services.AddTransient<SettingsViewModel>(sp => new SettingsViewModel(
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<SensorManager>(),
-            sp.GetRequiredService<LocationService>(),
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<IAppNotificationService>(),
-            sp.GetRequiredService<IStartupTaskService>(),
-            sp.GetRequiredService<IDialogService>(),
-            sp.GetRequiredService<INavigationService>(),
-            sp.GetRequiredService<IAppInfoProvider>(),
-            sp.GetRequiredService<IThemeService>(),
-            sp.GetRequiredService<AppLockService>()));
-        services.AddTransient<TroubleshootingViewModel>(sp => new TroubleshootingViewModel(
-            sp.GetRequiredService<AppLogger>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<WebSocketService>(),
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<SensorManager>(),
-            sp.GetRequiredService<LocationService>(),
-            sp.GetRequiredService<IUiDispatcher>(),
-            sp.GetRequiredService<ITroubleshootingPlatformService>()));
+        services.AddHAWindowsViewModels();
 
         Services = services.BuildServiceProvider();
+        Session = Services.GetRequiredService<AppSessionCoordinator>();
 
-        // Populate convenience properties from DI
-        TokenService = Services.GetRequiredService<TokenService>();
-        HaApi = Services.GetRequiredService<HaApiService>();
-        Webhook = Services.GetRequiredService<WebhookService>();
-        Registration = Services.GetRequiredService<RegistrationService>();
-        SensorManager = Services.GetRequiredService<SensorManager>();
-        WebSocket = Services.GetRequiredService<WebSocketService>();
-        Location = Services.GetRequiredService<LocationService>();
-        QuickControls = Services.GetRequiredService<QuickControlsService>();
-        DynamicLighting = Services.GetRequiredService<DynamicLightingService>();
-        if (Settings.Data.DynamicLightingEnabled)
-            DynamicLighting.Start();
-        AppLock = Services.GetRequiredService<AppLockService>();
-        AppLock.InitializeForStartup();
+        // Load settings, notification history, secret redaction, app lock, and dynamic lighting
+        await Session.InitializeAsync();
+
+        KioskState = KioskModeResolver.Resolve(
+            cliFlag: _kioskFlag,
+            settingEnabled: Settings.Data.KioskLockdownEnabled,
+            detector: Services.GetRequiredService<IKioskEnvironmentDetector>());
+        if (KioskState.IsKioskActive)
+        {
+            Logger.Info("App", $"Kiosk mode active (cli={KioskState.IsCliFlagSet}, setting={KioskState.IsSettingEnabled}, shellAbsent={KioskState.IsShellAbsent}, assignedAccess={KioskState.IsAssignedAccessDetected}).");
+        }
 
         var initialProtocolUri = TryExtractNavigationUri(activationArgs);
         if (initialProtocolUri == null &&
@@ -322,22 +215,15 @@ public partial class App : Application
         Notifications.FlushPendingNavigation();
     }
 
-    public void RegisterCurrentSecretsForRedaction()
-    {
-        var d = Settings.Data;
-        AppLogger.Shared.RegisterSecret(d.AccessToken);
-        AppLogger.Shared.RegisterSecret(d.RefreshToken);
-        AppLogger.Shared.RegisterSecret(d.WebhookId);
-        AppLogger.Shared.RegisterSecret(d.WebhookSecret);
-        AppLogger.Shared.RegisterSecret(d.CloudhookUrl);
-    }
+    public void RegisterCurrentSecretsForRedaction() =>
+        Session.RegisterCurrentSecretsForRedaction();
 
     public void RefreshKioskState()
     {
         KioskState = KioskModeResolver.Resolve(
             cliFlag: _kioskFlag,
             settingEnabled: Settings.Data.KioskLockdownEnabled,
-            detector: new WindowsKioskEnvironmentDetector());
+            detector: Services.GetRequiredService<IKioskEnvironmentDetector>());
         MainWindow?.ApplyKioskMode();
     }
 

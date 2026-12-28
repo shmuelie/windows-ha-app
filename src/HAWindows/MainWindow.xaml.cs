@@ -22,9 +22,7 @@ public sealed partial class MainWindow : Window
     private readonly WindowTitleBarThemeHelper _titleBarTheme;
     private GlobalHotkeyManager? _hotkeyManager;
     private ApplicationRestartManager? _restartManager;
-    private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
-    private int _reRegistering;
     private DashboardPage? _cachedDashboard;
     private DateTimeOffset _lastDeactivatedUtc = DateTimeOffset.MinValue;
     public bool IsFullscreen => _appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
@@ -293,94 +291,40 @@ public sealed partial class MainWindow : Window
 
     private async Task StartBackgroundServicesAsync()
     {
-        await _serviceStartLock.WaitAsync();
-        try
+        if (_cleanedUp)
+            return;
+
+        var result = await App.Current.Session.StartAuthenticatedSessionAsync(App.Current.Notifications);
+        if (_cleanedUp)
+            return;
+
+        switch (result.Status)
         {
-            var app = App.Current;
-            if (_cleanedUp || !app.Settings.IsAuthenticated)
-                return;
+            case SessionStartStatus.RegistrationFailed:
+                ShowBackgroundError(
+                    ResourceStrings.Get("Error_RegistrationFailedTitle", "Device registration failed"),
+                    ResourceStrings.Get("Error_RegistrationFailedMessage", "Could not register this PC with Home Assistant. Please sign in again."));
+                DispatcherQueue.TryEnqueue(NavigateToSetup);
+                break;
 
-            // Re-register if authenticated but registration was cleared (e.g. after HTTP 410)
-            if (!app.Settings.IsRegistered)
-            {
-                var registered = await app.Registration.RegisterDeviceAsync();
-                if (!registered)
-                {
-                    ShowBackgroundError(
-                        ResourceStrings.Get("Error_RegistrationFailedTitle", "Device registration failed"),
-                        ResourceStrings.Get("Error_RegistrationFailedMessage", "Could not register this PC with Home Assistant. Please sign in again."));
-                    DispatcherQueue.TryEnqueue(NavigateToSetup);
-                    return;
-                }
-            }
-            else
-            {
-                // Update device registration metadata on startup
-                await app.Registration.UpdateRegistrationAsync();
-            }
-
-            if (_cleanedUp || !app.Settings.IsAuthenticated)
-                return;
-
-            await app.SensorManager.InitializeAsync();
-            app.SensorManager.StartPeriodicUpdates();
-
-            await app.WebSocket.ConnectAsync();
-            await app.WebSocket.SubscribeToNotificationsAsync(app.Notifications);
-
-            app.Location.StopTracking();
-            if (app.Settings.Data.LocationTrackingEnabled && !_cleanedUp && app.Settings.IsAuthenticated)
-            {
-                await app.Location.StartTrackingAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowBackgroundError(
-                ResourceStrings.Get("Error_BackgroundServicesTitle", "Background services error"),
-                $"Failed to start background services: {ex.Message}");
-        }
-        finally
-        {
-            _serviceStartLock.Release();
+            case SessionStartStatus.Failed:
+                ShowBackgroundError(
+                    ResourceStrings.Get("Error_BackgroundServicesTitle", "Background services error"),
+                    $"Failed to start background services: {result.ErrorMessage}");
+                break;
         }
     }
 
     private async void OnRegistrationExpired()
     {
-        if (Interlocked.CompareExchange(ref _reRegistering, 1, 0) != 0)
+        var result = await App.Current.Session.HandleRegistrationExpiredAsync(App.Current.Notifications);
+        if (result == null || result.Status == RegistrationRecoveryStatus.Recovered)
             return;
 
-        try
-        {
-            var app = App.Current;
-            app.SensorManager.Reset();
-            app.Location.StopTracking();
-            await app.WebSocket.DisconnectAsync();
-
-            if (app.Settings.IsAuthenticated && await app.Registration.RegisterDeviceAsync())
-            {
-                await StartBackgroundServicesAsync();
-            }
-            else
-            {
-                ShowBackgroundError(
-                    ResourceStrings.Get("Error_RegistrationExpiredTitle", "Home Assistant registration expired"),
-                    ResourceStrings.Get("Error_RegistrationExpiredMessage", "This device registration was removed from Home Assistant and could not be restored. Please reconnect."));
-                DispatcherQueue.TryEnqueue(NavigateToSetup);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowBackgroundError(
-                ResourceStrings.Get("Error_ReRegistrationFailedTitle", "Re-registration failed"),
-                $"Could not restore Home Assistant device registration: {ex.Message}");
-            DispatcherQueue.TryEnqueue(NavigateToSetup);
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _reRegistering, 0);
-        }
+        ShowBackgroundError(
+            ResourceStrings.Get("Error_RegistrationExpiredTitle", "Home Assistant registration expired"),
+            ResourceStrings.Get("Error_RegistrationExpiredMessage", "This device registration was removed from Home Assistant and could not be restored. Please reconnect."));
+        DispatcherQueue.TryEnqueue(NavigateToSetup);
     }
 
     public void NavigateToSetup()
@@ -403,22 +347,8 @@ public sealed partial class MainWindow : Window
 
     public async Task SwitchServerAsync(string serverId)
     {
-        var switched = await App.Current.Settings.SwitchActiveServerAsync(serverId);
-        if (!switched) return;
-
-        App.Current.RegisterCurrentSecretsForRedaction();
-        await _serviceStartLock.WaitAsync();
-        try
-        {
-            App.Current.SensorManager.Reset();
-            App.Current.Location.StopTracking();
-            App.Current.Webhook.Reset();
-            await App.Current.WebSocket.DisconnectAsync();
-        }
-        finally
-        {
-            _serviceStartLock.Release();
-        }
+        if (!await App.Current.Session.SwitchServerAsync(serverId))
+            return;
 
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -429,29 +359,12 @@ public sealed partial class MainWindow : Window
 
     public async Task RemoveServerAsync(string serverId)
     {
-        var wasActive = string.Equals(App.Current.Settings.Data.ActiveServerId, serverId, StringComparison.Ordinal);
-        if (!await App.Current.Settings.RemoveServerAsync(serverId))
+        var result = await App.Current.Session.RemoveServerAsync(serverId);
+        if (!result.Removed || !result.WasActive)
             return;
 
-        if (!wasActive)
-            return;
-
-        await _serviceStartLock.WaitAsync();
-        try
+        if (result.RemainsAuthenticated)
         {
-            App.Current.SensorManager.Reset();
-            App.Current.Location.StopTracking();
-            App.Current.Webhook.Reset();
-            await App.Current.WebSocket.DisconnectAsync();
-        }
-        finally
-        {
-            _serviceStartLock.Release();
-        }
-
-        if (App.Current.Settings.IsAuthenticated)
-        {
-            App.Current.RegisterCurrentSecretsForRedaction();
             DispatcherQueue.TryEnqueue(() =>
             {
                 ClearDashboardCache();
@@ -593,19 +506,7 @@ public sealed partial class MainWindow : Window
     public async Task DisconnectAsync()
     {
         App.Current.CloseSettingsWindow();
-        await App.Current.TokenService.RevokeAsync();
-        await _serviceStartLock.WaitAsync();
-        try
-        {
-            App.Current.SensorManager.Reset();
-            App.Current.Location.StopTracking();
-            App.Current.Webhook.Reset();
-            await App.Current.WebSocket.DisconnectAsync();
-        }
-        finally
-        {
-            _serviceStartLock.Release();
-        }
+        await App.Current.Session.DisconnectAsync();
         DispatcherQueue.TryEnqueue(() =>
         {
             BringToFront();
@@ -1046,9 +947,7 @@ public sealed partial class MainWindow : Window
         }
         catch { }
 
-        try { App.Current.SensorManager?.StopPeriodicUpdates(); } catch { }
-        try { App.Current.Location?.StopTracking(); } catch { }
-        try { App.Current.DynamicLighting?.Dispose(); } catch { }
+        App.Current.Session.ShutdownSynchronousBestEffort();
         try { TrayIcon.Dispose(); } catch { }
     }
 
@@ -1100,17 +999,8 @@ public sealed partial class MainWindow : Window
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
         TrayIcon.Dispose();
-        if (App.Current.SensorManager is { } sm)
-        {
-            await sm.DisposeAsync();
-        }
-        App.Current.Location?.StopTracking();
-        App.Current.DynamicLighting?.Dispose();
-        if (App.Current.WebSocket is { } ws)
-        {
-            try { await ws.DisconnectAsync(); } catch { }
-            ws.Dispose();
-        }
+        await App.Current.Session.ShutdownAsync();
+        App.Current.WebSocket?.Dispose();
         App.Current.TokenService?.Dispose();
         App.Current.HaApi?.Dispose();
         Close();

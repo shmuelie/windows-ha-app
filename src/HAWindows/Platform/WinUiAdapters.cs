@@ -201,36 +201,8 @@ internal sealed class WinUiTroubleshootingPlatformService : ITroubleshootingPlat
     public Task<bool> ClearWebViewCacheAsync() =>
         App.Current.MainWindow is { } mw ? mw.ClearWebViewCacheAsync() : Task.FromResult(false);
 
-    public async Task<bool> ForceReRegisterAndSyncAsync()
-    {
-        try
-        {
-            var app = App.Current;
-            if (!app.Settings.IsAuthenticated) return false;
-
-            if (!app.Settings.IsRegistered)
-            {
-                if (!await app.Registration.RegisterDeviceAsync())
-                    return false;
-            }
-            else
-            {
-                await app.Registration.UpdateRegistrationAsync();
-            }
-
-            app.SensorManager.Reset();
-            await app.SensorManager.InitializeAsync();
-            await app.SensorManager.UpdateAllSensorsAsync();
-            app.SensorManager.StartPeriodicUpdates();
-            AppLogger.Shared.Info("Troubleshooting", "Forced re-registration and sensor sync completed.");
-            return true;
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Shared.Error("Troubleshooting", "Force re-registration failed", ex);
-            return false;
-        }
-    }
+    public Task<bool> ForceReRegisterAndSyncAsync() =>
+        App.Current.Session.ForceReRegisterAndSyncAsync();
 }
 
 internal sealed class WinUiThemeService : IThemeService
