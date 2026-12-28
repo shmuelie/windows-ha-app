@@ -111,10 +111,10 @@ public class SensorsUiTests
     }
 
     [Fact]
-    public void PermissionStatusService_ReturnsFourWindowsPermissionsWithDeepLinks()
+    public void PermissionStatusService_ReturnsWindowsPermissionsWithDeepLinks()
     {
         var perms = PermissionStatusService.GetSensorPermissions();
-        Assert.Equal(4, perms.Count);
+        Assert.Equal(5, perms.Count);
         Assert.All(perms, p => Assert.StartsWith("ms-settings:", p.SettingsUri, StringComparison.Ordinal));
     }
 }

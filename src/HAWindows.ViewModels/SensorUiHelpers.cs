@@ -48,7 +48,8 @@ public static class SensorFormatting
         "camera_in_use" => "\uE722",
         "active_window" => "\uE737",
         "screen_state" => "\uE72E",
-        "user_active" => "\uE77B",
+        "user_active" or "human_presence" => "\uE77B",
+        "ambient_light" => "\uE706",
         "focus_assist" => "\uE708",
         "uptime" => "\uE823",
         "process_count" => "\uE9D9",
@@ -69,6 +70,7 @@ public static class SensorFormatting
             {
                 "microphone_in_use" or "camera_in_use" => b ? "In Use" : "Idle",
                 "user_active" => b ? "Active" : "Away",
+                "human_presence" => b ? "Present" : "Not Present",
                 "audio_muted" => b ? "Muted" : "Unmuted",
                 "pending_reboot" => b ? "Reboot Required" : "Up to Date",
                 _ => b ? "On" : "Off",

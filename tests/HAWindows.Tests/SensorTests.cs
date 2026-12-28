@@ -357,4 +357,48 @@ public class SensorTests
         var liveState = await live.GetStateAsync();
         Assert.IsType<string>(liveState);
     }
+
+    [Fact]
+    public async Task HumanPresenceAndAmbientLightSensors_HandleReadingsAndMissingHardware()
+    {
+        var present = new HumanPresenceDeviceSensor(
+            () => true,
+            () => new HumanPresenceSnapshot(true, "present", "engaged", 650, "not_present"));
+
+        Assert.True(present.IsAvailableOnDevice());
+        Assert.Equal(true, await present.GetStateAsync());
+        Assert.Equal(SensorCategories.PrivacyAndActivity, ((ISensor)present).Category);
+        var attrs = await present.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal("present", attrs!["presence"]);
+        Assert.Equal("engaged", attrs["engagement"]);
+        Assert.Equal((uint)650, attrs["distance_mm"]);
+
+        var absentHardware = new HumanPresenceDeviceSensor(() => false, () => null);
+        Assert.False(absentHardware.IsAvailableOnDevice());
+        Assert.Null(await absentHardware.GetStateAsync());
+        Assert.Null(await absentHardware.GetAttributesAsync());
+
+        Assert.Equal("present", HumanPresenceDeviceSensor.MapPresence(Windows.Devices.Sensors.HumanPresence.Present));
+        Assert.Equal("not_present", HumanPresenceDeviceSensor.MapPresence(Windows.Devices.Sensors.HumanPresence.NotPresent));
+        Assert.Equal("engaged", HumanPresenceDeviceSensor.MapEngagement(Windows.Devices.Sensors.HumanEngagement.Engaged));
+        Assert.Equal("unengaged", HumanPresenceDeviceSensor.MapEngagement(Windows.Devices.Sensors.HumanEngagement.Unengaged));
+
+        var lux = new AmbientLightSensor(() => true, () => 245.67f);
+        Assert.True(lux.IsAvailableOnDevice());
+        Assert.Equal(245.7, await lux.GetStateAsync());
+        Assert.Equal("illuminance", lux.DeviceClass);
+        Assert.Equal("lx", lux.UnitOfMeasurement);
+        Assert.Equal(SensorCategories.DisplayAndAudio, ((ISensor)lux).Category);
+
+        var noLux = new AmbientLightSensor(() => false, () => null);
+        Assert.False(noLux.IsAvailableOnDevice());
+        Assert.Null(await noLux.GetStateAsync());
+
+        var nanLux = new AmbientLightSensor(() => true, () => float.NaN);
+        Assert.Null(await nanLux.GetStateAsync());
+
+        var perms = HAWindows.Services.PermissionStatusService.GetSensorPermissions();
+        Assert.Contains(perms, p => p.Key == "human_presence" && p.SettingsUri == "ms-settings:privacy-humanpresence");
+    }
 }

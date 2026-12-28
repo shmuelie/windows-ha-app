@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HAWindows.Models;
 using HAWindows.Sensors;
+using Windows.Devices.Sensors;
 using Windows.Media.Control;
 using Windows.Media.Devices;
 using Windows.Networking.Connectivity;
@@ -25,6 +26,7 @@ public sealed partial class SensorManager : IDisposable
     private readonly object _mediaLock = new();
     private GlobalSystemMediaTransportControlsSessionManager? _mediaManager;
     private GlobalSystemMediaTransportControlsSession? _mediaSession;
+    private HumanPresenceSensor? _humanPresenceSensor;
     private readonly HashSet<string> _registeredSensors = new();
     private readonly Dictionary<string, string> _lastSentFingerprints = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _updateLock = new(1, 1);
@@ -80,6 +82,8 @@ public sealed partial class SensorManager : IDisposable
             new ActiveWindowSensor(),
             new ScreenStateSensor(),
             new UserActiveSensor(() => _settings.Data.UserIdleThresholdSeconds),
+            new HumanPresenceDeviceSensor(),
+            new AmbientLightSensor(),
             new FocusAssistSensor(),
             new PowerSourceSensor(),
             new PowerPlanSensor(),
@@ -278,6 +282,7 @@ public sealed partial class SensorManager : IDisposable
         try { NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged; } catch { }
         try { MediaDevice.DefaultAudioRenderDeviceChanged += OnAudioDeviceChanged; } catch { }
         try { MediaDevice.DefaultAudioCaptureDeviceChanged += OnAudioDeviceChanged; } catch { }
+        AttachHumanPresenceEvents();
         _ = AttachMediaSessionEventsAsync();
     }
 
@@ -292,8 +297,35 @@ public sealed partial class SensorManager : IDisposable
         try { NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
         try { MediaDevice.DefaultAudioRenderDeviceChanged -= OnAudioDeviceChanged; } catch { }
         try { MediaDevice.DefaultAudioCaptureDeviceChanged -= OnAudioDeviceChanged; } catch { }
+        DetachHumanPresenceEvents();
         DetachMediaSessionEvents();
     }
+
+    private void AttachHumanPresenceEvents()
+    {
+        try
+        {
+            if (!HumanPresenceDeviceSensor.IsApiSupported()) return;
+            var sensor = HumanPresenceSensor.GetDefault();
+            if (sensor == null) return;
+            _humanPresenceSensor = sensor;
+            _humanPresenceSensor.ReadingChanged += OnHumanPresenceReadingChanged;
+        }
+        catch { }
+    }
+
+    private void DetachHumanPresenceEvents()
+    {
+        var sensor = _humanPresenceSensor;
+        _humanPresenceSensor = null;
+        if (sensor != null)
+        {
+            try { sensor.ReadingChanged -= OnHumanPresenceReadingChanged; } catch { }
+        }
+    }
+
+    private void OnHumanPresenceReadingChanged(HumanPresenceSensor sender, HumanPresenceSensorReadingChangedEventArgs args) =>
+        NotifyExternalEvent("HumanPresenceReadingChanged");
 
     private async Task AttachMediaSessionEventsAsync()
     {

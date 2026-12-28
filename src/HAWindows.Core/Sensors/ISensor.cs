@@ -89,8 +89,8 @@ public static class SensorCategories
         "battery_level" or "battery_state" or "power_source" or "power_plan" or "energy_saver" => BatteryAndPower,
         "network_type" or "wifi_ssid" or "wifi_signal" or "bluetooth_state" or "bluetooth_connected_devices" => Network,
         "cpu_usage" or "memory_usage" or "memory_available" or "storage_free" or "storage_used_percent" => Hardware,
-        "display_count" or "primary_display_resolution" or "audio_output" or "audio_input" or "audio_volume" or "audio_muted" or "media_session" => DisplayAndAudio,
-        "active_window" or "screen_state" or "user_active" or "focus_assist" or "microphone_in_use" or "camera_in_use" => PrivacyAndActivity,
+        "display_count" or "primary_display_resolution" or "audio_output" or "audio_input" or "audio_volume" or "audio_muted" or "media_session" or "ambient_light" => DisplayAndAudio,
+        "active_window" or "screen_state" or "user_active" or "human_presence" or "focus_assist" or "microphone_in_use" or "camera_in_use" => PrivacyAndActivity,
         _ => System,
     };
 }
