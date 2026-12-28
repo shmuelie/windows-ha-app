@@ -41,7 +41,7 @@ public class SensorsUiTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         var vm = new SensorsViewModel(mgr, new ImmediateDispatcher(), scope.Settings);
         await vm.InitializeAsync();
@@ -94,7 +94,7 @@ public class SensorsUiTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         var vm = new SensorDetailViewModel(mgr, scope.Settings, new ImmediateDispatcher());
         await vm.LoadAsync("user_active");

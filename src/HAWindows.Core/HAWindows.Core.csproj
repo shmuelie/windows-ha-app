@@ -22,10 +22,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="11.0.1" />
-  </ItemGroup>
-
-  <ItemGroup>
     <InternalsVisibleTo Include="HAWindows.ViewModels" />
     <InternalsVisibleTo Include="HAWindows.Tests" />
   </ItemGroup>

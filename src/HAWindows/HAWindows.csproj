@@ -66,6 +66,7 @@
     <ProjectReference Include="..\HAWindows.Core\HAWindows.Core.csproj" />
     <ProjectReference Include="..\HAWindows.Dsc\HAWindows.Dsc.csproj" />
     <ProjectReference Include="..\HAWindows.Platform.Desktop\HAWindows.Platform.Desktop.csproj" />
+    <ProjectReference Include="..\HAWindows.Sensors.Desktop\HAWindows.Sensors.Desktop.csproj" />
     <ProjectReference Include="..\HAWindows.ViewModels\HAWindows.ViewModels.csproj" />
   </ItemGroup>
 

@@ -198,7 +198,7 @@ public class PlatformAbstractionsTests : IDisposable
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         var provider = new FakePermissionStatusProvider(
         [

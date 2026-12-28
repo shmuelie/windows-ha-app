@@ -13,14 +13,21 @@ public sealed class SettingsService
     private readonly string _settingsFolder;
     private readonly string _settingsFile;
     private readonly ISecretProtector _secretProtector;
+    private readonly IReadOnlyDictionary<string, bool>? _defaultEnabledSensors;
     private readonly SemaphoreSlim _ioLock = new(1, 1);
 
-    public SettingsService(IAppStoragePaths storagePaths, ISecretProtector? secretProtector = null)
-        : this(storagePaths.SettingsFilePath, secretProtector)
+    public SettingsService(
+        IAppStoragePaths storagePaths,
+        ISecretProtector? secretProtector = null,
+        IEnumerable<string>? defaultEnabledSensorIds = null)
+        : this(storagePaths.SettingsFilePath, secretProtector, defaultEnabledSensorIds)
     {
     }
 
-    public SettingsService(string settingsFilePath, ISecretProtector? secretProtector = null)
+    public SettingsService(
+        string settingsFilePath,
+        ISecretProtector? secretProtector = null,
+        IEnumerable<string>? defaultEnabledSensorIds = null)
     {
         if (string.IsNullOrWhiteSpace(settingsFilePath))
             throw new ArgumentException("Settings file path must not be empty.", nameof(settingsFilePath));
@@ -28,6 +35,9 @@ public sealed class SettingsService
         _settingsFile = settingsFilePath;
         _settingsFolder = Path.GetDirectoryName(settingsFilePath) ?? ".";
         _secretProtector = secretProtector ?? PassthroughSecretProtector.Instance;
+        _defaultEnabledSensors = defaultEnabledSensorIds != null
+            ? AppSettings.CreateDefaultEnabledSensors(defaultEnabledSensorIds)
+            : null;
     }
 
     public AppSettings Data { get; private set; } = new();
@@ -83,12 +93,33 @@ public sealed class SettingsService
             Data.HomeWifiSsids ??= new List<string>();
             Data.AllowedRemoteLaunchApps ??= new List<string>();
             Data.EnabledSensors ??= new Dictionary<string, bool>();
-            foreach (var (sensorId, defaultEnabled) in AppSettings.CreateDefaultEnabledSensors())
+            if (_defaultEnabledSensors != null)
             {
-                if (!Data.EnabledSensors.ContainsKey(sensorId))
+                if (!File.Exists(_settingsFile))
                 {
-                    Data.EnabledSensors[sensorId] = defaultEnabled;
-                    needsSave = true;
+                    Data.EnabledSensors = new Dictionary<string, bool>(_defaultEnabledSensors, StringComparer.Ordinal);
+                }
+                else
+                {
+                    foreach (var (sensorId, defaultEnabled) in _defaultEnabledSensors)
+                    {
+                        if (!Data.EnabledSensors.ContainsKey(sensorId))
+                        {
+                            Data.EnabledSensors[sensorId] = defaultEnabled;
+                            needsSave = true;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                foreach (var (sensorId, defaultEnabled) in AppSettings.CreateDefaultEnabledSensors())
+                {
+                    if (!Data.EnabledSensors.ContainsKey(sensorId))
+                    {
+                        Data.EnabledSensors[sensorId] = defaultEnabled;
+                        needsSave = true;
+                    }
                 }
             }
 

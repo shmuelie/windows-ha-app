@@ -107,6 +107,17 @@ public sealed class AppSettings
     // Sensor enable/disable map
     public Dictionary<string, bool> EnabledSensors { get; set; } = CreateDefaultEnabledSensors();
 
+    public static Dictionary<string, bool> CreateDefaultEnabledSensors(IEnumerable<string> sensorIds)
+    {
+        var map = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var id in sensorIds)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+                map[id] = true;
+        }
+        return map;
+    }
+
     public static Dictionary<string, bool> CreateDefaultEnabledSensors() => new()
     {
         ["battery_level"] = true,
