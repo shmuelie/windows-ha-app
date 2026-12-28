@@ -125,6 +125,8 @@ public sealed class AppSettings
         ["active_window"] = true,
         ["screen_state"] = true,
         ["user_active"] = true,
+        ["human_presence"] = true,
+        ["ambient_light"] = true,
         ["focus_assist"] = true,
         ["power_source"] = true,
         ["power_plan"] = true,

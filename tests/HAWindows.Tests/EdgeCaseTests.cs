@@ -42,6 +42,8 @@ public class EdgeCaseTests
             new HAWindows.Sensors.ActiveWindowSensor(),
             new HAWindows.Sensors.ScreenStateSensor(),
             new HAWindows.Sensors.UserActiveSensor(),
+            new HAWindows.Sensors.HumanPresenceDeviceSensor(),
+            new HAWindows.Sensors.AmbientLightSensor(),
             new HAWindows.Sensors.FocusAssistSensor(),
             new HAWindows.Sensors.PowerSourceSensor(),
             new HAWindows.Sensors.PowerPlanSensor(),

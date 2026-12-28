@@ -60,6 +60,12 @@ public static class PermissionStatusService
                 "Used to report Bluetooth radio state and connected devices",
                 ReadConsentStoreState("bluetoothSync"),
                 "ms-settings:bluetooth"),
+            new SensorPermissionInfo(
+                "human_presence",
+                "Human Presence",
+                "Used to report PC presence and engagement on supported Windows 11 hardware",
+                ReadConsentStoreState("humanPresence"),
+                "ms-settings:privacy-humanpresence"),
         ];
     }
 

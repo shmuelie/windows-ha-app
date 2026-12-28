@@ -17,15 +17,15 @@ public class CoverageTests
     public void TotalSensorCount_MatchesDefaultEnabledSensors()
     {
         var sensors = CreateAllSensors();
-        Assert.Equal(34, sensors.Length);
+        Assert.Equal(36, sensors.Length);
         Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, sensors.Length);
     }
 
     [Fact]
-    public void EnabledSensors_Count_Is34()
+    public void EnabledSensors_Count_Is36()
     {
         var settings = new AppSettings();
-        Assert.Equal(34, settings.EnabledSensors.Count);
+        Assert.Equal(36, settings.EnabledSensors.Count);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class CoverageTests
         // Valid HA device classes for sensor and binary_sensor
         var validSensorClasses = new HashSet<string?>
         {
-            null, "battery", "data_size", "duration", "connectivity", "occupancy", "update",
+            null, "battery", "data_size", "duration", "connectivity", "occupancy", "update", "illuminance",
         };
 
         foreach (var sensor in CreateAllSensors())
@@ -65,7 +65,7 @@ public class CoverageTests
             .Where(s => s.SensorType == "binary_sensor")
             .ToList();
 
-        Assert.Equal(7, binarySensors.Count); // bluetooth, audio_muted, user_active, energy_saver, pending_reboot, microphone, camera
+        Assert.Equal(8, binarySensors.Count); // bluetooth, audio_muted, user_active, human_presence, energy_saver, pending_reboot, microphone, camera
         foreach (var sensor in binarySensors)
         {
             Assert.Null(sensor.UnitOfMeasurement);
@@ -359,7 +359,7 @@ public class CoverageTests
         new DisplayCountSensor(), new PrimaryDisplayResolutionSensor(),
         new BluetoothStateSensor(), new ConnectedBluetoothDevicesSensor(),
         new AudioOutputSensor(), new AudioInputSensor(), new AudioVolumeSensor(), new AudioMutedSensor(), new MediaSessionSensor(),
-        new ActiveWindowSensor(), new ScreenStateSensor(), new UserActiveSensor(), new FocusAssistSensor(),
+        new ActiveWindowSensor(), new ScreenStateSensor(), new UserActiveSensor(), new HumanPresenceDeviceSensor(), new AmbientLightSensor(), new FocusAssistSensor(),
         new PowerSourceSensor(), new PowerPlanSensor(), new EnergySaverSensor(), new PendingRebootSensor(), new UptimeSensor(),
         new ProcessCountSensor(), new CurrentUserSensor(), new AppVersionSensor(),
         new MicrophoneInUseSensor(), new CameraInUseSensor(),
