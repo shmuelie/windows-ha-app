@@ -886,6 +886,7 @@ public sealed partial class MainWindow : Window
             await sm.DisposeAsync();
         }
         App.Current.Location?.StopTracking();
+        App.Current.DynamicLighting?.Dispose();
         if (App.Current.WebSocket is { } ws)
         {
             try { await ws.DisconnectAsync(); } catch { }

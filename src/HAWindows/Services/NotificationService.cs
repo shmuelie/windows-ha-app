@@ -547,6 +547,11 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                     }
                     break;
 
+                case "command_dynamic_lighting":
+                    if (parsed.DynamicLighting != null)
+                        _ = App.Current.DynamicLighting.ApplyCommandAsync(parsed.DynamicLighting);
+                    break;
+
                 case "command_keep_screen_on":
                     if (string.Equals(parsed.CommandArg, "off", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(parsed.CommandArg, "false", StringComparison.OrdinalIgnoreCase))

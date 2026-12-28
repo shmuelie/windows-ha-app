@@ -84,6 +84,7 @@ HA Windows supports silent remote commands sent via `message`:
 | `command_sleep` / `command_hibernate` | Suspends or hibernates Windows (**opt-in** under *Power & Display Off Commands*) |
 | `command_shutdown` / `command_restart` | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`; **opt-in**) |
 | `command_launch_app` | Launches an executable strictly matching the user's configured allowlist (`data.command`: alias or exact path; **opt-in**) |
+| `command_dynamic_lighting` | Controls Windows 11 Dynamic Lighting (HID LampArray) peripherals (`data.color`, `data.effect`: `solid`/`flash`/`off`/`restore`, `data.brightness`, `data.duration_ms`; **opt-in**) |
 
 ```yaml
 action: notify.mobile_app_my_pc

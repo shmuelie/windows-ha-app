@@ -502,6 +502,19 @@
             </ctk:SettingsCard>
 
             <ctk:SettingsCard
+                Header="Windows Dynamic Lighting Integration"
+                Description="Opt in to control Windows 11 HID LampArray RGB peripherals from Home Assistant (configure priority in Windows Settings → Personalization → Dynamic Lighting)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE781;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="DynamicLightingToggle"
+                    AutomationProperties.AutomationId="DynamicLightingToggle"
+                    AutomationProperties.Name="Windows Dynamic Lighting Integration"
+                    Toggled="DynamicLightingToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
                 Header="Notification History"
                 Description="Review recent notifications and remote commands received on this PC">
                 <ctk:SettingsCard.HeaderIcon>

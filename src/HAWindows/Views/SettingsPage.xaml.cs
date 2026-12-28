@@ -49,6 +49,7 @@ public sealed partial class SettingsPage : Page
             PowerRemoteCommandsToggle.IsOn = ViewModel.PowerRemoteCommandsEnabled;
             AppLaunchRemoteCommandsToggle.IsOn = ViewModel.AppLaunchRemoteCommandsEnabled;
             AllowedRemoteLaunchAppsBox.Text = ViewModel.AllowedRemoteLaunchAppsText;
+            DynamicLightingToggle.IsOn = ViewModel.DynamicLightingEnabled;
             PageZoomBox.Value = ViewModel.PageZoomPercent;
             LaunchInFullscreenToggle.IsOn = ViewModel.LaunchInFullscreen;
             KeepScreenOnToggle.IsOn = ViewModel.KeepScreenOn;
@@ -217,6 +218,16 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SaveAllowedRemoteLaunchAppsAsync(AllowedRemoteLaunchAppsBox.Text);
+    }
+
+    private async void DynamicLightingToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetDynamicLightingEnabledAsync(DynamicLightingToggle.IsOn);
+        if (DynamicLightingToggle.IsOn)
+            App.Current.DynamicLighting.Start();
+        else
+            App.Current.DynamicLighting.Stop();
     }
 
     private void OpenNotificationHistoryButton_Click(object sender, RoutedEventArgs e)

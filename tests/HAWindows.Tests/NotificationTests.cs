@@ -182,4 +182,39 @@ public class NotificationTests
         Assert.Equal(300, RemoteCommandPolicy.ParseShutdownDelaySeconds("999"));
         Assert.Equal(0, RemoteCommandPolicy.ParseShutdownDelaySeconds("-5"));
     }
+
+    [Fact]
+    public async Task DynamicLighting_ParsesColorsCommandsAndGating()
+    {
+        Assert.True(DynamicLightingService.TryParseColor("#FF8000", out var r, out var g, out var b));
+        Assert.Equal((255, 128, 0), (r, g, b));
+        Assert.True(DynamicLightingService.TryParseColor("0,255,128", out r, out g, out b));
+        Assert.Equal((0, 255, 128), (r, g, b));
+        Assert.True(DynamicLightingService.TryParseColor("red", out r, out g, out b));
+        Assert.Equal((255, 0, 0), (r, g, b));
+        Assert.False(DynamicLightingService.TryParseColor("not-a-color", out _, out _, out _));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(
+            """{"message":"command_dynamic_lighting","data":{"color":"#00FFAA","effect":"flash","brightness":80,"duration_ms":1500}}""");
+        var parsed = NotificationPayloadParser.Parse(doc.RootElement);
+        Assert.True(parsed.IsRemoteCommand);
+        Assert.NotNull(parsed.DynamicLighting);
+        Assert.Equal("flash", parsed.DynamicLighting!.Effect);
+        Assert.Equal((byte)0, parsed.DynamicLighting.Red);
+        Assert.Equal((byte)255, parsed.DynamicLighting.Green);
+        Assert.Equal((byte)170, parsed.DynamicLighting.Blue);
+        Assert.Equal(0.8, parsed.DynamicLighting.Brightness!.Value, 3);
+        Assert.Equal(1500, parsed.DynamicLighting.DurationMs);
+
+        var settings = new HAWindows.Models.AppSettings();
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_dynamic_lighting", null, out _));
+        settings.DynamicLightingEnabled = true;
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_dynamic_lighting", null, out _));
+
+        var sensor = new HAWindows.Sensors.DynamicLightingSensor(() => Task.FromResult<IReadOnlyList<string>>(["Keyboard", "Mouse"]));
+        Assert.Equal(2, await sensor.GetStateAsync());
+        var attrs = await sensor.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal("Keyboard, Mouse", attrs!["devices"]);
+    }
 }
