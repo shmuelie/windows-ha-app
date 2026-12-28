@@ -27,7 +27,7 @@ public static partial class WidgetComServer
     {
         ComWrappersSupport.InitializeComWrappers();
 
-        var settings = new SettingsService();
+        var settings = new SettingsService(DesktopAppStoragePaths.Default, Helpers.DpapiSecretProtector.Instance);
         settings.LoadAsync().GetAwaiter().GetResult();
 
         using var tokenService = new TokenService(settings);

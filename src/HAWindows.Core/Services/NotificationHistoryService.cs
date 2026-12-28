@@ -275,12 +275,17 @@ public sealed class NotificationHistoryService
         }
     }
 
-    public NotificationHistoryService(string? filePath = null)
+    public NotificationHistoryService(IAppStoragePaths storagePaths)
+        : this(storagePaths.NotificationHistoryFilePath)
     {
-        _filePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HAWindows",
-            "notification-history.json");
+    }
+
+    public NotificationHistoryService(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("Notification history file path must not be empty.", nameof(filePath));
+
+        _filePath = filePath;
     }
 
     public IReadOnlyList<NotificationHistoryEntry> GetEntries()

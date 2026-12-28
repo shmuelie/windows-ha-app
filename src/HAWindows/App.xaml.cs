@@ -23,8 +23,9 @@ public partial class App : Application
     public KioskEnvironmentState KioskState { get; private set; } = KioskEnvironmentState.NormalDesktop;
 
     // Convenience accessors backed by DI container
-    public SettingsService Settings { get; } = new();
-    public NotificationHistoryService NotificationHistory { get; } = new();
+    public IAppStoragePaths StoragePaths { get; } = DesktopAppStoragePaths.Default;
+    public SettingsService Settings { get; } = new(DesktopAppStoragePaths.Default, DpapiSecretProtector.Instance);
+    public NotificationHistoryService NotificationHistory { get; } = new(DesktopAppStoragePaths.Default);
     public AppLogger Logger => AppLogger.Shared;
     public AppLockService AppLock { get; private set; } = null!;
     public TokenService TokenService { get; private set; } = null!;
@@ -44,6 +45,7 @@ public partial class App : Application
 
     public App(AppInstance? mainInstance, bool startMinimized, bool kioskFlag = false)
     {
+        AppLogger.ConfigureShared(new AppLogger(DesktopAppStoragePaths.Default));
         _mainInstance = mainInstance;
         _startMinimized = startMinimized;
         _kioskFlag = kioskFlag;
@@ -68,10 +70,12 @@ public partial class App : Application
         AppLogger.Shared.Error(source, "Unhandled exception", ex);
         try
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HAWindows");
-            Directory.CreateDirectory(dir);
+            var crashPath = DesktopAppStoragePaths.Default.CrashLogFilePath;
+            var dir = Path.GetDirectoryName(crashPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
             File.AppendAllText(
-                Path.Combine(dir, "crash.log"),
+                crashPath,
                 $"[{DateTimeOffset.UtcNow:o}] [{source}] {ex}{Environment.NewLine}{Environment.NewLine}");
         }
         catch { }
@@ -116,6 +120,12 @@ public partial class App : Application
 
         // Build explicit AOT-safe DI container
         var services = new ServiceCollection();
+        services.AddSingleton<IAppStoragePaths>(StoragePaths);
+        services.AddSingleton<ISecretProtector>(DpapiSecretProtector.Instance);
+        services.AddSingleton<IDeviceInfoProvider>(RegistryDeviceInfoProvider.Default);
+        services.AddSingleton<IPermissionStatusProvider>(RegistryPermissionStatusProvider.Default);
+        services.AddSingleton<IMicrophoneRecorderFactory>(Win32MicrophoneRecorderFactory.Default);
+        services.AddSingleton<IKioskEnvironmentDetector, WindowsKioskEnvironmentDetector>();
         services.AddSingleton(AppLogger.Shared);
         services.AddSingleton<IAppInfoProvider, MsixAppInfoProvider>();
         services.AddSingleton(Settings);
@@ -131,7 +141,8 @@ public partial class App : Application
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<HaApiService>(),
             sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<IAppInfoProvider>()));
+            sp.GetRequiredService<IAppInfoProvider>(),
+            sp.GetRequiredService<IDeviceInfoProvider>()));
         services.AddSingleton<SensorManager>(sp => new SensorManager(
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<SettingsService>(),
@@ -172,7 +183,8 @@ public partial class App : Application
         services.AddTransient<SensorsViewModel>(sp => new SensorsViewModel(
             sp.GetRequiredService<SensorManager>(),
             sp.GetRequiredService<IUiDispatcher>(),
-            sp.GetRequiredService<SettingsService>()));
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<IPermissionStatusProvider>()));
         services.AddTransient<SensorDetailViewModel>(sp => new SensorDetailViewModel(
             sp.GetRequiredService<SensorManager>(),
             sp.GetRequiredService<SettingsService>(),
@@ -183,7 +195,8 @@ public partial class App : Application
         services.AddTransient<AssistViewModel>(sp => new AssistViewModel(
             sp.GetRequiredService<IAssistService>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<IUiDispatcher>()));
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<IMicrophoneRecorderFactory>()));
         services.AddTransient<QuickControlsViewModel>(sp => new QuickControlsViewModel(
             sp.GetRequiredService<QuickControlsService>(),
             sp.GetRequiredService<IUiDispatcher>()));

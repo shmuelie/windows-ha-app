@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\HAWindows.Core\HAWindows.Core.csproj" />
     <ProjectReference Include="..\..\src\HAWindows.Dsc\HAWindows.Dsc.csproj" />
+    <ProjectReference Include="..\..\src\HAWindows.Platform.Desktop\HAWindows.Platform.Desktop.csproj" />
     <ProjectReference Include="..\..\src\HAWindows.ViewModels\HAWindows.ViewModels.csproj" />
   </ItemGroup>
 </Project>

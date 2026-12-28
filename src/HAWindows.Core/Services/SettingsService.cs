@@ -10,26 +10,24 @@ namespace HAWindows.Services;
 /// </summary>
 public sealed class SettingsService
 {
-    private static readonly string DefaultSettingsFolder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "HAWindows");
-
     private readonly string _settingsFolder;
     private readonly string _settingsFile;
+    private readonly ISecretProtector _secretProtector;
     private readonly SemaphoreSlim _ioLock = new(1, 1);
 
-    public SettingsService(string? settingsFilePath = null)
+    public SettingsService(IAppStoragePaths storagePaths, ISecretProtector? secretProtector = null)
+        : this(storagePaths.SettingsFilePath, secretProtector)
     {
-        if (!string.IsNullOrWhiteSpace(settingsFilePath))
-        {
-            _settingsFile = settingsFilePath;
-            _settingsFolder = Path.GetDirectoryName(settingsFilePath) ?? DefaultSettingsFolder;
-        }
-        else
-        {
-            _settingsFolder = DefaultSettingsFolder;
-            _settingsFile = Path.Combine(DefaultSettingsFolder, "settings.json");
-        }
+    }
+
+    public SettingsService(string settingsFilePath, ISecretProtector? secretProtector = null)
+    {
+        if (string.IsNullOrWhiteSpace(settingsFilePath))
+            throw new ArgumentException("Settings file path must not be empty.", nameof(settingsFilePath));
+
+        _settingsFile = settingsFilePath;
+        _settingsFolder = Path.GetDirectoryName(settingsFilePath) ?? ".";
+        _secretProtector = secretProtector ?? PassthroughSecretProtector.Instance;
     }
 
     public AppSettings Data { get; private set; } = new();
@@ -334,10 +332,10 @@ public sealed class SettingsService
                 ServerUrl = s.ServerUrl,
                 RemoteUiUrl = s.RemoteUiUrl,
                 CloudhookUrl = s.CloudhookUrl,
-                AccessToken = SecretProtector.Protect(s.AccessToken),
-                RefreshToken = SecretProtector.Protect(s.RefreshToken),
-                WebhookId = SecretProtector.Protect(s.WebhookId),
-                WebhookSecret = SecretProtector.Protect(s.WebhookSecret),
+                AccessToken = _secretProtector.Protect(s.AccessToken),
+                RefreshToken = _secretProtector.Protect(s.RefreshToken),
+                WebhookId = _secretProtector.Protect(s.WebhookId),
+                WebhookSecret = _secretProtector.Protect(s.WebhookSecret),
                 DeviceId = s.DeviceId,
                 DeviceName = s.DeviceName,
                 HomeWifiSsids = [.. s.HomeWifiSsids],
@@ -349,10 +347,10 @@ public sealed class SettingsService
                 ActiveServerId = Data.ActiveServerId,
                 Servers = persistedServers,
                 ServerUrl = Data.ServerUrl,
-                AccessToken = SecretProtector.Protect(Data.AccessToken),
-                RefreshToken = SecretProtector.Protect(Data.RefreshToken),
-                WebhookId = SecretProtector.Protect(Data.WebhookId),
-                WebhookSecret = SecretProtector.Protect(Data.WebhookSecret),
+                AccessToken = _secretProtector.Protect(Data.AccessToken),
+                RefreshToken = _secretProtector.Protect(Data.RefreshToken),
+                WebhookId = _secretProtector.Protect(Data.WebhookId),
+                WebhookSecret = _secretProtector.Protect(Data.WebhookSecret),
                 CloudhookUrl = Data.CloudhookUrl,
                 RemoteUiUrl = Data.RemoteUiUrl,
                 DeviceId = Data.DeviceId,
@@ -414,9 +412,9 @@ public sealed class SettingsService
         }
     }
 
-    private static string? UnprotectSecret(string? stored, ref bool needsSave)
+    private string? UnprotectSecret(string? stored, ref bool needsSave)
     {
-        var value = SecretProtector.Unprotect(stored, out var wasPlaintext);
+        var value = _secretProtector.Unprotect(stored, out var wasPlaintext);
         if (wasPlaintext && !string.IsNullOrEmpty(value))
             needsSave = true;
         return value;

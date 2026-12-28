@@ -156,7 +156,7 @@ public class SettingsServiceTests : IDisposable
     public async Task SaveAsync_EncryptsSecretsOnDisk_AndRoundTripsInMemory()
     {
         var path = TempSettingsPath("encrypted.json");
-        var svc = new SettingsService(path);
+        var svc = new SettingsService(path, Helpers.DpapiSecretProtector.Instance);
         await svc.LoadAsync();
         svc.Data.ServerUrl = "http://ha.local:8123";
         svc.Data.AccessToken = "secret-access-token-123";
@@ -172,7 +172,7 @@ public class SettingsServiceTests : IDisposable
         Assert.DoesNotContain("secret-webhook-key-000", rawJson);
         Assert.Contains("dpapi:", rawJson);
 
-        var reloaded = new SettingsService(path);
+        var reloaded = new SettingsService(path, Helpers.DpapiSecretProtector.Instance);
         await reloaded.LoadAsync();
         Assert.Equal("secret-access-token-123", reloaded.Data.AccessToken);
         Assert.Equal("secret-refresh-token-456", reloaded.Data.RefreshToken);
@@ -193,7 +193,7 @@ public class SettingsServiceTests : IDisposable
         }
         """);
 
-        var svc = new SettingsService(path);
+        var svc = new SettingsService(path, Helpers.DpapiSecretProtector.Instance);
         await svc.LoadAsync();
 
         Assert.Equal("legacy-plaintext-refresh", svc.Data.RefreshToken);

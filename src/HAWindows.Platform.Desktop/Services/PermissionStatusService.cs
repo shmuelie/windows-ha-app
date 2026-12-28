@@ -2,30 +2,6 @@ using Microsoft.Win32;
 
 namespace HAWindows.Services;
 
-public enum PermissionAccessState
-{
-    Allowed,
-    Denied,
-    Unknown,
-}
-
-public sealed record SensorPermissionInfo(
-    string Key,
-    string Name,
-    string Description,
-    PermissionAccessState State,
-    string SettingsUri)
-{
-    public string StatusLabel => State switch
-    {
-        PermissionAccessState.Allowed => "Allowed",
-        PermissionAccessState.Denied => "Denied",
-        _ => "Check Windows Settings",
-    };
-
-    public bool IsDenied => State == PermissionAccessState.Denied;
-}
-
 /// <summary>
 /// Inspects Windows privacy ConsentStore registry settings for sensor-related capabilities
 /// and provides ms-settings: deep links to manage them.
@@ -84,4 +60,15 @@ public static class PermissionStatusService
         catch { }
         return PermissionAccessState.Unknown;
     }
+}
+
+/// <summary>
+/// Desktop registry-backed <see cref="IPermissionStatusProvider"/>.
+/// </summary>
+public sealed class RegistryPermissionStatusProvider : IPermissionStatusProvider
+{
+    public static RegistryPermissionStatusProvider Default { get; } = new();
+
+    public IReadOnlyList<SensorPermissionInfo> GetSensorPermissions() =>
+        PermissionStatusService.GetSensorPermissions();
 }
