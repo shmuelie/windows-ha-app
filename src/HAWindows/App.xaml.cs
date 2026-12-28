@@ -232,6 +232,11 @@ public partial class App : Application
             _pendingBringToFront = false;
         }
 
+        if (LaunchArguments.HasRestartedFlag(Environment.GetCommandLineArgs().Skip(1)))
+        {
+            Logger.Info("App", "HA Windows relaunched automatically by Windows Restart Manager.");
+        }
+
         var launchMinimized = _startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized);
         var targetsSettingsOnly = IsSettingsWindowUri(initialProtocolUri) ||
                                   (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri));
@@ -241,10 +246,12 @@ public partial class App : Application
         if (!shouldShowMainWindow && (launchMinimized || targetsSettingsOnly))
         {
             MainWindow.EnsureTrayIconCreated();
+            MainWindow.UpdateRestartRegistration(isHiddenToTray: true);
         }
         else
         {
             MainWindow.Activate();
+            MainWindow.UpdateRestartRegistration(isHiddenToTray: false);
         }
 
         if (initialProtocolUri != null)

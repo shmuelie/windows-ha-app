@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
     private GlobalHotkeyManager? _hotkeyManager;
+    private ApplicationRestartManager? _restartManager;
     private readonly SemaphoreSlim _serviceStartLock = new(1, 1);
     private bool _isExiting;
     private int _reRegistering;
@@ -91,6 +92,8 @@ public sealed partial class MainWindow : Window
 
         _hotkeyManager = new GlobalHotkeyManager(_hWnd, () => DispatcherQueue.TryEnqueue(() => OpenAssist()));
         RefreshAssistHotkey();
+
+        _restartManager = new ApplicationRestartManager(_hWnd, OnWindowsSessionEnding, App.Current.Logger);
 
         App.Current.QuickControls.ActionsChanged += OnQuickActionsChanged;
         RebuildTrayQuickActions();
@@ -865,14 +868,39 @@ public sealed partial class MainWindow : Window
             _ = PersistWindowBoundsIfDirtyAsync();
             App.Current.AppLock.OnWindowHiddenOrMinimized();
             _appWindow.Hide();
+            UpdateRestartRegistration(isHiddenToTray: true);
             return;
         }
 
         if (!_cleanedUp)
         {
             args.Cancel = true;
+            _restartManager?.Unregister();
             _ = ShutdownAndCloseAsync();
         }
+    }
+
+    public void UpdateRestartRegistration(bool isHiddenToTray)
+    {
+        _restartManager?.Register(isHiddenToTray);
+    }
+
+    private void OnWindowsSessionEnding()
+    {
+        if (_cleanedUp) return;
+        _cleanedUp = true;
+        _isExiting = true;
+        App.Current.Logger.Info("MainWindow", "Windows session ending (WM_ENDSESSION); flushing state.");
+        try
+        {
+            Task.Run(PersistWindowBoundsIfDirtyAsync).Wait(TimeSpan.FromSeconds(2));
+        }
+        catch { }
+
+        try { App.Current.SensorManager?.StopPeriodicUpdates(); } catch { }
+        try { App.Current.Location?.StopTracking(); } catch { }
+        try { App.Current.DynamicLighting?.Dispose(); } catch { }
+        try { TrayIcon.Dispose(); } catch { }
     }
 
     public void EnsureTrayIconCreated()
@@ -890,11 +918,13 @@ public sealed partial class MainWindow : Window
         }
         Activate();
         _ = SetForegroundWindow(_hWnd);
+        UpdateRestartRegistration(isHiddenToTray: false);
     }
 
     private void ExitApp()
     {
         _isExiting = true;
+        _restartManager?.Unregister();
         _ = ShutdownAndCloseAsync();
     }
 
@@ -915,6 +945,8 @@ public sealed partial class MainWindow : Window
         TaskbarBadgeService.Clear();
         _hotkeyManager?.Dispose();
         _hotkeyManager = null;
+        _restartManager?.Dispose();
+        _restartManager = null;
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
         TrayIcon.Dispose();

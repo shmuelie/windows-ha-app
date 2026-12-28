@@ -7,6 +7,7 @@ public static class LaunchArguments
 {
     public const string SingleInstanceKey = "shmuelie.HAWindows.MainInstance";
     public const string MinimizedFlag = "--minimized";
+    public const string RestartedFlag = "--restarted";
     public const string NavigateFlag = "--navigate";
 
     public const string DashboardUri = "hawindows://dashboard";
@@ -15,14 +16,27 @@ public static class LaunchArguments
     public const string AssistUri = "hawindows://assist";
     public const string ActionUriPrefix = "hawindows://action/";
 
-    public static bool HasMinimizedFlag(IEnumerable<string>? args)
+    public static bool HasMinimizedFlag(IEnumerable<string>? args) => HasFlag(args, MinimizedFlag);
+
+    public static bool HasRestartedFlag(IEnumerable<string>? args) => HasFlag(args, RestartedFlag);
+
+    public static string BuildRestartArguments(bool isHiddenToTray, bool isKioskMode = false)
+    {
+        if (isKioskMode)
+            return $"{RestartedFlag} --kiosk";
+        if (isHiddenToTray)
+            return $"{RestartedFlag} {MinimizedFlag}";
+        return RestartedFlag;
+    }
+
+    private static bool HasFlag(IEnumerable<string>? args, string flag)
     {
         if (args is null)
             return false;
 
         foreach (var arg in args)
         {
-            if (string.Equals(arg?.Trim(), MinimizedFlag, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(arg?.Trim(), flag, StringComparison.OrdinalIgnoreCase))
                 return true;
         }
 
