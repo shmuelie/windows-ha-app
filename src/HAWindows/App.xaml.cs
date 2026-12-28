@@ -80,6 +80,7 @@ public partial class App : Application
     private readonly object _activationLock = new();
     private bool _windowReady;
     private Uri? _pendingProtocolUri;
+    private Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation? _pendingShareOperation;
     private bool _pendingBringToFront;
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
@@ -232,15 +233,20 @@ public partial class App : Application
             initialProtocolUri = cliNavUri;
         }
 
+        var initialShareOperation = TryExtractShareOperation(activationArgs);
+
         MainWindow = new MainWindow();
 
         Uri? pendingProtocolUri;
+        Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation? pendingShareOp;
         bool pendingBringToFront;
         lock (_activationLock)
         {
             _windowReady = true;
             pendingProtocolUri = _pendingProtocolUri;
             _pendingProtocolUri = null;
+            pendingShareOp = _pendingShareOperation;
+            _pendingShareOperation = null;
             pendingBringToFront = _pendingBringToFront;
             _pendingBringToFront = false;
         }
@@ -250,12 +256,16 @@ public partial class App : Application
             Logger.Info("App", "HA Windows relaunched automatically by Windows Restart Manager.");
         }
 
+        var hasShareOperation = initialShareOperation != null || pendingShareOp != null;
         var launchMinimized = !KioskState.IsKioskActive &&
+                              !hasShareOperation &&
                               (_startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized));
         var targetsSettingsOnly = !KioskState.GateSettingsAndAdminActions &&
+                                  !hasShareOperation &&
                                   (IsSettingsWindowUri(initialProtocolUri) ||
                                    (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri)));
         var shouldShowMainWindow = KioskState.IsKioskActive ||
+                                   hasShareOperation ||
                                    (!targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null)) ||
                                    pendingBringToFront ||
                                    !Settings.IsAuthenticated;
@@ -278,6 +288,15 @@ public partial class App : Application
         if (pendingProtocolUri != null)
         {
             MainWindow.HandleProtocolUri(pendingProtocolUri);
+        }
+
+        if (initialShareOperation != null)
+        {
+            _ = MainWindow.HandleShareOperationAsync(initialShareOperation);
+        }
+        else if (pendingShareOp != null)
+        {
+            _ = MainWindow.HandleShareOperationAsync(pendingShareOp);
         }
 
         Notifications.FlushPendingNavigation();
@@ -428,6 +447,29 @@ public partial class App : Application
             return;
         }
 
+        var shareOp = TryExtractShareOperation(args);
+        if (shareOp != null)
+        {
+            MainWindow? shareWindow;
+            lock (_activationLock)
+            {
+                if (!_windowReady || MainWindow == null)
+                {
+                    _pendingShareOperation = shareOp;
+                    _pendingBringToFront = true;
+                    return;
+                }
+                shareWindow = MainWindow;
+            }
+
+            shareWindow.DispatcherQueue.TryEnqueue(() =>
+            {
+                shareWindow.BringToFront();
+                _ = shareWindow.HandleShareOperationAsync(shareOp);
+            });
+            return;
+        }
+
         var navigationUri = TryExtractNavigationUri(args);
         if (navigationUri != null)
         {
@@ -482,6 +524,18 @@ public partial class App : Application
             LaunchArguments.TryParseNavigationUri(launchArgs.Arguments, out var launchUri))
         {
             return launchUri;
+        }
+
+        return null;
+    }
+
+    private static Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation? TryExtractShareOperation(
+        Microsoft.Windows.AppLifecycle.AppActivationArguments args)
+    {
+        if (args.Kind == ExtendedActivationKind.ShareTarget &&
+            args.Data is Windows.ApplicationModel.Activation.IShareTargetActivatedEventArgs shareArgs)
+        {
+            return shareArgs.ShareOperation;
         }
 
         return null;
