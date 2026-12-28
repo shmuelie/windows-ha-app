@@ -1,0 +1,72 @@
+{
+  "version": 3,
+  "actions": [
+    {
+      "id": "HAWindows.AskAssist",
+      "description": "Ask Home Assistant Assist",
+      "icon": "ms-resource://Files/Assets/Square44x44Logo.png",
+      "usesGenerativeAI": false,
+      "allowedAppInvokers": ["*"],
+      "inputs": [
+        {
+          "name": "prompt",
+          "kind": "Text"
+        }
+      ],
+      "inputCombinations": [
+        {
+          "inputs": ["prompt"],
+          "description": "Ask Home Assistant Assist: '${prompt.Text}'"
+        }
+      ],
+      "outputs": [],
+      "invocation": {
+        "type": "Uri",
+        "uri": "hawindows://app-action/ask-assist?prompt=${prompt.Text}"
+      }
+    },
+    {
+      "id": "HAWindows.RunQuickAction",
+      "description": "Run a pinned Home Assistant Quick Control action",
+      "icon": "ms-resource://Files/Assets/Square44x44Logo.png",
+      "usesGenerativeAI": false,
+      "allowedAppInvokers": ["*"],
+      "inputs": [
+        {
+          "name": "action",
+          "kind": "Text"
+        }
+      ],
+      "inputCombinations": [
+        {
+          "inputs": ["action"],
+          "description": "Run Home Assistant action '${action.Text}'"
+        }
+      ],
+      "outputs": [],
+      "invocation": {
+        "type": "Uri",
+        "uri": "hawindows://app-action/quick-action?query=${action.Text}"
+      }
+    },
+    {
+      "id": "HAWindows.OpenDashboard",
+      "description": "Open Home Assistant Dashboard",
+      "icon": "ms-resource://Files/Assets/Square44x44Logo.png",
+      "usesGenerativeAI": false,
+      "allowedAppInvokers": ["*"],
+      "inputs": [],
+      "inputCombinations": [
+        {
+          "inputs": [],
+          "description": "Open Home Assistant Dashboard"
+        }
+      ],
+      "outputs": [],
+      "invocation": {
+        "type": "Uri",
+        "uri": "hawindows://dashboard"
+      }
+    }
+  ]
+}

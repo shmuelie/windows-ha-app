@@ -658,6 +658,9 @@ public sealed partial class MainWindow : Window
         var host = uri.Host.ToLowerInvariant();
         switch (host)
         {
+            case "app-action":
+                HandleAppActionUri(uri);
+                break;
             case "action":
             {
                 var actionId = uri.AbsolutePath.Trim('/');
@@ -683,6 +686,45 @@ public sealed partial class MainWindow : Window
                 break;
             case "dashboard":
             default:
+                BringToFront();
+                ShowDashboard();
+                break;
+        }
+    }
+
+    private void HandleAppActionUri(Uri uri)
+    {
+        if (!AppActionService.CanInvoke(
+            App.Current.Settings.IsAuthenticated,
+            App.Current.AppLock.IsLocked,
+            App.Current.KioskState.IsKioskActive))
+        {
+            App.Current.Logger.Warning("AppActions", "Blocked Windows App Action invocation (unauthenticated, locked, or kiosk mode).");
+            return;
+        }
+
+        if (!AppActionService.TryParseUri(uri, out var parsed) || parsed == null)
+            return;
+
+        switch (parsed.Kind)
+        {
+            case AppActionKind.AskAssist:
+                if (!string.IsNullOrWhiteSpace(parsed.Argument))
+                {
+                    var assistService = App.Current.Services.GetService(typeof(IAssistService)) as IAssistService;
+                    if (assistService != null)
+                        _ = assistService.SendTextAsync(parsed.Argument);
+                }
+                OpenAssist();
+                break;
+
+            case AppActionKind.RunQuickAction:
+                var match = AppActionService.FindQuickAction(App.Current.QuickControls.GetActions(), parsed.Argument);
+                if (match != null)
+                    _ = App.Current.QuickControls.ExecuteByIdAsync(match.Id);
+                break;
+
+            case AppActionKind.OpenDashboard:
                 BringToFront();
                 ShowDashboard();
                 break;

@@ -77,11 +77,33 @@
         </uap5:Extension>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:ExeServer Executable="HAWindows.exe" Arguments="-RegisterProcessAsComServer" DisplayName="HA Windows Widget Provider">
+            <com:ExeServer Executable="HAWindows.exe" Arguments="-RegisterProcessAsComServer" DisplayName="HA Windows Shell Extensions">
               <com:Class Id="8C3A7E4B-5D21-4F92-9A63-1E7C4D8B2F10" DisplayName="HA Windows Quick Controls Widget Provider" />
+              <com:Class Id="B7F2D9A1-4E63-4A18-8C5D-2F9E1A3B7C04" DisplayName="HA Windows Command Palette Extension" />
             </com:ExeServer>
           </com:ComServer>
         </com:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.ai.actions" DisplayName="Home Assistant App Actions" Id="HAWindowsAppActions" PublicFolder="Assets">
+            <uap3:Properties>
+              <Registration xmlns="">app-actions.json</Registration>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.commandpalette" DisplayName="Home Assistant" Description="Control pinned Home Assistant entities, scripts, and Assist from Command Palette" Id="HAWindowsCommandPalette" PublicFolder="Assets">
+            <uap3:Properties>
+              <CmdPalProvider>
+                <Activation>
+                  <CreateInstance ClassId="B7F2D9A1-4E63-4A18-8C5D-2F9E1A3B7C04" />
+                </Activation>
+                <SupportedInterfaces>
+                  <Commands />
+                </SupportedInterfaces>
+              </CmdPalProvider>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
         <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension Name="com.microsoft.windows.widgets" DisplayName="Home Assistant Widgets" Id="HAWindowsWidgets" PublicFolder="Assets">
             <uap3:Properties>

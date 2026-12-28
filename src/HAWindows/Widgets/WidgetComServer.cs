@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using HAWindows.CommandPalette;
 using HAWindows.Services;
+using Microsoft.CommandPalette.Extensions;
 using Microsoft.Windows.Widgets.Providers;
 using WinRT;
 
@@ -36,15 +38,22 @@ public static partial class WidgetComServer
 
         var provider = new HaWidgetProvider(settings, quickControls, emptySignal);
         var factory = new WidgetProviderClassFactory(provider);
+        var cmdPalExtension = new HaCommandPaletteExtension(settings, quickControls);
+        var cmdPalFactory = new CommandPaletteClassFactory(cmdPalExtension);
         var wrappers = new StrategyBasedComWrappers();
         nint factoryPtr = wrappers.GetOrCreateComInterfaceForObject(factory, CreateComInterfaceFlags.None);
+        nint cmdPalFactoryPtr = wrappers.GetOrCreateComInterfaceForObject(cmdPalFactory, CreateComInterfaceFlags.None);
 
         uint cookie = 0;
+        uint cmdPalCookie = 0;
         var clsid = ProviderClsid;
+        var cmdPalClsid = HaCommandPaletteExtension.ExtensionClsid;
         int hr = CoRegisterClassObject(in clsid, factoryPtr, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, out cookie);
+        int cmdPalHr = CoRegisterClassObject(in cmdPalClsid, cmdPalFactoryPtr, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, out cmdPalCookie);
         Marshal.Release(factoryPtr);
+        Marshal.Release(cmdPalFactoryPtr);
 
-        if (hr < 0)
+        if (hr < 0 && cmdPalHr < 0)
             return hr;
 
         try
@@ -55,6 +64,9 @@ public static partial class WidgetComServer
         {
             if (cookie != 0)
                 _ = CoRevokeClassObject(cookie);
+            if (cmdPalCookie != 0)
+                _ = CoRevokeClassObject(cmdPalCookie);
+            cmdPalExtension.Dispose();
         }
 
         return 0;
@@ -92,6 +104,32 @@ public static partial class WidgetComServer
                 return CLASS_E_NOAGGREGATION;
 
             nint ccw = MarshalInterface<IWidgetProvider>.FromManaged(provider);
+            if (ccw == 0)
+                return unchecked((int)0x80004005);
+
+            try
+            {
+                return Marshal.QueryInterface(ccw, in riid, out ppvObject);
+            }
+            finally
+            {
+                Marshal.Release(ccw);
+            }
+        }
+
+        public int LockServer(bool fLock) => 0;
+    }
+
+    [GeneratedComClass]
+    internal sealed partial class CommandPaletteClassFactory(HaCommandPaletteExtension extension) : IClassFactory
+    {
+        public int CreateInstance(nint pUnkOuter, in Guid riid, out nint ppvObject)
+        {
+            ppvObject = 0;
+            if (pUnkOuter != 0)
+                return CLASS_E_NOAGGREGATION;
+
+            nint ccw = MarshalInterface<IExtension>.FromManaged(extension);
             if (ccw == 0)
                 return unchecked((int)0x80004005);
 
