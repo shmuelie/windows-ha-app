@@ -17,15 +17,15 @@ public class CoverageTests
     public void TotalSensorCount_MatchesDefaultEnabledSensors()
     {
         var sensors = CreateAllSensors();
-        Assert.Equal(36, sensors.Length);
+        Assert.Equal(39, sensors.Length);
         Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, sensors.Length);
     }
 
     [Fact]
-    public void EnabledSensors_Count_Is36()
+    public void EnabledSensors_Count_Is39()
     {
         var settings = new AppSettings();
-        Assert.Equal(36, settings.EnabledSensors.Count);
+        Assert.Equal(39, settings.EnabledSensors.Count);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class CoverageTests
             .Where(s => s.SensorType == "binary_sensor")
             .ToList();
 
-        Assert.Equal(8, binarySensors.Count); // bluetooth, audio_muted, user_active, human_presence, energy_saver, pending_reboot, microphone, camera
+        Assert.Equal(10, binarySensors.Count); // bluetooth, audio_muted, user_active, human_presence, night_light, display_hdr, energy_saver, pending_reboot, microphone, camera
         foreach (var sensor in binarySensors)
         {
             Assert.Null(sensor.UnitOfMeasurement);
@@ -356,7 +356,7 @@ public class CoverageTests
         new MemoryUsageSensor(), new MemoryAvailableSensor(),
         new CpuUsageSensor(),
         new StorageFreeSensor(), new StorageUsedPercentSensor(),
-        new DisplayCountSensor(), new PrimaryDisplayResolutionSensor(),
+        new DisplayCountSensor(), new PrimaryDisplayResolutionSensor(), new DisplayBrightnessSensor(), new NightLightSensor(), new DisplayHdrSensor(),
         new BluetoothStateSensor(), new ConnectedBluetoothDevicesSensor(),
         new AudioOutputSensor(), new AudioInputSensor(), new AudioVolumeSensor(), new AudioMutedSensor(), new MediaSessionSensor(),
         new ActiveWindowSensor(), new ScreenStateSensor(), new UserActiveSensor(), new HumanPresenceDeviceSensor(), new AmbientLightSensor(), new FocusAssistSensor(),

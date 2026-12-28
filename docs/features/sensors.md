@@ -26,6 +26,9 @@ HA Windows reports **24 diagnostic sensors** to Home Assistant through the `mobi
 | Storage Used | `storage_used_percent` | `sensor` | — | `measurement` | `%` | `mdi:harddisk` |
 | Display Count | `display_count` | `sensor` | — | `measurement` | — | `mdi:monitor` |
 | Primary Display Resolution | `primary_display_resolution` | `sensor` | — | — | — | `mdi:monitor-screenshot` |
+| Display Brightness | `display_brightness` | `sensor` | — | `measurement` | `%` | `mdi:brightness-percent` |
+| Night Light | `night_light` | `binary_sensor` | — | — | — | `mdi:weather-night` |
+| Display HDR | `display_hdr` | `binary_sensor` | — | — | — | `mdi:hdr` |
 | Bluetooth | `bluetooth_state` | `binary_sensor` | `connectivity` | — | — | `mdi:bluetooth` |
 | Audio Output | `audio_output` | `sensor` | — | — | — | `mdi:speaker` |
 | Audio Volume | `audio_volume` | `sensor` | — | `measurement` | `%` | `mdi:volume-high` |

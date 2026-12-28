@@ -489,6 +489,12 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                         AudioVolumeSensor.TrySetSystemVolume(pct);
                     break;
 
+                case "command_brightness":
+                case "command_screen_brightness_level":
+                    if (parsed.BrightnessLevel is int brightness)
+                        DisplayBrightnessSensor.TrySetBrightness(brightness);
+                    break;
+
                 case "command_media":
                     if (!string.IsNullOrWhiteSpace(parsed.MediaCommand))
                         _ = HandleMediaCommandAsync(parsed.MediaCommand);
