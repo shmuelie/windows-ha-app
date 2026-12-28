@@ -67,6 +67,9 @@ public sealed class AppSettings
     public int UserIdleThresholdSeconds { get; set; } = 300;
     public bool NotificationsEnabled { get; set; } = true;
     public bool RemoteCommandsEnabled { get; set; } = true;
+    public bool PowerRemoteCommandsEnabled { get; set; }
+    public bool AppLaunchRemoteCommandsEnabled { get; set; }
+    public List<string> AllowedRemoteLaunchApps { get; set; } = new();
     public string AppTheme { get; set; } = "System";
 
     // Dashboard & Display settings (#77)

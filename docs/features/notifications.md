@@ -76,9 +76,14 @@ HA Windows supports silent remote commands sent via `message`:
 | Command | Behavior |
 |---------|----------|
 | `command_screen_on` | Signals Windows to keep the display and system awake (`SetThreadExecutionState`) |
+| `command_audio_mute` | Mutes, unmutes, or toggles default audio output (`data.command`: `true`/`false`/`toggle`) |
 | `command_brightness` | Sets primary display brightness (`0`–`100%`) via `data.brightness` or `data.command` (alias: `command_screen_brightness_level`) |
 | `command_app_lock` | Locks the Windows workstation (`LockWorkStation`) |
 | `command_update_sensors` | Immediately refreshes and pushes all enabled sensor states |
+| `command_display_off` | Turns displays off (`SC_MONITORPOWER`; **opt-in** under *Power & Display Off Commands*) |
+| `command_sleep` / `command_hibernate` | Suspends or hibernates Windows (**opt-in** under *Power & Display Off Commands*) |
+| `command_shutdown` / `command_restart` | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`; **opt-in**) |
+| `command_launch_app` | Launches an executable strictly matching the user's configured allowlist (`data.command`: alias or exact path; **opt-in**) |
 
 ```yaml
 action: notify.mobile_app_my_pc

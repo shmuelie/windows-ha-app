@@ -101,12 +101,16 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             // Handle remote commands (command_* and request_location_update)
             if (parsed.IsRemoteCommand)
             {
-                var allowed = App.Current.Settings.Data.RemoteCommandsEnabled;
+                var allowed = RemoteCommandPolicy.IsAllowed(
+                    App.Current.Settings.Data,
+                    parsed.Message,
+                    parsed.CommandArg,
+                    out var blockReason);
                 await App.Current.NotificationHistory.RecordAsync(new NotificationHistoryEntry
                 {
                     Kind = "command",
                     Title = parsed.Message,
-                    Message = parsed.CommandArg ?? parsed.MediaCommand ?? parsed.VolumeLevel?.ToString() ?? "",
+                    Message = parsed.CommandArg ?? parsed.MediaCommand ?? parsed.VolumeLevel?.ToString() ?? parsed.BrightnessLevel?.ToString() ?? "",
                     Tag = parsed.Tag,
                     Group = parsed.Group,
                     Priority = parsed.Priority.ToString().ToLowerInvariant(),
@@ -119,7 +123,7 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                 }
                 else
                 {
-                    App.Current.Logger.Warning("Notifications", $"Blocked remote command '{parsed.Message}' (remote commands disabled).");
+                    App.Current.Logger.Warning("Notifications", $"Blocked remote command '{parsed.Message}' ({blockReason ?? "not allowed"}).");
                 }
                 return;
             }
@@ -489,6 +493,10 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                         AudioVolumeSensor.TrySetSystemVolume(pct);
                     break;
 
+                case "command_audio_mute":
+                    AudioVolumeSensor.TrySetSystemMute(RemoteCommandPolicy.ParseMuteAction(parsed.CommandArg));
+                    break;
+
                 case "command_brightness":
                 case "command_screen_brightness_level":
                     if (parsed.BrightnessLevel is int brightness)
@@ -502,6 +510,41 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
 
                 case "command_screen_on":
                     SetThreadExecutionState(ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED);
+                    break;
+
+                case "command_display_off":
+                    _ = PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, MONITOR_OFF);
+                    break;
+
+                case "command_sleep":
+                    _ = SetSuspendState(hibernate: false, forceCritical: false, disableWakeEvent: false);
+                    break;
+
+                case "command_hibernate":
+                    _ = SetSuspendState(hibernate: true, forceCritical: false, disableWakeEvent: false);
+                    break;
+
+                case "command_shutdown":
+                    TriggerShutdownOrRestart(restart: false, parsed.CommandArg);
+                    break;
+
+                case "command_restart":
+                    TriggerShutdownOrRestart(restart: true, parsed.CommandArg);
+                    break;
+
+                case "command_launch_app":
+                    if (RemoteCommandPolicy.TryResolveAllowlistedApp(
+                        App.Current.Settings.Data.AllowedRemoteLaunchApps,
+                        parsed.CommandArg,
+                        out var exePath) &&
+                        !string.IsNullOrWhiteSpace(exePath) &&
+                        File.Exists(exePath))
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exePath)
+                        {
+                            UseShellExecute = false,
+                        });
+                    }
                     break;
 
                 case "command_keep_screen_on":
@@ -576,6 +619,33 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool LockWorkStation();
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessageW(nint hWnd, uint msg, nint wParam, nint lParam);
+
+    [LibraryImport("powrprof.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetSuspendState(
+        [MarshalAs(UnmanagedType.Bool)] bool hibernate,
+        [MarshalAs(UnmanagedType.Bool)] bool forceCritical,
+        [MarshalAs(UnmanagedType.Bool)] bool disableWakeEvent);
+
+    private static void TriggerShutdownOrRestart(bool restart, string? delayArg)
+    {
+        var delaySeconds = RemoteCommandPolicy.ParseShutdownDelaySeconds(delayArg);
+        var mode = restart ? "/r" : "/s";
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown.exe")
+        {
+            Arguments = $"{mode} /t {delaySeconds}",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        });
+    }
+
+    private static readonly nint HWND_BROADCAST = new(0xFFFF);
+    private const uint WM_SYSCOMMAND = 0x0112;
+    private static readonly nint SC_MONITORPOWER = new(0xF170);
+    private static readonly nint MONITOR_OFF = new(2);
     private const uint ES_CONTINUOUS = 0x80000000;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
     private const uint ES_SYSTEM_REQUIRED = 0x00000001;
