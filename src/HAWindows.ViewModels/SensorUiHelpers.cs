@@ -30,7 +30,9 @@ public static class SensorFormatting
     public static string MapIconToGlyph(string? mdiIcon, string uniqueId) => uniqueId switch
     {
         "battery_level" or "battery_state" => "\uE83F",
-        "power_source" => "\uE945",
+        "power_source" or "power_plan" => "\uE945",
+        "energy_saver" => "\uEBC0",
+        "pending_reboot" => "\uE777",
         "network_type" => "\uE968",
         "wifi_ssid" or "wifi_signal" => "\uE701",
         "bluetooth_state" or "bluetooth_connected_devices" => "\uE702",
@@ -67,6 +69,7 @@ public static class SensorFormatting
                 "microphone_in_use" or "camera_in_use" => b ? "In Use" : "Idle",
                 "user_active" => b ? "Active" : "Away",
                 "audio_muted" => b ? "Muted" : "Unmuted",
+                "pending_reboot" => b ? "Reboot Required" : "Up to Date",
                 _ => b ? "On" : "Off",
             };
         }

@@ -14,17 +14,18 @@ public class CoverageTests
     // === Sensor count and consistency ===
 
     [Fact]
-    public void TotalSensorCount_Is30()
+    public void TotalSensorCount_MatchesDefaultEnabledSensors()
     {
         var sensors = CreateAllSensors();
-        Assert.Equal(30, sensors.Length);
+        Assert.Equal(33, sensors.Length);
+        Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, sensors.Length);
     }
 
     [Fact]
-    public void EnabledSensors_Count_Is30()
+    public void EnabledSensors_Count_Is33()
     {
         var settings = new AppSettings();
-        Assert.Equal(30, settings.EnabledSensors.Count);
+        Assert.Equal(33, settings.EnabledSensors.Count);
     }
 
     [Fact]
@@ -33,7 +34,7 @@ public class CoverageTests
         // Valid HA device classes for sensor and binary_sensor
         var validSensorClasses = new HashSet<string?>
         {
-            null, "battery", "data_size", "duration", "connectivity", "occupancy",
+            null, "battery", "data_size", "duration", "connectivity", "occupancy", "update",
         };
 
         foreach (var sensor in CreateAllSensors())
@@ -64,7 +65,7 @@ public class CoverageTests
             .Where(s => s.SensorType == "binary_sensor")
             .ToList();
 
-        Assert.Equal(5, binarySensors.Count); // bluetooth, audio_muted, user_active, microphone, camera
+        Assert.Equal(7, binarySensors.Count); // bluetooth, audio_muted, user_active, energy_saver, pending_reboot, microphone, camera
         foreach (var sensor in binarySensors)
         {
             Assert.Null(sensor.UnitOfMeasurement);
@@ -359,7 +360,7 @@ public class CoverageTests
         new BluetoothStateSensor(), new ConnectedBluetoothDevicesSensor(),
         new AudioOutputSensor(), new AudioInputSensor(), new AudioVolumeSensor(), new AudioMutedSensor(),
         new ActiveWindowSensor(), new ScreenStateSensor(), new UserActiveSensor(), new FocusAssistSensor(),
-        new PowerSourceSensor(), new UptimeSensor(),
+        new PowerSourceSensor(), new PowerPlanSensor(), new EnergySaverSensor(), new PendingRebootSensor(), new UptimeSensor(),
         new ProcessCountSensor(), new CurrentUserSensor(), new AppVersionSensor(),
         new MicrophoneInUseSensor(), new CameraInUseSensor(),
         new SystemThemeSensor(),

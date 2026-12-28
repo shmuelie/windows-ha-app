@@ -250,4 +250,70 @@ public class SensorTests
         Assert.IsType<int>(await btConnected.GetStateAsync());
         Assert.Equal(SensorCategories.Network, ((ISensor)btConnected).Category);
     }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task PendingRebootSensor_EvaluatesRegistryIndicators(bool wu, bool cbs, bool expected)
+    {
+        var sensor = new PendingRebootSensor(() => new PendingRebootIndicators(wu, cbs));
+
+        Assert.Equal(expected, await sensor.GetStateAsync());
+        Assert.Equal(SensorCategories.System, ((ISensor)sensor).Category);
+
+        var attrs = await sensor.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal(wu, attrs!["windows_update"]);
+        Assert.Equal(cbs, attrs["component_based_servicing"]);
+    }
+
+    [Fact]
+    public async Task PendingRebootSensor_LiveProbe_ReturnsBool()
+    {
+        var sensor = new PendingRebootSensor();
+        Assert.IsType<bool>(await sensor.GetStateAsync());
+    }
+
+    [Fact]
+    public async Task PowerPlanSensor_ResolvesFriendlyNameKnownGuidsAndFallback()
+    {
+        var customGuid = new Guid("11111111-2222-3333-4444-555555555555");
+        var named = new PowerPlanSensor(() => new PowerPlanInfo(customGuid, "Custom Studio Plan"));
+        Assert.Equal("Custom Studio Plan", await named.GetStateAsync());
+        var attrs = await named.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal(customGuid.ToString("D"), attrs!["scheme_guid"]);
+        Assert.Equal(SensorCategories.BatteryAndPower, ((ISensor)named).Category);
+
+        var balancedGuid = new Guid("381b4222-f694-41f0-9685-ff5bb260df2e");
+        Assert.Equal("Balanced", PowerPlanSensor.ResolveDisplayName(new PowerPlanInfo(balancedGuid, null)));
+        Assert.Equal("High performance", PowerPlanSensor.ResolveDisplayName(new PowerPlanInfo(new Guid("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"), "")));
+        Assert.Equal(customGuid.ToString("D"), PowerPlanSensor.ResolveDisplayName(new PowerPlanInfo(customGuid, null)));
+        Assert.Equal("unknown", PowerPlanSensor.ResolveDisplayName(null));
+
+        var live = new PowerPlanSensor();
+        var liveState = await live.GetStateAsync();
+        Assert.IsType<string>(liveState);
+        Assert.False(string.IsNullOrWhiteSpace((string)liveState!));
+    }
+
+    [Theory]
+    [InlineData(Windows.System.Power.EnergySaverStatus.On, true, "on")]
+    [InlineData(Windows.System.Power.EnergySaverStatus.Off, false, "off")]
+    [InlineData(Windows.System.Power.EnergySaverStatus.Disabled, false, "disabled")]
+    public async Task EnergySaverSensor_MapsEnergySaverStatus(
+        Windows.System.Power.EnergySaverStatus status,
+        bool expectedState,
+        string expectedLabel)
+    {
+        var sensor = new EnergySaverSensor(() => status);
+        Assert.Equal(expectedState, await sensor.GetStateAsync());
+        Assert.Equal(SensorCategories.BatteryAndPower, ((ISensor)sensor).Category);
+
+        var attrs = await sensor.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal(expectedLabel, attrs!["status"]);
+    }
 }

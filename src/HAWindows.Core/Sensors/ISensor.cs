@@ -86,7 +86,7 @@ public static class SensorCategories
 
     public static string FromUniqueId(string uniqueId) => uniqueId switch
     {
-        "battery_level" or "battery_state" or "power_source" => BatteryAndPower,
+        "battery_level" or "battery_state" or "power_source" or "power_plan" or "energy_saver" => BatteryAndPower,
         "network_type" or "wifi_ssid" or "wifi_signal" or "bluetooth_state" or "bluetooth_connected_devices" => Network,
         "cpu_usage" or "memory_usage" or "memory_available" or "storage_free" or "storage_used_percent" => Hardware,
         "display_count" or "primary_display_resolution" or "audio_output" or "audio_input" or "audio_volume" or "audio_muted" => DisplayAndAudio,
