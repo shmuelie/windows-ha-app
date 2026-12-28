@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using HAWindows.Helpers;
 using HAWindows.Services;
 using Xunit;
@@ -162,5 +163,46 @@ public class WindowLifecycleTests : IDisposable
         Assert.Equal(160, reloaded.Data.WindowY);
         Assert.Equal(1100, reloaded.Data.WindowWidth);
         Assert.Equal(760, reloaded.Data.WindowHeight);
+    }
+
+    [Fact]
+    public void WindowXaml_ContainersWithKeyboardAccelerators_HideAutoTooltips()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HAWindows.slnx")))
+            dir = dir.Parent;
+
+        Assert.NotNull(dir);
+        var xamlDir = Path.Combine(dir!.FullName, "src", "HAWindows");
+        var xamlFiles = Directory.GetFiles(xamlDir, "*.xaml", SearchOption.AllDirectories)
+            .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                     && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .ToList();
+
+        Assert.NotEmpty(xamlFiles);
+
+        int checkedContainers = 0;
+        foreach (var file in xamlFiles)
+        {
+            var doc = XDocument.Load(file);
+            var acceleratorNodes = doc.Descendants()
+                .Where(e => e.Name.LocalName.EndsWith(".KeyboardAccelerators", StringComparison.Ordinal));
+
+            foreach (var accNode in acceleratorNodes)
+            {
+                var owner = accNode.Parent;
+                Assert.NotNull(owner);
+                if (string.Equals(owner!.Name.LocalName, "Grid", StringComparison.Ordinal))
+                {
+                    checkedContainers++;
+                    var placementMode = owner.Attribute("KeyboardAcceleratorPlacementMode")?.Value;
+                    Assert.True(
+                        string.Equals(placementMode, "Hidden", StringComparison.Ordinal),
+                        $"{Path.GetFileName(file)} <Grid> with KeyboardAccelerators must set KeyboardAcceleratorPlacementMode=\"Hidden\" to prevent stray tooltips.");
+                }
+            }
+        }
+
+        Assert.Equal(3, checkedContainers);
     }
 }
