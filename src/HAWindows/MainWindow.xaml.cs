@@ -82,16 +82,19 @@ public sealed partial class MainWindow : Window
 
         ApplyInitialWindowBounds(windowId);
         ApplyRequestedTheme(App.Current.Settings.Data.AppTheme);
-        ApplyKeepScreenOn(App.Current.Settings.Data.KeepScreenOn);
-        if (App.Current.Settings.Data.LaunchInFullscreen)
+        ApplyKeepScreenOn(App.Current.Settings.Data.KeepScreenOn || App.Current.KioskState.IsKioskActive);
+        if (App.Current.Settings.Data.LaunchInFullscreen || App.Current.KioskState.LockFullscreen)
             SetFullscreen(true);
         this.Activated += MainWindow_Activated;
 
         App.Current.AppLock.LockStateChanged += OnAppLockStateChanged;
         ApplyAppLockOverlay(App.Current.AppLock.IsLocked);
 
-        _hotkeyManager = new GlobalHotkeyManager(_hWnd, () => DispatcherQueue.TryEnqueue(() => OpenAssist()));
-        RefreshAssistHotkey();
+        if (App.Current.KioskState.AllowTrayAndShellIntegration)
+        {
+            _hotkeyManager = new GlobalHotkeyManager(_hWnd, () => DispatcherQueue.TryEnqueue(() => OpenAssist()));
+            RefreshAssistHotkey();
+        }
 
         _restartManager = new ApplicationRestartManager(_hWnd, OnWindowsSessionEnding, App.Current.Logger);
 
@@ -312,6 +315,9 @@ public sealed partial class MainWindow : Window
 
     private void UpdateNavigationAvailability(bool isAuthenticated)
     {
+        if (!App.Current.KioskState.AllowTrayAndShellIntegration)
+            return;
+
         _ = JumpListService.UpdateAsync(isAuthenticated);
     }
 
@@ -727,20 +733,43 @@ public sealed partial class MainWindow : Window
 
     private void FullscreenAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (App.Current.KioskState.LockFullscreen)
+        {
+            args.Handled = true;
+            return;
+        }
         ToggleFullscreen();
         args.Handled = true;
     }
 
-    public void ToggleFullscreen() => SetFullscreen(!IsFullscreen);
+    public void ToggleFullscreen()
+    {
+        if (App.Current.KioskState.LockFullscreen && IsFullscreen)
+            return;
+        SetFullscreen(!IsFullscreen);
+    }
 
     public void SetFullscreen(bool enabled)
     {
+        if (!enabled && App.Current.KioskState.LockFullscreen)
+            return;
+
         try
         {
             _appWindow.SetPresenter(enabled ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
             AppTitleBar.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
         }
         catch { }
+    }
+
+    public void ApplyKioskMode()
+    {
+        var kiosk = App.Current.KioskState;
+        if (kiosk.LockFullscreen)
+            SetFullscreen(true);
+        ApplyKeepScreenOn(App.Current.Settings.Data.KeepScreenOn || kiosk.IsKioskActive);
+        _cachedDashboard?.ApplyKioskWebViewLockdown(kiosk.IsKioskActive);
+        UpdateRestartRegistration(isHiddenToTray: false);
     }
 
     public void ApplyKeepScreenOn(bool enabled)
@@ -775,7 +804,7 @@ public sealed partial class MainWindow : Window
 
     public void RefreshTaskbarBadge()
     {
-        if (_cleanedUp) return;
+        if (_cleanedUp || !App.Current.KioskState.AllowTrayAndShellIntegration) return;
         var app = App.Current;
         var isConnected = app.WebSocket.IsConnected || !_wsHasConnectedOnce;
         var snapshot = TaskbarBadgeResolver.Resolve(
@@ -862,7 +891,16 @@ public sealed partial class MainWindow : Window
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (!_isExiting && App.Current.Settings.Data.MinimizeToTray)
+        // In kiosk or shell-less mode, never hide the window to a missing tray.
+        if (App.Current.KioskState.IsKioskActive || !App.Current.KioskState.AllowTrayAndShellIntegration)
+        {
+            if (!_isExiting)
+            {
+                args.Cancel = true;
+                return;
+            }
+        }
+        else if (!_isExiting && App.Current.Settings.Data.MinimizeToTray)
         {
             args.Cancel = true;
             _ = PersistWindowBoundsIfDirtyAsync();
@@ -882,7 +920,7 @@ public sealed partial class MainWindow : Window
 
     public void UpdateRestartRegistration(bool isHiddenToTray)
     {
-        _restartManager?.Register(isHiddenToTray);
+        _restartManager?.Register(isHiddenToTray, isKioskMode: App.Current.KioskState.IsKioskActive);
     }
 
     private void OnWindowsSessionEnding()

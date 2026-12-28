@@ -74,9 +74,10 @@ public sealed class AppSettings
     public bool DynamicLightingEnabled { get; set; }
     public string AppTheme { get; set; } = "System";
 
-    // Dashboard & Display settings (#77)
+    // Dashboard & Display settings (#77, #100)
     public int PageZoomPercent { get; set; } = 100;
     public bool LaunchInFullscreen { get; set; }
+    public bool KioskLockdownEnabled { get; set; }
     public bool KeepScreenOn { get; set; }
     public bool RememberLastPage { get; set; } = true;
     public string? LastVisitedPath { get; set; }

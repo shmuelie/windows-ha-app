@@ -18,6 +18,9 @@ public partial class App : Application
 
     private readonly AppInstance? _mainInstance;
     private readonly bool _startMinimized;
+    private readonly bool _kioskFlag;
+
+    public KioskEnvironmentState KioskState { get; private set; } = KioskEnvironmentState.NormalDesktop;
 
     // Convenience accessors backed by DI container
     public SettingsService Settings { get; } = new();
@@ -35,14 +38,15 @@ public partial class App : Application
     public QuickControlsService QuickControls { get; private set; } = null!;
     public DynamicLightingService DynamicLighting { get; private set; } = null!;
 
-    public App() : this(null, false)
+    public App() : this(null, false, false)
     {
     }
 
-    public App(AppInstance? mainInstance, bool startMinimized)
+    public App(AppInstance? mainInstance, bool startMinimized, bool kioskFlag = false)
     {
         _mainInstance = mainInstance;
         _startMinimized = startMinimized;
+        _kioskFlag = kioskFlag;
         this.InitializeComponent();
         this.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -99,6 +103,15 @@ public partial class App : Application
         await Settings.LoadAsync();
         _ = NotificationHistory.LoadAsync();
         RegisterCurrentSecretsForRedaction();
+
+        KioskState = KioskModeResolver.Resolve(
+            cliFlag: _kioskFlag,
+            settingEnabled: Settings.Data.KioskLockdownEnabled,
+            detector: new WindowsKioskEnvironmentDetector());
+        if (KioskState.IsKioskActive)
+        {
+            Logger.Info("App", $"Kiosk mode active (cli={KioskState.IsCliFlagSet}, setting={KioskState.IsSettingEnabled}, shellAbsent={KioskState.IsShellAbsent}, assignedAccess={KioskState.IsAssignedAccessDetected}).");
+        }
 
         // Build explicit AOT-safe DI container
         var services = new ServiceCollection();
@@ -237,10 +250,13 @@ public partial class App : Application
             Logger.Info("App", "HA Windows relaunched automatically by Windows Restart Manager.");
         }
 
-        var launchMinimized = _startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized);
-        var targetsSettingsOnly = IsSettingsWindowUri(initialProtocolUri) ||
-                                  (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri));
-        var shouldShowMainWindow = (!targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null)) ||
+        var launchMinimized = !KioskState.IsKioskActive &&
+                              (_startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized));
+        var targetsSettingsOnly = !KioskState.GateSettingsAndAdminActions &&
+                                  (IsSettingsWindowUri(initialProtocolUri) ||
+                                   (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri)));
+        var shouldShowMainWindow = KioskState.IsKioskActive ||
+                                   (!targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null)) ||
                                    pendingBringToFront ||
                                    !Settings.IsAuthenticated;
         if (!shouldShowMainWindow && (launchMinimized || targetsSettingsOnly))
@@ -277,13 +293,37 @@ public partial class App : Application
         AppLogger.Shared.RegisterSecret(d.CloudhookUrl);
     }
 
-    public void ShowSettingsWindow(bool openSensors = false, bool openTroubleshooting = false)
+    public void RefreshKioskState()
+    {
+        KioskState = KioskModeResolver.Resolve(
+            cliFlag: _kioskFlag,
+            settingEnabled: Settings.Data.KioskLockdownEnabled,
+            detector: new WindowsKioskEnvironmentDetector());
+        MainWindow?.ApplyKioskMode();
+    }
+
+    public async void ShowSettingsWindow(bool openSensors = false, bool openTroubleshooting = false)
     {
         if (!Settings.IsAuthenticated)
         {
             MainWindow?.BringToFront();
             MainWindow?.NavigateToSetup();
             return;
+        }
+
+        if (KioskState.GateSettingsAndAdminActions)
+        {
+            if (await AppLock.CheckAvailabilityAsync() != AppLockAvailability.Available)
+            {
+                Logger.Warning("Kiosk", "Blocked Settings access in kiosk lockdown (Windows Hello unavailable).");
+                return;
+            }
+
+            if (!await AppLock.RequestVerificationForSettingChangeAsync("Authenticate to open HA Windows Settings"))
+            {
+                Logger.Warning("Kiosk", "Blocked Settings access in kiosk lockdown (authentication cancelled).");
+                return;
+            }
         }
 
         if (SettingsWindow == null)
@@ -331,6 +371,12 @@ public partial class App : Application
 
     public void ShowAssistWindow(string? pipelineId = null, bool startListening = false)
     {
+        if (KioskState.GateSettingsAndAdminActions)
+        {
+            Logger.Debug("Kiosk", "Suppressed secondary AssistWindow in kiosk mode.");
+            return;
+        }
+
         if (!Settings.IsAuthenticated)
         {
             MainWindow?.BringToFront();

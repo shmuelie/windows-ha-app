@@ -454,7 +454,8 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             else if (Uri.TryCreate(url, UriKind.Absolute, out var targetUri) &&
                      targetUri.Scheme is "http" or "https")
             {
-                _ = Windows.System.Launcher.LaunchUriAsync(targetUri);
+                if (!App.Current.KioskState.SuppressExternalNavigation)
+                    _ = Windows.System.Launcher.LaunchUriAsync(targetUri);
             }
         });
     }

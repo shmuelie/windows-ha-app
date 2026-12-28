@@ -94,17 +94,101 @@ public class DisplaySettingsTests
         Assert.Equal(50, vm.PageZoomPercent);
 
         await vm.SetLaunchInFullscreenAsync(true);
+        await vm.SetKioskLockdownEnabledAsync(true);
         await vm.SetKeepScreenOnAsync(true);
         await vm.SetRememberLastPageAsync(false);
         await vm.SetAutoRefreshOnResumeAsync(false);
         await vm.SetConfirmExternalLinksAsync(true);
 
         Assert.True(scope.Settings.Data.LaunchInFullscreen);
+        Assert.True(scope.Settings.Data.KioskLockdownEnabled);
         Assert.True(scope.Settings.Data.KeepScreenOn);
         Assert.False(scope.Settings.Data.RememberLastPage);
         Assert.Null(scope.Settings.Data.LastVisitedPath);
         Assert.False(scope.Settings.Data.AutoRefreshOnResume);
         Assert.True(scope.Settings.Data.ConfirmExternalLinks);
+    }
+
+    [Fact]
+    public void KioskModeResolver_AndCliFlag_WorkAcrossAllTriggers()
+    {
+        Assert.True(LaunchArguments.HasKioskFlag(["--kiosk"]));
+        Assert.True(LaunchArguments.HasKioskFlag(["--KIOSK"]));
+        Assert.False(LaunchArguments.HasKioskFlag(["--minimized"]));
+
+        var normal = KioskModeResolver.Resolve(false, false, new StubKioskDetector(false, false));
+        Assert.False(normal.IsKioskActive);
+        Assert.True(normal.AllowTrayAndShellIntegration);
+        Assert.False(normal.LockFullscreen);
+
+        var cli = KioskModeResolver.Resolve(true, false, new StubKioskDetector(false, false));
+        Assert.True(cli.IsKioskActive);
+        Assert.False(cli.AllowTrayAndShellIntegration);
+        Assert.True(cli.SuppressExternalNavigation);
+        Assert.True(cli.LockFullscreen);
+        Assert.True(cli.GateSettingsAndAdminActions);
+
+        var noShell = KioskModeResolver.Resolve(false, false, new StubKioskDetector(true, false));
+        Assert.True(noShell.IsKioskActive);
+        Assert.True(noShell.IsShellAbsent);
+
+        var assignedAccess = KioskModeResolver.Resolve(false, false, new StubKioskDetector(false, true));
+        Assert.True(assignedAccess.IsKioskActive);
+        Assert.True(assignedAccess.IsAssignedAccessDetected);
+
+        Assert.Equal(TimeSpan.FromSeconds(1), KioskModeResolver.ComputeRecoveryBackoff(1));
+        Assert.Equal(TimeSpan.FromSeconds(16), KioskModeResolver.ComputeRecoveryBackoff(5));
+        Assert.Null(KioskModeResolver.ComputeRecoveryBackoff(6));
+    }
+
+    [Fact]
+    public void DscSettingsStore_RoundTripsKioskAndDisplaySettings()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"HAWindows.DscKiosk.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "settings.json");
+            var desired = new HAWindows.Dsc.DscSettingsProperties
+            {
+                PageZoomPercent = 125,
+                LaunchInFullscreen = true,
+                KioskLockdownEnabled = true,
+                KeepScreenOn = true,
+                RememberLastPage = false,
+                AutoRefreshOnResume = false,
+                ConfirmExternalLinks = true,
+            };
+
+            var (_, after, changed) = HAWindows.Dsc.DscSettingsStore.ApplySettings(path, desired, null, whatIf: false);
+            Assert.Contains("kioskLockdownEnabled", changed);
+            Assert.Contains("pageZoomPercent", changed);
+            Assert.Equal(125, after.PageZoomPercent);
+            Assert.True(after.KioskLockdownEnabled);
+            Assert.True(after.LaunchInFullscreen);
+            Assert.True(after.KeepScreenOn);
+            Assert.False(after.RememberLastPage);
+            Assert.False(after.AutoRefreshOnResume);
+            Assert.True(after.ConfirmExternalLinks);
+
+            // Second apply is idempotent
+            var (_, _, secondDiff) = HAWindows.Dsc.DscSettingsStore.ApplySettings(path, desired, null, whatIf: false);
+            Assert.Empty(secondDiff);
+
+            // Out-of-range zoom fails validation
+            Assert.Throws<Shmuelie.Dsc.Hosting.DscResourceInputException>(() =>
+                HAWindows.Dsc.DscSettingsStore.ValidateSettingsInput(new HAWindows.Dsc.DscSettingsProperties { PageZoomPercent = 300 }));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
+
+    private sealed class StubKioskDetector(bool shellAbsent, bool assignedAccess) : IKioskEnvironmentDetector
+    {
+        public bool IsShellAbsent() => shellAbsent;
+        public bool IsAssignedAccessActive() => assignedAccess;
     }
 
     private sealed class StubNotificationService : IAppNotificationService { public void ShowSimpleNotification(string title, string message) { } }

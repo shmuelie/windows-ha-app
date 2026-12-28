@@ -139,6 +139,8 @@ public sealed partial class SensorsPage : Page
     {
         if (sender is Button btn && btn.Tag is string uri && Uri.TryCreate(uri, UriKind.Absolute, out var parsed))
         {
+            if (App.Current.KioskState.SuppressExternalNavigation)
+                return;
             try { await Windows.System.Launcher.LaunchUriAsync(parsed); } catch { }
         }
     }

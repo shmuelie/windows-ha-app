@@ -98,6 +98,12 @@ public static class DscSettingsStore
         {
             _ = NormalizeAndValidateTheme(input.AppTheme);
         }
+
+        if (input.PageZoomPercent is int zoom && (zoom < 50 || zoom > 200))
+        {
+            throw new DscResourceInputException(
+                $"pageZoomPercent must be between 50 and 200 (got {zoom}).");
+        }
     }
 
     public static void ValidateSensorInput(DscSensorProperties input)
@@ -152,6 +158,20 @@ public static class DscSettingsStore
             root["appTheme"] = NormalizeAndValidateTheme(desired.AppTheme);
         if (desired.HomeWifiSsid is not null)
             root["homeWifiSsid"] = desired.HomeWifiSsid;
+        if (desired.PageZoomPercent is int zoom)
+            root["pageZoomPercent"] = zoom;
+        if (desired.LaunchInFullscreen is bool fullscreen)
+            root["launchInFullscreen"] = fullscreen;
+        if (desired.KioskLockdownEnabled is bool kiosk)
+            root["kioskLockdownEnabled"] = kiosk;
+        if (desired.KeepScreenOn is bool keepScreen)
+            root["keepScreenOn"] = keepScreen;
+        if (desired.RememberLastPage is bool remember)
+            root["rememberLastPage"] = remember;
+        if (desired.AutoRefreshOnResume is bool autoRefresh)
+            root["autoRefreshOnResume"] = autoRefresh;
+        if (desired.ConfirmExternalLinks is bool confirmLinks)
+            root["confirmExternalLinks"] = confirmLinks;
 
         var after = ExtractSettings(root, explicitConfigPath);
 
@@ -204,6 +224,27 @@ public static class DscSettingsStore
 
         if (desired.HomeWifiSsid is not null && !string.Equals(actual.HomeWifiSsid, desired.HomeWifiSsid, StringComparison.Ordinal))
             diff.Add("homeWifiSsid");
+
+        if (desired.PageZoomPercent is int zoom && actual.PageZoomPercent != zoom)
+            diff.Add("pageZoomPercent");
+
+        if (desired.LaunchInFullscreen is bool fullscreen && actual.LaunchInFullscreen != fullscreen)
+            diff.Add("launchInFullscreen");
+
+        if (desired.KioskLockdownEnabled is bool kiosk && actual.KioskLockdownEnabled != kiosk)
+            diff.Add("kioskLockdownEnabled");
+
+        if (desired.KeepScreenOn is bool keepScreen && actual.KeepScreenOn != keepScreen)
+            diff.Add("keepScreenOn");
+
+        if (desired.RememberLastPage is bool remember && actual.RememberLastPage != remember)
+            diff.Add("rememberLastPage");
+
+        if (desired.AutoRefreshOnResume is bool autoRefresh && actual.AutoRefreshOnResume != autoRefresh)
+            diff.Add("autoRefreshOnResume");
+
+        if (desired.ConfirmExternalLinks is bool confirmLinks && actual.ConfirmExternalLinks != confirmLinks)
+            diff.Add("confirmExternalLinks");
 
         return diff;
     }
@@ -286,6 +327,13 @@ public static class DscSettingsStore
             NotificationsEnabled = TryGetBool(root, "notificationsEnabled") ?? defaults.NotificationsEnabled,
             AppTheme = TryGetString(root, "appTheme") ?? defaults.AppTheme,
             HomeWifiSsid = TryGetString(root, "homeWifiSsid"),
+            PageZoomPercent = TryGetInt(root, "pageZoomPercent") ?? defaults.PageZoomPercent,
+            LaunchInFullscreen = TryGetBool(root, "launchInFullscreen") ?? defaults.LaunchInFullscreen,
+            KioskLockdownEnabled = TryGetBool(root, "kioskLockdownEnabled") ?? defaults.KioskLockdownEnabled,
+            KeepScreenOn = TryGetBool(root, "keepScreenOn") ?? defaults.KeepScreenOn,
+            RememberLastPage = TryGetBool(root, "rememberLastPage") ?? defaults.RememberLastPage,
+            AutoRefreshOnResume = TryGetBool(root, "autoRefreshOnResume") ?? defaults.AutoRefreshOnResume,
+            ConfirmExternalLinks = TryGetBool(root, "confirmExternalLinks") ?? defaults.ConfirmExternalLinks,
         };
     }
 

@@ -372,6 +372,7 @@ public sealed class SettingsService
                 AppTheme = Data.AppTheme,
                 PageZoomPercent = Data.PageZoomPercent,
                 LaunchInFullscreen = Data.LaunchInFullscreen,
+                KioskLockdownEnabled = Data.KioskLockdownEnabled,
                 KeepScreenOn = Data.KeepScreenOn,
                 RememberLastPage = Data.RememberLastPage,
                 LastVisitedPath = Data.LastVisitedPath,
