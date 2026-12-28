@@ -48,6 +48,34 @@ public sealed class DscSettingsProperties
     [JsonPropertyName("homeWifiSsid")]
     [Description("Optional Home Wi-Fi SSID used to prefer the local server URL over remote UI URL.")]
     public string? HomeWifiSsid { get; set; }
+
+    [JsonPropertyName("pageZoomPercent")]
+    [Description("Dashboard WebView zoom percentage (50 to 200).")]
+    public int? PageZoomPercent { get; set; }
+
+    [JsonPropertyName("launchInFullscreen")]
+    [Description("Open HA Windows directly in fullscreen mode.")]
+    public bool? LaunchInFullscreen { get; set; }
+
+    [JsonPropertyName("kioskLockdownEnabled")]
+    [Description("Enable kiosk lockdown mode (locks fullscreen, disables WebView context menus/DevTools, blocks external links, and gates settings).")]
+    public bool? KioskLockdownEnabled { get; set; }
+
+    [JsonPropertyName("keepScreenOn")]
+    [Description("Prevent Windows display sleep while HA Windows is open.")]
+    public bool? KeepScreenOn { get; set; }
+
+    [JsonPropertyName("rememberLastPage")]
+    [Description("Reopen the last visited Home Assistant dashboard path on launch.")]
+    public bool? RememberLastPage { get; set; }
+
+    [JsonPropertyName("autoRefreshOnResume")]
+    [Description("Automatically reload the dashboard after extended inactivity or sleep.")]
+    public bool? AutoRefreshOnResume { get; set; }
+
+    [JsonPropertyName("confirmExternalLinks")]
+    [Description("Prompt for confirmation before launching external links outside Home Assistant.")]
+    public bool? ConfirmExternalLinks { get; set; }
 }
 
 public sealed class DscSensorProperties
@@ -95,6 +123,12 @@ internal static class DscSchemaHelper
                     if (props["appTheme"] is JsonObject theme)
                     {
                         theme["enum"] = new JsonArray("System", "HomeAssistant", "Light", "Dark");
+                    }
+
+                    if (props["pageZoomPercent"] is JsonObject zoom)
+                    {
+                        zoom["minimum"] = 50;
+                        zoom["maximum"] = 200;
                     }
                 }
             });

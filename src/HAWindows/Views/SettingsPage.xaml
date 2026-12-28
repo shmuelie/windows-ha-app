@@ -372,6 +372,19 @@
             </ctk:SettingsCard>
 
             <ctk:SettingsCard
+                Header="Kiosk Lockdown Mode"
+                Description="Lock fullscreen, disable browser context menus and DevTools, block external links, and require Windows Hello for Settings (also enabled via --kiosk or Shell Launcher / Assigned Access)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE72E;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="KioskLockdownToggle"
+                    AutomationProperties.AutomationId="KioskLockdownToggle"
+                    AutomationProperties.Name="Kiosk Lockdown Mode"
+                    Toggled="KioskLockdownToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
                 Header="Keep Screen On"
                 Description="Prevent Windows display sleep while HA Windows is open (ideal for wall-mounted dashboards)">
                 <ctk:SettingsCard.HeaderIcon>

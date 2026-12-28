@@ -8,3 +8,5 @@
   href: location.md
 - name: Declarative Configuration (DSC v3)
   href: dsc.md
+- name: Windows Kiosk Mode
+  href: kiosk.md

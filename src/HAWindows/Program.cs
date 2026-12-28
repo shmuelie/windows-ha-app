@@ -36,12 +36,14 @@ public static class Program
 
         var startMinimized = LaunchArguments.HasMinimizedFlag(args) ||
                              LaunchArguments.HasMinimizedFlag(Environment.GetCommandLineArgs().Skip(1));
+        var kioskMode = LaunchArguments.HasKioskFlag(args) ||
+                        LaunchArguments.HasKioskFlag(Environment.GetCommandLineArgs().Skip(1));
 
         Application.Start(p =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
             SynchronizationContext.SetSynchronizationContext(context);
-            _ = new App(mainInstance, startMinimized);
+            _ = new App(mainInstance, startMinimized, kioskMode);
         });
 
         return 0;

@@ -7,6 +7,7 @@ public static class LaunchArguments
 {
     public const string SingleInstanceKey = "shmuelie.HAWindows.MainInstance";
     public const string MinimizedFlag = "--minimized";
+    public const string KioskFlag = "--kiosk";
     public const string RestartedFlag = "--restarted";
     public const string NavigateFlag = "--navigate";
 
@@ -18,12 +19,14 @@ public static class LaunchArguments
 
     public static bool HasMinimizedFlag(IEnumerable<string>? args) => HasFlag(args, MinimizedFlag);
 
+    public static bool HasKioskFlag(IEnumerable<string>? args) => HasFlag(args, KioskFlag);
+
     public static bool HasRestartedFlag(IEnumerable<string>? args) => HasFlag(args, RestartedFlag);
 
     public static string BuildRestartArguments(bool isHiddenToTray, bool isKioskMode = false)
     {
         if (isKioskMode)
-            return $"{RestartedFlag} --kiosk";
+            return $"{RestartedFlag} {KioskFlag}";
         if (isHiddenToTray)
             return $"{RestartedFlag} {MinimizedFlag}";
         return RestartedFlag;

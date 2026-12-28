@@ -19,6 +19,8 @@ public sealed partial class DashboardPage : Page
     private bool _initialized;
     private string? _pendingPath;
     private long _nextCommandId;
+    private int _consecutiveProcessFailures;
+    private DateTimeOffset _lastProcessFailureUtc = DateTimeOffset.MinValue;
     private CancellationTokenSource? _loadingFallbackCts;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<bool>> _pendingCommands = new();
 
@@ -61,6 +63,7 @@ public sealed partial class DashboardPage : Page
             core.WebMessageReceived -= OnWebMessageReceived;
             core.ClientCertificateRequested -= OnClientCertificateRequested;
             core.ServerCertificateErrorDetected -= OnServerCertificateErrorDetected;
+            core.ProcessFailed -= OnWebViewProcessFailed;
         }
         DashboardWebView.Close();
         _initialized = false;
@@ -70,7 +73,28 @@ public sealed partial class DashboardPage : Page
     {
         try
         {
-            await DashboardWebView.EnsureCoreWebView2Async();
+            if (App.Current.KioskState.IsKioskActive)
+            {
+                try
+                {
+                    var udf = Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                        "HAWindows",
+                        "WebView2");
+                    Directory.CreateDirectory(udf);
+                    var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, udf, null);
+                    await DashboardWebView.EnsureCoreWebView2Async(env);
+                }
+                catch
+                {
+                    await DashboardWebView.EnsureCoreWebView2Async();
+                }
+            }
+            else
+            {
+                await DashboardWebView.EnsureCoreWebView2Async();
+            }
+
             if (DashboardWebView.CoreWebView2 == null)
             {
                 ViewModel.OnWebViewUnavailable("WebView2 Runtime unavailable");
@@ -93,9 +117,8 @@ public sealed partial class DashboardPage : Page
     {
         var settings = DashboardWebView.CoreWebView2.Settings;
         settings.IsStatusBarEnabled = false;
-        settings.AreDefaultContextMenusEnabled = true;
         settings.IsZoomControlEnabled = true;
-        settings.AreBrowserAcceleratorKeysEnabled = true;
+        ApplyKioskWebViewLockdown(App.Current.KioskState.IsKioskActive);
 
         DashboardWebView.CoreWebView2.NavigationStarting += OnNavigationStarting;
         DashboardWebView.CoreWebView2.NavigationCompleted += OnNavigationCompleted;
@@ -103,11 +126,63 @@ public sealed partial class DashboardPage : Page
         DashboardWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
         DashboardWebView.CoreWebView2.ClientCertificateRequested += OnClientCertificateRequested;
         DashboardWebView.CoreWebView2.ServerCertificateErrorDetected += OnServerCertificateErrorDetected;
+        DashboardWebView.CoreWebView2.ProcessFailed += OnWebViewProcessFailed;
 
         ApplyZoomPercent(App.Current.Settings.Data.PageZoomPercent);
 
         await DashboardWebView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
             ExternalBusProtocol.BuildInjectionScript(ViewModel.GetTrustedOrigins()));
+    }
+
+    public void ApplyKioskWebViewLockdown(bool kioskActive)
+    {
+        if (DashboardWebView.CoreWebView2 is not { } core)
+            return;
+
+        core.Settings.AreDefaultContextMenusEnabled = !kioskActive;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = !kioskActive;
+        core.Settings.AreDevToolsEnabled = !kioskActive;
+    }
+
+    private async void OnWebViewProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
+    {
+        App.Current.Logger.Error("DashboardWebView", $"WebView2 process failed: {args.ProcessFailedKind} ({args.Reason}).");
+        var now = DateTimeOffset.UtcNow;
+        if (now - _lastProcessFailureUtc > TimeSpan.FromMinutes(5))
+        {
+            _consecutiveProcessFailures = 0;
+        }
+        _lastProcessFailureUtc = now;
+        _consecutiveProcessFailures++;
+
+        var delay = KioskModeResolver.ComputeRecoveryBackoff(_consecutiveProcessFailures);
+        if (delay is null)
+        {
+            App.Current.Logger.Error("DashboardWebView", "Exceeded maximum WebView2 auto-recovery attempts in 5-minute window.");
+            ViewModel.OnWebViewUnavailable("WebView2 crashed repeatedly. Please restart HA Windows.");
+            SyncStatusFromViewModel();
+            return;
+        }
+
+        await Task.Delay(delay.Value);
+
+        try
+        {
+            if (args.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+            {
+                CleanupWebView();
+                _initialized = true;
+                await InitializeWebViewAsync();
+            }
+            else
+            {
+                DashboardWebView.CoreWebView2?.Reload();
+            }
+        }
+        catch (Exception ex)
+        {
+            App.Current.Logger.Error("DashboardWebView", "WebView2 auto-recovery failed.", ex);
+        }
     }
 
     public void ApplyZoomPercent(int percent)
@@ -377,6 +452,12 @@ public sealed partial class DashboardPage : Page
             return;
         }
 
+        if (App.Current.KioskState.SuppressExternalNavigation)
+        {
+            App.Current.Logger.Debug("Kiosk", $"Blocked external URL navigation in kiosk mode: {args.Uri}");
+            return;
+        }
+
         if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var externalUri) &&
             externalUri.Scheme is "http" or "https")
         {
@@ -417,6 +498,11 @@ public sealed partial class DashboardPage : Page
                     break;
 
                 case ExternalBusRevokeAuthMessage:
+                    if (App.Current.KioskState.GateSettingsAndAdminActions)
+                    {
+                        App.Current.Logger.Warning("Kiosk", "Blocked external bus revoke_auth in kiosk lockdown.");
+                        break;
+                    }
                     if (DashboardWebView.CoreWebView2 != null && ViewModel.IsTrustedHaOrigin(DashboardWebView.CoreWebView2.Source))
                     {
                         try

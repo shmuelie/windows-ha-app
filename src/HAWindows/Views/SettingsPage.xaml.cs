@@ -53,6 +53,7 @@ public sealed partial class SettingsPage : Page
             DynamicLightingToggle.IsOn = ViewModel.DynamicLightingEnabled;
             PageZoomBox.Value = ViewModel.PageZoomPercent;
             LaunchInFullscreenToggle.IsOn = ViewModel.LaunchInFullscreen;
+            KioskLockdownToggle.IsOn = ViewModel.KioskLockdownEnabled;
             KeepScreenOnToggle.IsOn = ViewModel.KeepScreenOn;
             RememberLastPageToggle.IsOn = ViewModel.RememberLastPage;
             AutoRefreshOnResumeToggle.IsOn = ViewModel.AutoRefreshOnResume;
@@ -254,6 +255,13 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SetLaunchInFullscreenAsync(LaunchInFullscreenToggle.IsOn);
+    }
+
+    private async void KioskLockdownToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetKioskLockdownEnabledAsync(KioskLockdownToggle.IsOn);
+        App.Current.RefreshKioskState();
     }
 
     private async void KeepScreenOnToggle_Toggled(object sender, RoutedEventArgs e)

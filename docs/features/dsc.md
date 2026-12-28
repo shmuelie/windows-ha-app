@@ -13,7 +13,7 @@ Packaged MSIX builds stage `shmuelie.hawindows.settings.dsc.resource.json` and `
 
 | Resource Type | Subcommand | Operations | Description |
 |---------------|------------|------------|-------------|
-| `Shmuelie.HAWindows/Settings` | `settings` | `get`, `test`, `set`, `export`, `schema` | Manages non-secret preferences (`serverUrl`, `deviceName`, `minimizeToTray`, `startMinimized`, `locationTrackingEnabled`, `sensorUpdateIntervalSeconds`, `notificationsEnabled`, `appTheme` [`System`/`HomeAssistant`/`Light`/`Dark`], `homeWifiSsid`). |
+| `Shmuelie.HAWindows/Settings` | `settings` | `get`, `test`, `set`, `export`, `schema` | Manages non-secret preferences (`serverUrl`, `deviceName`, `minimizeToTray`, `startMinimized`, `locationTrackingEnabled`, `sensorUpdateIntervalSeconds`, `notificationsEnabled`, `appTheme` [`System`/`HomeAssistant`/`Light`/`Dark`], `homeWifiSsid`, `pageZoomPercent`, `launchInFullscreen`, `kioskLockdownEnabled`, `keepScreenOn`, `rememberLastPage`, `autoRefreshOnResume`, `confirmExternalLinks`). |
 | `Shmuelie.HAWindows/Sensor` | `sensor` | `get`, `test`, `set`, `export`, `schema` | Manages individual sensor enablement in `enabledSensors`, keyed by `uniqueId`. |
 
 > [!NOTE]

@@ -106,6 +106,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool LaunchInFullscreen { get; set; }
 
     [ObservableProperty]
+    public partial bool KioskLockdownEnabled { get; set; }
+
+    [ObservableProperty]
     public partial bool KeepScreenOn { get; set; }
 
     [ObservableProperty]
@@ -200,6 +203,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             AppTheme = NormalizeTheme(data.AppTheme);
             PageZoomPercent = Math.Clamp(data.PageZoomPercent, 50, 200);
             LaunchInFullscreen = data.LaunchInFullscreen;
+            KioskLockdownEnabled = data.KioskLockdownEnabled;
             KeepScreenOn = data.KeepScreenOn;
             RememberLastPage = data.RememberLastPage;
             AutoRefreshOnResume = data.AutoRefreshOnResume;
@@ -512,6 +516,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         LaunchInFullscreen = enabled;
         _settings.Data.LaunchInFullscreen = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetKioskLockdownEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        KioskLockdownEnabled = enabled;
+        _settings.Data.KioskLockdownEnabled = enabled;
         await _settings.SaveAsync();
     }
 

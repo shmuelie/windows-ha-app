@@ -150,6 +150,9 @@ internal sealed class WinUiTroubleshootingPlatformService : ITroubleshootingPlat
 
     public async Task<bool> ExportTextFileAsync(string suggestedFileName, string content)
     {
+        if (App.Current.KioskState.SuppressExternalNavigation)
+            return false;
+
         try
         {
             var picker = new Windows.Storage.Pickers.FileSavePicker
@@ -180,6 +183,9 @@ internal sealed class WinUiTroubleshootingPlatformService : ITroubleshootingPlat
 
     public async Task<bool> OpenFolderAsync(string path)
     {
+        if (App.Current.KioskState.SuppressExternalNavigation)
+            return false;
+
         try
         {
             Directory.CreateDirectory(path);
