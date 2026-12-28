@@ -38,6 +38,21 @@ public class WindowLifecycleTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, false, "--restarted")]
+    [InlineData(true, false, "--restarted --minimized")]
+    [InlineData(false, true, "--restarted --kiosk")]
+    [InlineData(true, true, "--restarted --kiosk")]
+    public void BuildRestartArguments_ProducesExpectedCommandLine(bool hiddenToTray, bool kiosk, string expected)
+    {
+        var args = LaunchArguments.BuildRestartArguments(hiddenToTray, kiosk);
+        Assert.Equal(expected, args);
+
+        var tokens = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.True(LaunchArguments.HasRestartedFlag(tokens));
+        Assert.Equal(hiddenToTray && !kiosk, LaunchArguments.HasMinimizedFlag(tokens));
+    }
+
+    [Theory]
     [InlineData("hawindows://dashboard", "hawindows://dashboard/")]
     [InlineData("hawindows://sensors", "hawindows://sensors/")]
     [InlineData("hawindows://settings", "hawindows://settings/")]
