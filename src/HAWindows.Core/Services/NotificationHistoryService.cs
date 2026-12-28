@@ -34,6 +34,7 @@ public sealed record ParsedNotification(
     int? VolumeLevel,
     int? BrightnessLevel,
     string? MediaCommand,
+    DynamicLightingCommand? DynamicLighting,
     bool IsClearCommand,
     bool IsRemoteCommand,
     IReadOnlyList<ParsedNotificationAction> Actions);
@@ -91,6 +92,7 @@ public static class NotificationPayloadParser
         int? volumeLevel = null;
         int? brightnessLevel = null;
         string? mediaCommand = null;
+        DynamicLightingCommand? dynamicLighting = null;
         var priority = NotificationPriority.Default;
         bool isSilent = false;
         bool isSticky = false;
@@ -116,6 +118,10 @@ public static class NotificationPayloadParser
             }
 
             brightnessLevel = TryParseBrightnessLevel(data);
+            if (string.Equals(message, "command_dynamic_lighting", StringComparison.OrdinalIgnoreCase))
+            {
+                dynamicLighting = DynamicLightingService.ParseCommand(data);
+            }
 
             // Priority / importance
             var imp = (GetString(data, "importance") ?? GetString(data, "priority") ?? "").ToLowerInvariant();
@@ -177,6 +183,7 @@ public static class NotificationPayloadParser
             volumeLevel,
             brightnessLevel,
             mediaCommand,
+            dynamicLighting,
             isClear,
             isRemoteCommand,
             actions);

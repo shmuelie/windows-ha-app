@@ -42,6 +42,7 @@ public static class SensorFormatting
         "display_count" or "primary_display_resolution" or "display_hdr" => "\uE7F4",
         "display_brightness" => "\uE706",
         "night_light" => "\uE708",
+        "dynamic_lighting_devices" => "\uE781",
         "audio_output" => "\uE7F5",
         "audio_input" or "microphone_in_use" => "\uE720",
         "audio_volume" => "\uE767",

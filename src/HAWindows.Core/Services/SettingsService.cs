@@ -367,6 +367,7 @@ public sealed class SettingsService
                 PowerRemoteCommandsEnabled = Data.PowerRemoteCommandsEnabled,
                 AppLaunchRemoteCommandsEnabled = Data.AppLaunchRemoteCommandsEnabled,
                 AllowedRemoteLaunchApps = [.. Data.AllowedRemoteLaunchApps],
+                DynamicLightingEnabled = Data.DynamicLightingEnabled,
                 AppTheme = Data.AppTheme,
                 PageZoomPercent = Data.PageZoomPercent,
                 LaunchInFullscreen = Data.LaunchInFullscreen,

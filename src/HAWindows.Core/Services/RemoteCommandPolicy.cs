@@ -7,6 +7,7 @@ public enum RemoteCommandTier
     Standard = 0,
     PowerAndSession = 1,
     AppLaunch = 2,
+    DynamicLighting = 3,
 }
 
 /// <summary>
@@ -25,6 +26,7 @@ public static class RemoteCommandPolicy
                 or "command_shutdown"
                 or "command_restart" => RemoteCommandTier.PowerAndSession,
             "command_launch_app" => RemoteCommandTier.AppLaunch,
+            "command_dynamic_lighting" => RemoteCommandTier.DynamicLighting,
             _ => RemoteCommandTier.Standard,
         };
 
@@ -60,6 +62,14 @@ public static class RemoteCommandPolicy
                 if (!TryResolveAllowlistedApp(settings.AllowedRemoteLaunchApps, commandArg, out _))
                 {
                     blockReason = "requested app is not in the configured allowlist";
+                    return false;
+                }
+                return true;
+
+            case RemoteCommandTier.DynamicLighting:
+                if (!settings.DynamicLightingEnabled)
+                {
+                    blockReason = "Windows Dynamic Lighting integration disabled";
                     return false;
                 }
                 return true;

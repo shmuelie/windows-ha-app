@@ -70,6 +70,7 @@ public sealed class AppSettings
     public bool PowerRemoteCommandsEnabled { get; set; }
     public bool AppLaunchRemoteCommandsEnabled { get; set; }
     public List<string> AllowedRemoteLaunchApps { get; set; } = new();
+    public bool DynamicLightingEnabled { get; set; }
     public string AppTheme { get; set; } = "System";
 
     // Dashboard & Display settings (#77)
@@ -121,6 +122,7 @@ public sealed class AppSettings
         ["display_brightness"] = true,
         ["night_light"] = true,
         ["display_hdr"] = true,
+        ["dynamic_lighting_devices"] = true,
         ["bluetooth_state"] = true,
         ["bluetooth_connected_devices"] = true,
         ["audio_output"] = true,

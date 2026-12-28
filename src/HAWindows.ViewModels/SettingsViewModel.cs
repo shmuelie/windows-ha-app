@@ -91,6 +91,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial string AllowedRemoteLaunchAppsText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial bool DynamicLightingEnabled { get; set; }
+
+    [ObservableProperty]
     public partial string AppTheme { get; set; }
 
     [ObservableProperty]
@@ -189,6 +192,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             PowerRemoteCommandsEnabled = data.PowerRemoteCommandsEnabled;
             AppLaunchRemoteCommandsEnabled = data.AppLaunchRemoteCommandsEnabled;
             AllowedRemoteLaunchAppsText = string.Join(Environment.NewLine, data.AllowedRemoteLaunchApps ?? []);
+            DynamicLightingEnabled = data.DynamicLightingEnabled;
             AppTheme = NormalizeTheme(data.AppTheme);
             PageZoomPercent = Math.Clamp(data.PageZoomPercent, 50, 200);
             LaunchInFullscreen = data.LaunchInFullscreen;
@@ -471,6 +475,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         var entries = RemoteCommandPolicy.ParseAllowlistEntries(rawEntries);
         AllowedRemoteLaunchAppsText = string.Join(Environment.NewLine, entries);
         _settings.Data.AllowedRemoteLaunchApps = entries;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetDynamicLightingEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        DynamicLightingEnabled = enabled;
+        _settings.Data.DynamicLightingEnabled = enabled;
         await _settings.SaveAsync();
     }
 

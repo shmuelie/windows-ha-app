@@ -75,6 +75,7 @@ public sealed partial class SensorManager : IDisposable
             new DisplayBrightnessSensor(),
             new NightLightSensor(),
             new DisplayHdrSensor(),
+            new DynamicLightingSensor(),
             new BluetoothStateSensor(),
             new ConnectedBluetoothDevicesSensor(),
             new AudioOutputSensor(),

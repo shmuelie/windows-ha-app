@@ -35,6 +35,7 @@ public class EdgeCaseTests
             new HAWindows.Sensors.DisplayBrightnessSensor(),
             new HAWindows.Sensors.NightLightSensor(),
             new HAWindows.Sensors.DisplayHdrSensor(),
+            new HAWindows.Sensors.DynamicLightingSensor(),
             new HAWindows.Sensors.BluetoothStateSensor(),
             new HAWindows.Sensors.ConnectedBluetoothDevicesSensor(),
             new HAWindows.Sensors.AudioOutputSensor(),

@@ -33,6 +33,7 @@ public partial class App : Application
     public NotificationService Notifications { get; private set; } = null!;
     public LocationService Location { get; private set; } = null!;
     public QuickControlsService QuickControls { get; private set; } = null!;
+    public DynamicLightingService DynamicLighting { get; private set; } = null!;
 
     public App() : this(null, false)
     {
@@ -134,6 +135,9 @@ public partial class App : Application
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<HaApiService>(),
             sp.GetRequiredService<AppLogger>()));
+        services.AddSingleton<DynamicLightingService>(sp => new DynamicLightingService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<AppLogger>()));
 
         services.AddSingleton<IUiDispatcher, WinUiDispatcher>();
         services.AddSingleton<IDialogService, WinUiDialogService>();
@@ -202,6 +206,9 @@ public partial class App : Application
         WebSocket = Services.GetRequiredService<WebSocketService>();
         Location = Services.GetRequiredService<LocationService>();
         QuickControls = Services.GetRequiredService<QuickControlsService>();
+        DynamicLighting = Services.GetRequiredService<DynamicLightingService>();
+        if (Settings.Data.DynamicLightingEnabled)
+            DynamicLighting.Start();
         AppLock = Services.GetRequiredService<AppLockService>();
         AppLock.InitializeForStartup();
 
