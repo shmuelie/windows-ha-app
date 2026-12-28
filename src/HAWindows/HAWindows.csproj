@@ -68,6 +68,7 @@
     <ProjectReference Include="..\HAWindows.Platform.Desktop\HAWindows.Platform.Desktop.csproj" />
     <ProjectReference Include="..\HAWindows.Sensors.Desktop\HAWindows.Sensors.Desktop.csproj" />
     <ProjectReference Include="..\HAWindows.ViewModels\HAWindows.ViewModels.csproj" />
+    <ProjectReference Include="..\HAWindows.WebView\HAWindows.WebView.csproj" />
   </ItemGroup>
 
   <ItemGroup>

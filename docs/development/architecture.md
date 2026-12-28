@@ -9,29 +9,30 @@ description: Service initialization chain, project structure, Native AOT convent
 
 ```text
 src/
-├── HAWindows.Core/             # WinUI-free core library (Models, Helpers, Sensors, core Services, IAppInfoProvider)
-│   ├── Helpers/                # AppJsonContext, ExternalBusProtocol, SecretProtector, LaunchArguments, WindowBoundsHelper
+├── HAWindows.Core/             # 100% AppContainer-safe core library (Models, Helpers, 19 WinRT sensors, core Services, DI extensions, AppSessionCoordinator)
+│   ├── DependencyInjection/    # AddHAWindowsCore(), AddHAWindowsCoreSensors()
+│   ├── Helpers/                # AppJsonContext, ExternalBusProtocol, HotkeyParser, LaunchArguments, SettingsFileLock
 │   ├── Models/                 # Home Assistant API & settings models ([JsonPropertyName])
-│   ├── Sensors/                # ISensor interface + 24 Windows sensor implementations
-│   └── Services/               # Settings, Token, HaApi, Webhook, Registration, SensorManager, WebSocket, Location
-├── HAWindows.ViewModels/       # WinUI-free MVVM ViewModels & UI seams (IUiDispatcher, IDialogService, IStartupTaskService, ...)
-│   ├── SetupViewModel.cs
-│   ├── DashboardViewModel.cs
-│   ├── SensorsViewModel.cs
-│   └── SettingsViewModel.cs
+│   ├── Sensors/                # ISensor, CoreSensorCatalog + 19 AppContainer-safe WinRT/.NET sensors
+│   └── Services/               # Settings, Token, HaApi, Webhook, Registration, SensorManager, WebSocket, Location, AppSessionCoordinator, platform interfaces
+├── HAWindows.ViewModels/       # WinUI-free MVVM ViewModels, UI seams, and AddHAWindowsViewModels()
+├── HAWindows.WebView/          # Shared CoreWebView2 controllers (DashboardWebViewController, OAuthWebViewController) via CsWinRT projection (no XAML dependency)
+├── HAWindows.Platform.Desktop/ # Full-trust desktop implementations (DPAPI SecretProtector, DesktopAppStoragePaths, Win32 MicrophoneRecorder, Registry BIOS/ConsentStore, WindowBoundsHelper, WidgetCardBuilder, WindowsKioskEnvironmentDetector)
+├── HAWindows.Sensors.Desktop/  # 21 full-trust Win32/Registry/COM/PerformanceCounter sensors + DesktopSensorCatalog & AddHAWindowsDesktopSensors()
+├── HAWindows.Dsc/              # Microsoft DSC v3 CLI resource hosting (Shmuelie.Dsc.Hosting)
 └── HAWindows/                  # WinUI 3 MSIX desktop app
-    ├── Program.cs              # Early single-instance activation + --minimized parsing
-    ├── App.xaml(.cs)           # Explicit AOT-safe ServiceCollection DI & app lifecycle
+    ├── Program.cs              # Fast-path DSC CLI / Widget COM server / single-instance activation
+    ├── App.xaml(.cs)           # Composes shared DI extensions + WinUI 3 desktop adapters
     ├── MainWindow.xaml(.cs)    # Full-bleed Dashboard/Setup host, system tray, window bounds, status banner
     ├── SettingsWindow.xaml(.cs)# Dedicated Companion App Settings & Sensors window (launched via config_screen/show, Ctrl+,, tray)
     ├── Platform/               # WinUI/MSIX adapters (MsixAppInfoProvider, MsixStartupTaskService, JumpListService, ...)
     ├── Services/               # NotificationService (Windows App SDK toasts)
-    └── Views/                  # SetupPage, DashboardPage, SensorsPage, SettingsPage
+    └── Views/                  # Thin WinUI 3 wrappers over shared ViewModels and HAWindows.WebView controllers
 ```
 
 ## Service Initialization & Dependency Injection
 
-`App.xaml.cs` constructs an explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` `ServiceProvider` during `OnLaunched` (exposed via `App.Current.Services`, alongside typed convenience properties):
+`App.xaml.cs` composes explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` extensions (`AddHAWindowsDesktopPlatform()`, `AddHAWindowsCoreSensors()`, `AddHAWindowsDesktopSensors()`, `AddHAWindowsCore()`, `AddHAWindowsViewModels()`) alongside WinUI 3 desktop UI adapters during `OnLaunched`. `AppSessionCoordinator` owns startup initialization, secret redaction, authenticated service start/teardown, HTTP 410 registration recovery, server switching/removal, disconnect, and clean shutdown:
 
 ```text
 IAppInfoProvider (MsixAppInfoProvider -> MSIX Package version / assembly fallback)
