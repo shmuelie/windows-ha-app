@@ -11,7 +11,10 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid" ActualThemeChanged="RootGrid_ActualThemeChanged">
+    <Grid
+        x:Name="RootGrid"
+        ActualThemeChanged="RootGrid_ActualThemeChanged"
+        KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F5" Invoked="ReloadAccelerator_Invoked" />
             <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="ReloadAccelerator_Invoked" />
