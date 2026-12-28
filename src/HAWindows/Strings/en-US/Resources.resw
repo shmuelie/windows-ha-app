@@ -218,7 +218,7 @@
     <value>Manage Sensors</value>
   </data>
   <data name="Settings_ManageSensorsCard.Description" xml:space="preserve">
-    <value>Enable, disable, and inspect live readings for all 30 Windows sensors</value>
+    <value>Enable, disable, and inspect live readings for all Windows sensors</value>
   </data>
   <data name="Settings_ManageSensorsButton.Content" xml:space="preserve">
     <value>Open Sensors</value>
@@ -357,6 +357,26 @@
   </data>
   <data name="Error_RegistrationExpiredMessage" xml:space="preserve">
     <value>This device registration was removed from Home Assistant and could not be restored. Please reconnect.</value>
+  </data>
+
+  <!-- App Lock, Assist & Subpages (#112) -->
+  <data name="AppLock_Title.Text" xml:space="preserve">
+    <value>HA Windows is Locked</value>
+  </data>
+  <data name="AppLock_Prompt" xml:space="preserve">
+    <value>Verify your identity with Windows Hello to view Home Assistant.</value>
+  </data>
+  <data name="AppLock_UnlockButton.Content" xml:space="preserve">
+    <value>Unlock with Windows Hello</value>
+  </data>
+  <data name="AssistWindow_Title" xml:space="preserve">
+    <value>Home Assistant Assist</value>
+  </data>
+  <data name="NotificationHistory_TitleText" xml:space="preserve">
+    <value>Notification History</value>
+  </data>
+  <data name="QuickControls_TitleText" xml:space="preserve">
+    <value>Quick Controls &amp; Widgets</value>
   </data>
   <data name="Error_ReRegistrationFailedTitle" xml:space="preserve">
     <value>Re-registration failed</value>

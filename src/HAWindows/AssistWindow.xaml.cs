@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using HAWindows.Platform;
 using HAWindows.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI;
@@ -16,6 +17,7 @@ public sealed partial class AssistWindow : Window
 {
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
+    private readonly WindowTitleBarThemeHelper _titleBarTheme;
     private MediaPlayer? _mediaPlayer;
 
     public AssistViewModel ViewModel { get; }
@@ -25,13 +27,16 @@ public sealed partial class AssistWindow : Window
         ViewModel = App.Current.Services.GetRequiredService<AssistViewModel>();
         this.InitializeComponent();
 
-        Title = "Home Assistant Assist";
+        Title = ResourceStrings.Get("AssistWindow_Title", "Home Assistant Assist");
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AssistTitleBar);
 
         _hWnd = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_hWnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _titleBarTheme = new WindowTitleBarThemeHelper(_hWnd, _appWindow, RootGrid, DispatcherQueue);
+        RootGrid.ActualThemeChanged += (_, _) => _titleBarTheme.Apply();
+        _titleBarTheme.Apply();
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "trayicon.ico");
         if (File.Exists(iconPath))
@@ -99,6 +104,7 @@ public sealed partial class AssistWindow : Window
     public void ApplyRequestedTheme(ElementTheme requested)
     {
         RootGrid.RequestedTheme = requested;
+        _titleBarTheme.Apply();
     }
 
     private void OnTtsAudioReady(string audioUrl)
@@ -136,6 +142,7 @@ public sealed partial class AssistWindow : Window
     private void OnClosed(object sender, WindowEventArgs args)
     {
         this.Closed -= OnClosed;
+        _titleBarTheme.Dispose();
         ViewModel.TtsAudioReady -= OnTtsAudioReady;
         _ = ViewModel.StopVoiceCaptureAsync();
         try { _mediaPlayer?.Dispose(); } catch { }

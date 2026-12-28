@@ -107,6 +107,7 @@
                 Padding="24">
                 <FontIcon Glyph="&#xE72E;" FontSize="40" HorizontalAlignment="Center" />
                 <TextBlock
+                    x:Uid="AppLock_Title"
                     Text="HA Windows is Locked"
                     Style="{StaticResource TitleTextBlockStyle}"
                     HorizontalAlignment="Center" />
@@ -118,6 +119,7 @@
                     Opacity="0.8" />
                 <Button
                     x:Name="UnlockAppButton"
+                    x:Uid="AppLock_UnlockButton"
                     Content="Unlock with Windows Hello"
                     Style="{StaticResource AccentButtonStyle}"
                     HorizontalAlignment="Center"
