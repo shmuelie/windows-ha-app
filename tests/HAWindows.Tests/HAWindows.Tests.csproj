@@ -26,9 +26,10 @@
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="11.0.1" />
   </ItemGroup>
 
-  <!-- Reference WinUI-free Core and ViewModels libraries directly -->
+  <!-- Reference WinUI-free Core, DSC, and ViewModels libraries directly -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\HAWindows.Core\HAWindows.Core.csproj" />
+    <ProjectReference Include="..\..\src\HAWindows.Dsc\HAWindows.Dsc.csproj" />
     <ProjectReference Include="..\..\src\HAWindows.ViewModels\HAWindows.ViewModels.csproj" />
   </ItemGroup>
 </Project>
