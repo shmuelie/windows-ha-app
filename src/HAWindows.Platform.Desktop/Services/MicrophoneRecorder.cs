@@ -7,9 +7,9 @@ namespace HAWindows.Services;
 /// Captures 16 kHz, 16-bit mono PCM microphone audio using Win32 winmm.dll (Native AOT safe, no extra packages).
 /// Streams audio chunks into an async channel for Home Assistant Assist STT pipelines.
 /// </summary>
-public sealed partial class MicrophoneRecorder : IDisposable
+public sealed partial class MicrophoneRecorder : IMicrophoneRecorder
 {
-    public const int SampleRate = 16000;
+    public const int SampleRate = IMicrophoneRecorder.DefaultSampleRate;
     private const ushort BitsPerSample = 16;
     private const ushort Channels = 1;
     private const int BufferCount = 4;
@@ -241,4 +241,14 @@ public sealed partial class MicrophoneRecorder : IDisposable
 
     [LibraryImport("winmm.dll")]
     private static partial uint waveInClose(nint hwi);
+}
+
+/// <summary>
+/// Creates Win32 winmm.dll <see cref="MicrophoneRecorder"/> instances on full-trust Windows desktop.
+/// </summary>
+public sealed class Win32MicrophoneRecorderFactory : IMicrophoneRecorderFactory
+{
+    public static Win32MicrophoneRecorderFactory Default { get; } = new();
+
+    public IMicrophoneRecorder Create() => new MicrophoneRecorder();
 }

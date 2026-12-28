@@ -131,3 +131,16 @@ public static partial class SecretProtector
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint LocalFree(nint hMem);
 }
+
+/// <summary>
+/// DPAPI-backed <see cref="Services.ISecretProtector"/> for full-trust Windows desktop.
+/// </summary>
+public sealed class DpapiSecretProtector : Services.ISecretProtector
+{
+    public static DpapiSecretProtector Instance { get; } = new();
+
+    public string? Protect(string? plaintext) => SecretProtector.Protect(plaintext);
+
+    public string? Unprotect(string? stored, out bool wasPlaintext) =>
+        SecretProtector.Unprotect(stored, out wasPlaintext);
+}

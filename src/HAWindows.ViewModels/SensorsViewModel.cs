@@ -20,6 +20,7 @@ public sealed partial class SensorsViewModel : ObservableObject
     private readonly SensorManager _sensorManager;
     private readonly SettingsService? _settings;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IPermissionStatusProvider _permissionStatusProvider;
     private readonly List<SensorItemViewModel> _allSensors = new();
     private bool _loaded;
 
@@ -78,11 +79,13 @@ public sealed partial class SensorsViewModel : ObservableObject
     public SensorsViewModel(
         SensorManager sensorManager,
         IUiDispatcher dispatcher,
-        SettingsService? settings = null)
+        SettingsService? settings = null,
+        IPermissionStatusProvider? permissionStatusProvider = null)
     {
         _sensorManager = sensorManager;
         _dispatcher = dispatcher;
         _settings = settings;
+        _permissionStatusProvider = permissionStatusProvider ?? EmptyPermissionStatusProvider.Default;
         SearchQuery = string.Empty;
         if (_settings != null)
         {
@@ -176,7 +179,7 @@ public sealed partial class SensorsViewModel : ObservableObject
 
     public void RefreshPermissions()
     {
-        var list = PermissionStatusService.GetSensorPermissions();
+        var list = _permissionStatusProvider.GetSensorPermissions();
         Permissions.Clear();
         int denied = 0;
         foreach (var item in list)

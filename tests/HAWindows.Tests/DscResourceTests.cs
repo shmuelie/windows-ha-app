@@ -138,7 +138,7 @@ public class DscResourceTests : IDisposable
     [Fact]
     public async Task Settings_Set_PreservesDpapiSecretsDeviceIdSensorsAndUnknownKeys()
     {
-        var svc = new SettingsService(_settingsPath);
+        var svc = new SettingsService(_settingsPath, Helpers.DpapiSecretProtector.Instance);
         await svc.LoadAsync();
         svc.Data.ServerUrl = "https://ha.local:8123";
         svc.Data.AccessToken = "secret-access-token";
@@ -176,7 +176,7 @@ public class DscResourceTests : IDisposable
         Assert.Equal(originalEncryptedAccess, persistedRaw["accessToken"]?.GetValue<string>());
 
         // Verify SettingsService still decrypts all secrets and preserved DeviceId + sensors
-        var reloaded = new SettingsService(_settingsPath);
+        var reloaded = new SettingsService(_settingsPath, Helpers.DpapiSecretProtector.Instance);
         await reloaded.LoadAsync();
         Assert.Equal("Light", reloaded.Data.AppTheme);
         Assert.Equal("secret-access-token", reloaded.Data.AccessToken);

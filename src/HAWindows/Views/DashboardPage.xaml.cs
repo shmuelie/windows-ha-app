@@ -77,10 +77,7 @@ public sealed partial class DashboardPage : Page
             {
                 try
                 {
-                    var udf = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "HAWindows",
-                        "WebView2");
+                    var udf = App.Current.StoragePaths.WebViewUserDataDirectory;
                     Directory.CreateDirectory(udf);
                     var env = await CoreWebView2Environment.CreateWithOptionsAsync(null, udf, null);
                     await DashboardWebView.EnsureCoreWebView2Async(env);

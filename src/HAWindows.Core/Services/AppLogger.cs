@@ -29,7 +29,14 @@ public sealed partial class AppLogger
     public const int DefaultMaxEntries = 500;
     public const long DefaultMaxFileBytes = 1024 * 1024; // 1 MB
 
-    public static AppLogger Shared { get; } = new();
+    private static AppLogger _shared = new();
+    public static AppLogger Shared => Volatile.Read(ref _shared);
+
+    public static void ConfigureShared(AppLogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        Volatile.Write(ref _shared, logger);
+    }
 
     private readonly object _lock = new();
     private readonly LinkedList<AppLogEntry> _entries = new();
@@ -39,6 +46,7 @@ public sealed partial class AppLogger
     private readonly string _logDirectory;
     private readonly string _logFilePath;
     private readonly string _rotatedLogFilePath;
+    private readonly bool _fileLoggingEnabled;
 
     public string LogDirectory => _logDirectory;
     public string LogFilePath => _logFilePath;
@@ -58,20 +66,24 @@ public sealed partial class AppLogger
     private static partial Regex QuerySecretRegex();
 
     public AppLogger(
+        IAppStoragePaths storagePaths,
+        int maxEntries = DefaultMaxEntries,
+        long maxFileBytes = DefaultMaxFileBytes)
+        : this(storagePaths.LogsDirectory, maxEntries, maxFileBytes)
+    {
+    }
+
+    public AppLogger(
         string? logDirectory = null,
         int maxEntries = DefaultMaxEntries,
         long maxFileBytes = DefaultMaxFileBytes)
     {
         _maxEntries = Math.Max(10, maxEntries);
         _maxFileBytes = Math.Max(4096, maxFileBytes);
-        _logDirectory = string.IsNullOrWhiteSpace(logDirectory)
-            ? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "HAWindows",
-                "logs")
-            : logDirectory;
-        _logFilePath = Path.Combine(_logDirectory, "hawindows.log");
-        _rotatedLogFilePath = Path.Combine(_logDirectory, "hawindows.1.log");
+        _fileLoggingEnabled = !string.IsNullOrWhiteSpace(logDirectory);
+        _logDirectory = _fileLoggingEnabled ? logDirectory! : string.Empty;
+        _logFilePath = _fileLoggingEnabled ? Path.Combine(_logDirectory, "hawindows.log") : string.Empty;
+        _rotatedLogFilePath = _fileLoggingEnabled ? Path.Combine(_logDirectory, "hawindows.1.log") : string.Empty;
     }
 
     public void RegisterSecret(string? secret)
@@ -183,6 +195,9 @@ public sealed partial class AppLogger
 
     private void AppendToFileUnlocked(string line)
     {
+        if (!_fileLoggingEnabled)
+            return;
+
         try
         {
             Directory.CreateDirectory(_logDirectory);

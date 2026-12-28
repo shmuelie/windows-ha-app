@@ -17,8 +17,9 @@ public sealed partial class AssistViewModel : ObservableObject
     private readonly IAssistService _assist;
     private readonly SettingsService _settings;
     private readonly IUiDispatcher _dispatcher;
+    private readonly IMicrophoneRecorderFactory? _recorderFactory;
     private string? _conversationId;
-    private MicrophoneRecorder? _recorder;
+    private IMicrophoneRecorder? _recorder;
     private CancellationTokenSource? _voiceCts;
 
     public ObservableCollection<AssistChatMessage> Messages { get; } = new();
@@ -52,11 +53,13 @@ public sealed partial class AssistViewModel : ObservableObject
     public AssistViewModel(
         IAssistService assist,
         SettingsService settings,
-        IUiDispatcher dispatcher)
+        IUiDispatcher dispatcher,
+        IMicrophoneRecorderFactory? recorderFactory = null)
     {
         _assist = assist;
         _settings = settings;
         _dispatcher = dispatcher;
+        _recorderFactory = recorderFactory;
         AutoPlayTts = settings.Data.AssistAutoPlayTts;
         SelectedPipelineId = settings.Data.AssistPreferredPipelineId;
     }
@@ -123,7 +126,10 @@ public sealed partial class AssistViewModel : ObservableObject
 
         try
         {
-            _recorder = new MicrophoneRecorder();
+            if (_recorderFactory == null)
+                throw new InvalidOperationException("Microphone recording is not available on this platform.");
+
+            _recorder = _recorderFactory.Create();
             var reader = _recorder.Start();
             var result = await _assist.RunVoicePipelineAsync(
                 reader,

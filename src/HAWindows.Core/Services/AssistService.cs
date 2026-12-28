@@ -155,7 +155,7 @@ public sealed class AssistService : IAssistService
                 Id = 1,
                 StartStage = "stt",
                 EndStage = "tts",
-                Input = new AssistPipelineRunVoiceInput { SampleRate = MicrophoneRecorder.SampleRate },
+                Input = new AssistPipelineRunVoiceInput { SampleRate = IMicrophoneRecorder.DefaultSampleRate },
                 Pipeline = string.IsNullOrWhiteSpace(pipelineId) ? null : pipelineId,
                 ConversationId = string.IsNullOrWhiteSpace(conversationId) ? null : conversationId,
             };
