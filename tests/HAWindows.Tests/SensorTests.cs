@@ -401,4 +401,54 @@ public class SensorTests
         var perms = HAWindows.Services.PermissionStatusService.GetSensorPermissions();
         Assert.Contains(perms, p => p.Key == "human_presence" && p.SettingsUri == "ms-settings:privacy-humanpresence");
     }
+
+    [Fact]
+    public async Task DisplayBrightnessNightLightAndHdrSensors_WorkAndParseCommands()
+    {
+        var brightness = new DisplayBrightnessSensor(() => 75);
+        Assert.True(brightness.IsAvailableOnDevice());
+        Assert.Equal(75, await brightness.GetStateAsync());
+        Assert.Equal("%", brightness.UnitOfMeasurement);
+        Assert.Equal(SensorCategories.DisplayAndAudio, ((ISensor)brightness).Category);
+
+        var clamped = new DisplayBrightnessSensor(() => 150);
+        Assert.Equal(100, await clamped.GetStateAsync());
+
+        var unavailable = new DisplayBrightnessSensor(() => null);
+        Assert.False(unavailable.IsAvailableOnDevice());
+        Assert.Null(await unavailable.GetStateAsync());
+
+        // Real Windows 11 CloudStore blob (OFF vs ON)
+        byte[] nightLightOff =
+        [
+            0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x06,
+            0xE9, 0x97, 0x87, 0xB8, 0x06, 0x2A, 0x2B, 0x0E, 0x05,
+            0x43, 0x42, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ];
+        byte[] nightLightOn =
+        [
+            0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x06,
+            0xE9, 0x97, 0x87, 0xB8, 0x06, 0x2A, 0x2B, 0x0E, 0x05,
+            0x43, 0x42, 0x01, 0x00, 0x10, 0x00, 0x00, 0x00,
+        ];
+        Assert.Equal(false, await new NightLightSensor(() => nightLightOff).GetStateAsync());
+        Assert.Equal(true, await new NightLightSensor(() => nightLightOn).GetStateAsync());
+        Assert.Equal(false, await new NightLightSensor(() => null).GetStateAsync());
+
+        var hdrOn = new DisplayHdrSensor(() => new DisplayHdrInfo(true, true, 1));
+        Assert.Equal(true, await hdrOn.GetStateAsync());
+        var hdrAttrs = await hdrOn.GetAttributesAsync();
+        Assert.NotNull(hdrAttrs);
+        Assert.Equal(true, hdrAttrs!["hdr_supported"]);
+        Assert.Equal(1, hdrAttrs["hdr_enabled_count"]);
+
+        using var doc = System.Text.Json.JsonDocument.Parse("""{"message":"command_brightness","data":{"command":"80"}}""");
+        var parsed = HAWindows.Services.NotificationPayloadParser.Parse(doc.RootElement);
+        Assert.True(parsed.IsRemoteCommand);
+        Assert.Equal(80, parsed.BrightnessLevel);
+
+        using var docClamp = System.Text.Json.JsonDocument.Parse("""{"message":"command_screen_brightness_level","data":{"brightness":140}}""");
+        var parsedClamp = HAWindows.Services.NotificationPayloadParser.Parse(docClamp.RootElement);
+        Assert.Equal(100, parsedClamp.BrightnessLevel);
+    }
 }

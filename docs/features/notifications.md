@@ -76,6 +76,7 @@ HA Windows supports silent remote commands sent via `message`:
 | Command | Behavior |
 |---------|----------|
 | `command_screen_on` | Signals Windows to keep the display and system awake (`SetThreadExecutionState`) |
+| `command_brightness` | Sets primary display brightness (`0`–`100%`) via `data.brightness` or `data.command` (alias: `command_screen_brightness_level`) |
 | `command_app_lock` | Locks the Windows workstation (`LockWorkStation`) |
 | `command_update_sensors` | Immediately refreshes and pushes all enabled sensor states |
 

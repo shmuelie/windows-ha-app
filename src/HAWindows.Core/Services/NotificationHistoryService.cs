@@ -32,6 +32,7 @@ public sealed record ParsedNotification(
     bool IsSticky,
     string? CommandArg,
     int? VolumeLevel,
+    int? BrightnessLevel,
     string? MediaCommand,
     bool IsClearCommand,
     bool IsRemoteCommand,
@@ -88,6 +89,7 @@ public static class NotificationPayloadParser
         string? clickUrl = null;
         string? commandArg = null;
         int? volumeLevel = null;
+        int? brightnessLevel = null;
         string? mediaCommand = null;
         var priority = NotificationPriority.Default;
         bool isSilent = false;
@@ -112,6 +114,8 @@ public static class NotificationPayloadParser
             {
                 volumeLevel = TryParseVolumeLevel(data);
             }
+
+            brightnessLevel = TryParseBrightnessLevel(data);
 
             // Priority / importance
             var imp = (GetString(data, "importance") ?? GetString(data, "priority") ?? "").ToLowerInvariant();
@@ -171,10 +175,27 @@ public static class NotificationPayloadParser
             isSticky,
             commandArg,
             volumeLevel,
+            brightnessLevel,
             mediaCommand,
             isClear,
             isRemoteCommand,
             actions);
+    }
+
+    internal static int? TryParseBrightnessLevel(JsonElement data)
+    {
+        foreach (var propName in new[] { "brightness", "brightness_level", "command" })
+        {
+            if (!data.TryGetProperty(propName, out var prop)) continue;
+
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var d))
+                return Math.Clamp((int)Math.Round(d), 0, 100);
+
+            if (prop.ValueKind == JsonValueKind.String &&
+                double.TryParse(prop.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return Math.Clamp((int)Math.Round(parsed), 0, 100);
+        }
+        return null;
     }
 
     internal static int? TryParseVolumeLevel(JsonElement data)
