@@ -363,6 +363,7 @@ public sealed class SettingsService
                 SensorUpdateIntervalSeconds = Data.SensorUpdateIntervalSeconds,
                 UserIdleThresholdSeconds = Data.UserIdleThresholdSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
+                TaskbarBadgeEnabled = Data.TaskbarBadgeEnabled,
                 RemoteCommandsEnabled = Data.RemoteCommandsEnabled,
                 PowerRemoteCommandsEnabled = Data.PowerRemoteCommandsEnabled,
                 AppLaunchRemoteCommandsEnabled = Data.AppLaunchRemoteCommandsEnabled,

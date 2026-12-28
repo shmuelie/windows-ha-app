@@ -217,4 +217,54 @@ public class NotificationTests
         Assert.NotNull(attrs);
         Assert.Equal("Keyboard, Mouse", attrs!["devices"]);
     }
+
+    [Fact]
+    public async Task TaskbarBadgeResolver_HandlesPrecedenceAndUnreadTransitions()
+    {
+        var disabled = TaskbarBadgeResolver.Resolve(false, true, false, 5);
+        Assert.Equal(TaskbarBadgeKind.None, disabled.Kind);
+        Assert.Null(TaskbarBadgeResolver.BuildBadgeXml(disabled));
+
+        var unauth = TaskbarBadgeResolver.Resolve(true, false, false, 5);
+        Assert.Equal(TaskbarBadgeKind.None, unauth.Kind);
+
+        // Error takes precedence over unread count
+        var disconnected = TaskbarBadgeResolver.Resolve(true, true, false, 7);
+        Assert.Equal(TaskbarBadgeKind.Error, disconnected.Kind);
+        Assert.Equal("<badge value=\"error\"/>", TaskbarBadgeResolver.BuildBadgeXml(disconnected));
+
+        var unread = TaskbarBadgeResolver.Resolve(true, true, true, 120);
+        Assert.Equal(TaskbarBadgeKind.Count, unread.Kind);
+        Assert.Equal(99, unread.Count);
+        Assert.Equal("<badge value=\"99\"/>", TaskbarBadgeResolver.BuildBadgeXml(unread));
+
+        var clean = TaskbarBadgeResolver.Resolve(true, true, true, 0);
+        Assert.Equal(TaskbarBadgeKind.None, clean.Kind);
+        Assert.Equal(TaskbarBadgeResolver.DefaultTooltip, clean.TooltipText);
+
+        var dir = Path.Combine(Path.GetTempPath(), $"HAWindows.Unread.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var svc = new NotificationHistoryService(Path.Combine(dir, "h.json"));
+            int lastObserved = -1;
+            svc.UnreadCountChanged += c => lastObserved = c;
+            svc.IncrementUnread();
+            svc.IncrementUnread();
+            Assert.Equal(2, svc.UnreadCount);
+            Assert.Equal(2, lastObserved);
+
+            svc.MarkAllRead();
+            Assert.Equal(0, svc.UnreadCount);
+            Assert.Equal(0, lastObserved);
+
+            svc.IncrementUnread();
+            await svc.ClearAsync();
+            Assert.Equal(0, svc.UnreadCount);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }

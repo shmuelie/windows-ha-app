@@ -446,6 +446,19 @@
             </ctk:SettingsCard>
 
             <ctk:SettingsCard
+                Header="Taskbar Badge &amp; Connection Status"
+                Description="Show unread notification count or connection-lost indicator on the Windows taskbar icon">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7E7;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="TaskbarBadgeToggle"
+                    AutomationProperties.AutomationId="TaskbarBadgeToggle"
+                    AutomationProperties.Name="Taskbar Badge and Connection Status"
+                    Toggled="TaskbarBadgeToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
                 Header="Allow Remote Notification Commands"
                 Description="Allow Home Assistant to send standard command_* pushes (location update, volume, mute, brightness, media, view, keep screen on)">
                 <ctk:SettingsCard.HeaderIcon>
