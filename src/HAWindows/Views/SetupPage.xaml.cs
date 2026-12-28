@@ -3,23 +3,24 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
-using Microsoft.Web.WebView2.Core;
 using HAWindows.ViewModels;
+using HAWindows.WebView;
 
 namespace HAWindows.Views;
 
-public sealed partial class SetupPage : Page
+public sealed partial class SetupPage : Page, IOAuthWebViewHost
 {
     public SetupViewModel ViewModel { get; }
 
+    private readonly OAuthWebViewController _oauthController;
     private bool _initHandlerAttached;
-    private bool _authHandlerAttached;
     private Exception? _webViewInitException;
     private CancellationTokenSource? _discoveryCts;
 
     public SetupPage()
     {
         ViewModel = App.Current.Services.GetRequiredService<SetupViewModel>();
+        _oauthController = new OAuthWebViewController(ViewModel, this);
         this.InitializeComponent();
     }
 
@@ -121,11 +122,7 @@ public sealed partial class SetupPage : Page
             _initHandlerAttached = false;
         }
 
-        if (_authHandlerAttached && AuthWebView.CoreWebView2 is { } core)
-        {
-            core.NavigationStarting -= OnNavigationStarting;
-        }
-        _authHandlerAttached = false;
+        _oauthController.Detach();
 
         try
         {
@@ -152,37 +149,11 @@ public sealed partial class SetupPage : Page
             return;
         }
 
-        if (!_authHandlerAttached)
-        {
-            AuthWebView.CoreWebView2.NavigationStarting += OnNavigationStarting;
-            _authHandlerAttached = true;
-        }
-
-        AuthWebView.CoreWebView2.Navigate(authUrl);
+        _oauthController.Attach(AuthWebView.CoreWebView2);
+        _oauthController.Navigate(authUrl);
     }
 
-    private async void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
-    {
-        if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri))
-            return;
-
-        if (!SetupViewModel.IsOAuthCallbackUri(uri))
-            return;
-
-        args.Cancel = true;
-        if (!ViewModel.TryValidateOAuthCallback(uri, out var code) || string.IsNullOrEmpty(code))
-        {
-            SyncViewFromViewModel();
-            return;
-        }
-
-        ViewModel.CurrentStep = SetupStep.Progress;
-        ViewModel.ProgressMessage = "Exchanging tokens...";
-        SyncViewFromViewModel();
-
-        _ = await ViewModel.CompleteAuthAsync(code);
-        SyncViewFromViewModel();
-    }
+    void IOAuthWebViewHost.OnViewStateChanged() => SyncViewFromViewModel();
 
     private void BackButton_Click(object sender, RoutedEventArgs e)
     {

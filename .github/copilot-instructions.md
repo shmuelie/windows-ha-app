@@ -27,9 +27,11 @@ The test project references the WinUI-free `HAWindows.Core` and `HAWindows.ViewM
 
 ## Architecture
 
-### Dependency Injection & Service Initialization Chain
+### Project Split & Dependency Injection
 
-`App.xaml.cs` registers all services, WinUI/MSIX adapters (`Platform/WinUiAdapters.cs`), and ViewModels in an explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` `ServiceCollection` during `OnLaunched` (exposed via `App.Current.Services` plus typed convenience properties):
+Shared, AppContainer-safe code lives in `HAWindows.Core` (zero Win32 P/Invokes, Registry, COM, or desktop NuGet dependencies), `HAWindows.ViewModels`, and `HAWindows.WebView` (CsWinRT `CoreWebView2` controllers with no XAML dependency). Full-trust desktop concerns live in `HAWindows.Platform.Desktop`, `HAWindows.Sensors.Desktop`, and `HAWindows.Dsc`.
+
+`App.xaml.cs` composes explicit, AOT-safe `Microsoft.Extensions.DependencyInjection` extensions (`AddHAWindowsDesktopPlatform()`, `AddHAWindowsCoreSensors()`, `AddHAWindowsDesktopSensors()`, `AddHAWindowsCore()`, `AddHAWindowsViewModels()`) plus WinUI/MSIX adapters (`Platform/WinUiAdapters.cs`) during `OnLaunched` (exposed via `App.Current.Services` and `App.Current.Session` / `AppSessionCoordinator`):
 
 ```
 IAppInfoProvider (MsixAppInfoProvider)
@@ -61,9 +63,9 @@ Token refresh uses a `SemaphoreSlim(1,1)` to prevent concurrent refresh races, a
 
 ### Sensor System
 
-All sensors implement `ISensor` (in `Sensors/`). `SensorManager` holds a hardcoded list of all 24 sensor instances, registers enabled ones via `register_sensor` webhook on startup, then batch-updates via `update_sensor_states` on a timer (default 60s, minimum 15s). If HA responds with `is_disabled: true`, the manager syncs that state locally; if HA responds with `not_registered`, the sensor is cleared from the registered set for re-registration.
+All sensors implement `ISensor`. AppContainer-safe WinRT/.NET sensors (19) live in `HAWindows.Core/Sensors/` (`CoreSensorCatalog`), while full-trust Win32/Registry/COM/PerfCounter sensors (21) live in `HAWindows.Sensors.Desktop/Sensors/` (`DesktopSensorCatalog`). `SensorManager` receives its active `IEnumerable<ISensor>` via DI, registers enabled ones via `register_sensor` webhook on startup, then batch-updates via `update_sensor_states` on a timer (default 60s, minimum 15s). If HA responds with `is_disabled: true`, the manager syncs that state locally; if HA responds with `not_registered`, the sensor is cleared from the registered set for re-registration.
 
-To add a new sensor: create a class implementing `ISensor`, add it to the list in `SensorManager`'s constructor, and add a default entry in `AppSettings.CreateDefaultEnabledSensors()`.
+To add a new sensor: create a class implementing `ISensor` in `HAWindows.Core/Sensors/` (if AppContainer-safe) or `HAWindows.Sensors.Desktop/Sensors/` (if full-trust), register it in the matching catalog & DI extension (`AddHAWindowsCoreSensors` / `AddHAWindowsDesktopSensors`), and add a default entry in `AppSettings.CreateDefaultEnabledSensors()`.
 
 ### WebSocket Notifications
 
