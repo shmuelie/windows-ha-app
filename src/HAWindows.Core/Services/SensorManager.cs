@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HAWindows.Models;
 using HAWindows.Sensors;
+using Windows.Media.Control;
 using Windows.Media.Devices;
 using Windows.Networking.Connectivity;
 using Windows.System.Power;
@@ -21,6 +22,9 @@ public sealed partial class SensorManager : IDisposable
     private bool _initialized;
     private bool _eventSubscriptionsActive;
     private volatile bool _disposed;
+    private readonly object _mediaLock = new();
+    private GlobalSystemMediaTransportControlsSessionManager? _mediaManager;
+    private GlobalSystemMediaTransportControlsSession? _mediaSession;
     private readonly HashSet<string> _registeredSensors = new();
     private readonly Dictionary<string, string> _lastSentFingerprints = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _updateLock = new(1, 1);
@@ -72,6 +76,7 @@ public sealed partial class SensorManager : IDisposable
             new AudioInputSensor(),
             new AudioVolumeSensor(),
             new AudioMutedSensor(),
+            new MediaSessionSensor(),
             new ActiveWindowSensor(),
             new ScreenStateSensor(),
             new UserActiveSensor(() => _settings.Data.UserIdleThresholdSeconds),
@@ -273,6 +278,7 @@ public sealed partial class SensorManager : IDisposable
         try { NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged; } catch { }
         try { MediaDevice.DefaultAudioRenderDeviceChanged += OnAudioDeviceChanged; } catch { }
         try { MediaDevice.DefaultAudioCaptureDeviceChanged += OnAudioDeviceChanged; } catch { }
+        _ = AttachMediaSessionEventsAsync();
     }
 
     private void StopEventDrivenUpdates()
@@ -286,7 +292,89 @@ public sealed partial class SensorManager : IDisposable
         try { NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged; } catch { }
         try { MediaDevice.DefaultAudioRenderDeviceChanged -= OnAudioDeviceChanged; } catch { }
         try { MediaDevice.DefaultAudioCaptureDeviceChanged -= OnAudioDeviceChanged; } catch { }
+        DetachMediaSessionEvents();
     }
+
+    private async Task AttachMediaSessionEventsAsync()
+    {
+        try
+        {
+            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            if (manager == null) return;
+
+            lock (_mediaLock)
+            {
+                if (!_eventSubscriptionsActive || _disposed) return;
+                DetachMediaSessionEventsLocked();
+                _mediaManager = manager;
+                _mediaManager.CurrentSessionChanged += OnMediaCurrentSessionChanged;
+                _mediaManager.SessionsChanged += OnMediaSessionsChanged;
+                AttachCurrentMediaSessionLocked(manager.GetCurrentSession());
+            }
+        }
+        catch { }
+    }
+
+    private void DetachMediaSessionEvents()
+    {
+        lock (_mediaLock)
+        {
+            DetachMediaSessionEventsLocked();
+        }
+    }
+
+    private void DetachMediaSessionEventsLocked()
+    {
+        if (_mediaSession != null)
+        {
+            try { _mediaSession.PlaybackInfoChanged -= OnMediaPlaybackInfoChanged; } catch { }
+            try { _mediaSession.MediaPropertiesChanged -= OnMediaPropertiesChanged; } catch { }
+            _mediaSession = null;
+        }
+
+        if (_mediaManager != null)
+        {
+            try { _mediaManager.CurrentSessionChanged -= OnMediaCurrentSessionChanged; } catch { }
+            try { _mediaManager.SessionsChanged -= OnMediaSessionsChanged; } catch { }
+            _mediaManager = null;
+        }
+    }
+
+    private void AttachCurrentMediaSessionLocked(GlobalSystemMediaTransportControlsSession? session)
+    {
+        if (_mediaSession != null)
+        {
+            try { _mediaSession.PlaybackInfoChanged -= OnMediaPlaybackInfoChanged; } catch { }
+            try { _mediaSession.MediaPropertiesChanged -= OnMediaPropertiesChanged; } catch { }
+            _mediaSession = null;
+        }
+
+        if (session != null)
+        {
+            _mediaSession = session;
+            try { _mediaSession.PlaybackInfoChanged += OnMediaPlaybackInfoChanged; } catch { }
+            try { _mediaSession.MediaPropertiesChanged += OnMediaPropertiesChanged; } catch { }
+        }
+    }
+
+    private void OnMediaCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
+    {
+        lock (_mediaLock)
+        {
+            if (!_eventSubscriptionsActive || _disposed) return;
+            try { AttachCurrentMediaSessionLocked(sender.GetCurrentSession()); } catch { }
+        }
+        NotifyExternalEvent("MediaCurrentSessionChanged");
+    }
+
+    private void OnMediaSessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args) =>
+        NotifyExternalEvent("MediaSessionsChanged");
+
+    private void OnMediaPlaybackInfoChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args) =>
+        NotifyExternalEvent("MediaPlaybackInfoChanged");
+
+    private void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args) =>
+        NotifyExternalEvent("MediaPropertiesChanged");
 
     private void OnPowerManagerChanged(object? sender, object e) => NotifyExternalEvent("PowerManager");
     private void OnNetworkStatusChanged(object? sender) => NotifyExternalEvent("NetworkStatusChanged");

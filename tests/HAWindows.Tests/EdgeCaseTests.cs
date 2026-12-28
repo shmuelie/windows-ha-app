@@ -38,6 +38,7 @@ public class EdgeCaseTests
             new HAWindows.Sensors.AudioInputSensor(),
             new HAWindows.Sensors.AudioVolumeSensor(),
             new HAWindows.Sensors.AudioMutedSensor(),
+            new HAWindows.Sensors.MediaSessionSensor(),
             new HAWindows.Sensors.ActiveWindowSensor(),
             new HAWindows.Sensors.ScreenStateSensor(),
             new HAWindows.Sensors.UserActiveSensor(),

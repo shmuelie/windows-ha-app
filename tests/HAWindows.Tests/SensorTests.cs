@@ -316,4 +316,45 @@ public class SensorTests
         Assert.NotNull(attrs);
         Assert.Equal(expectedLabel, attrs!["status"]);
     }
+
+    [Fact]
+    public async Task MediaSessionSensor_MapsPlaybackAndAttributes()
+    {
+        var playing = new MediaSessionSensor(() => Task.FromResult<MediaSessionSnapshot?>(new MediaSessionSnapshot(
+            PlaybackStatus: "playing",
+            Title: "Song Title",
+            Artist: "Artist Name",
+            Album: "Album Name",
+            SourceAppId: "Spotify.exe",
+            PlaybackType: "music",
+            SessionsCount: 2)));
+
+        Assert.Equal("playing", await playing.GetStateAsync());
+        Assert.Equal(SensorCategories.DisplayAndAudio, ((ISensor)playing).Category);
+        var attrs = await playing.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.Equal("Song Title", attrs!["title"]);
+        Assert.Equal("Artist Name", attrs["artist"]);
+        Assert.Equal("Album Name", attrs["album"]);
+        Assert.Equal("Spotify.exe", attrs["source_app_id"]);
+        Assert.Equal("music", attrs["playback_type"]);
+        Assert.Equal(2, attrs["sessions_count"]);
+
+        var idle = new MediaSessionSensor(() => Task.FromResult<MediaSessionSnapshot?>(null));
+        Assert.Equal("idle", await idle.GetStateAsync());
+        var idleAttrs = await idle.GetAttributesAsync();
+        Assert.NotNull(idleAttrs);
+        Assert.Equal(0, idleAttrs!["sessions_count"]);
+
+        Assert.Equal("playing", MediaSessionSensor.MapPlaybackStatus(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing));
+        Assert.Equal("paused", MediaSessionSensor.MapPlaybackStatus(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused));
+        Assert.Equal("stopped", MediaSessionSensor.MapPlaybackStatus(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Stopped));
+        Assert.Equal("idle", MediaSessionSensor.MapPlaybackStatus(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed));
+        Assert.Equal("video", MediaSessionSensor.MapPlaybackType(Windows.Media.MediaPlaybackType.Video));
+        Assert.Null(MediaSessionSensor.MapPlaybackType(Windows.Media.MediaPlaybackType.Unknown));
+
+        var live = new MediaSessionSensor();
+        var liveState = await live.GetStateAsync();
+        Assert.IsType<string>(liveState);
+    }
 }

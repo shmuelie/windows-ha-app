@@ -44,6 +44,7 @@ public static class SensorFormatting
         "audio_input" or "microphone_in_use" => "\uE720",
         "audio_volume" => "\uE767",
         "audio_muted" => "\uE74F",
+        "media_session" => "\uE8D6",
         "camera_in_use" => "\uE722",
         "active_window" => "\uE737",
         "screen_state" => "\uE72E",
