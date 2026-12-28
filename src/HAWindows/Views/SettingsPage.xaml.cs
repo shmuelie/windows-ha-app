@@ -46,6 +46,9 @@ public sealed partial class SettingsPage : Page
             PreferEthernetToggle.IsOn = ViewModel.PreferLocalOnEthernet;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
             RemoteCommandsToggle.IsOn = ViewModel.RemoteCommandsEnabled;
+            PowerRemoteCommandsToggle.IsOn = ViewModel.PowerRemoteCommandsEnabled;
+            AppLaunchRemoteCommandsToggle.IsOn = ViewModel.AppLaunchRemoteCommandsEnabled;
+            AllowedRemoteLaunchAppsBox.Text = ViewModel.AllowedRemoteLaunchAppsText;
             PageZoomBox.Value = ViewModel.PageZoomPercent;
             LaunchInFullscreenToggle.IsOn = ViewModel.LaunchInFullscreen;
             KeepScreenOnToggle.IsOn = ViewModel.KeepScreenOn;
@@ -196,6 +199,24 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SetRemoteCommandsEnabledAsync(RemoteCommandsToggle.IsOn);
+    }
+
+    private async void PowerRemoteCommandsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetPowerRemoteCommandsEnabledAsync(PowerRemoteCommandsToggle.IsOn);
+    }
+
+    private async void AppLaunchRemoteCommandsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetAppLaunchRemoteCommandsEnabledAsync(AppLaunchRemoteCommandsToggle.IsOn);
+    }
+
+    private async void AllowedRemoteLaunchAppsBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SaveAllowedRemoteLaunchAppsAsync(AllowedRemoteLaunchAppsBox.Text);
     }
 
     private void OpenNotificationHistoryButton_Click(object sender, RoutedEventArgs e)

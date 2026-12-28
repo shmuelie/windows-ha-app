@@ -447,7 +447,7 @@
 
             <ctk:SettingsCard
                 Header="Allow Remote Notification Commands"
-                Description="Allow Home Assistant to send command_* pushes (location update, volume, media controls, open view, keep screen on)">
+                Description="Allow Home Assistant to send standard command_* pushes (location update, volume, mute, brightness, media, view, keep screen on)">
                 <ctk:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE756;" />
                 </ctk:SettingsCard.HeaderIcon>
@@ -456,6 +456,49 @@
                     AutomationProperties.AutomationId="RemoteCommandsToggle"
                     AutomationProperties.Name="Allow Remote Notification Commands"
                     Toggled="RemoteCommandsToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Allow Power &amp; Display Off Commands"
+                Description="Opt in to remote display off, sleep, hibernate, restart, and shutdown commands from Home Assistant">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7E8;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="PowerRemoteCommandsToggle"
+                    AutomationProperties.AutomationId="PowerRemoteCommandsToggle"
+                    AutomationProperties.Name="Allow Power and Display Off Commands"
+                    Toggled="PowerRemoteCommandsToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Allow Allowlisted App Launch Commands"
+                Description="Opt in to command_launch_app for executables explicitly listed below">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE737;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="AppLaunchRemoteCommandsToggle"
+                    AutomationProperties.AutomationId="AppLaunchRemoteCommandsToggle"
+                    AutomationProperties.Name="Allow Allowlisted App Launch Commands"
+                    Toggled="AppLaunchRemoteCommandsToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
+                Header="Allowed Remote Launch Apps"
+                Description="One full executable path or alias=path per line (e.g., notepad=C:\Windows\System32\notepad.exe)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8FD;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <TextBox
+                    x:Name="AllowedRemoteLaunchAppsBox"
+                    AutomationProperties.AutomationId="AllowedRemoteLaunchAppsBox"
+                    AutomationProperties.Name="Allowed Remote Launch Apps"
+                    AcceptsReturn="True"
+                    MinWidth="240"
+                    MaxHeight="96"
+                    PlaceholderText="alias=C:\Path\To\App.exe"
+                    LostFocus="AllowedRemoteLaunchAppsBox_LostFocus" />
             </ctk:SettingsCard>
 
             <ctk:SettingsCard

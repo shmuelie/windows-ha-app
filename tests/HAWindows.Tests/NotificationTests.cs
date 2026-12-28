@@ -126,4 +126,60 @@ public class NotificationTests
             try { Directory.Delete(dir, true); } catch { }
         }
     }
+
+    [Fact]
+    public void RemoteCommandPolicy_DefaultsBlockPowerAndAppLaunch()
+    {
+        var defaults = new HAWindows.Models.AppSettings();
+        Assert.True(defaults.RemoteCommandsEnabled);
+        Assert.False(defaults.PowerRemoteCommandsEnabled);
+        Assert.False(defaults.AppLaunchRemoteCommandsEnabled);
+
+        Assert.True(RemoteCommandPolicy.IsAllowed(defaults, "command_audio_mute", "toggle", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_display_off", null, out var powerReason));
+        Assert.NotNull(powerReason);
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_sleep", null, out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_hibernate", null, out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_shutdown", "10", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_restart", "10", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_launch_app", @"C:\Windows\System32\notepad.exe", out _));
+
+        defaults.PowerRemoteCommandsEnabled = true;
+        Assert.True(RemoteCommandPolicy.IsAllowed(defaults, "command_sleep", null, out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(defaults, "command_display_off", null, out _));
+
+        defaults.RemoteCommandsEnabled = false;
+        Assert.False(RemoteCommandPolicy.IsAllowed(defaults, "command_sleep", null, out _));
+    }
+
+    [Fact]
+    public void RemoteCommandPolicy_EnforcesStrictAllowlistAndParsers()
+    {
+        var settings = new HAWindows.Models.AppSettings
+        {
+            RemoteCommandsEnabled = true,
+            AppLaunchRemoteCommandsEnabled = true,
+            AllowedRemoteLaunchApps = RemoteCommandPolicy.ParseAllowlistEntries(
+                "notepad=C:\\Windows\\System32\\notepad.exe\nC:\\Tools\\calc.exe\nrelative.exe"),
+        };
+
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_launch_app", "notepad", out _));
+        Assert.True(RemoteCommandPolicy.TryResolveAllowlistedApp(settings.AllowedRemoteLaunchApps, "NOTEPAD", out var resolved));
+        Assert.Equal(@"C:\Windows\System32\notepad.exe", resolved);
+
+        Assert.True(RemoteCommandPolicy.TryResolveAllowlistedApp(settings.AllowedRemoteLaunchApps, @"C:\Tools\calc.exe", out var calc));
+        Assert.Equal(@"C:\Tools\calc.exe", calc);
+
+        // Unlisted, relative, or shell metacharacters must be rejected
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_launch_app", @"C:\Windows\System32\cmd.exe", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_launch_app", "relative.exe", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_launch_app", "notepad && whoami", out _));
+
+        Assert.Equal(true, RemoteCommandPolicy.ParseMuteAction("true"));
+        Assert.Equal(false, RemoteCommandPolicy.ParseMuteAction("off"));
+        Assert.Null(RemoteCommandPolicy.ParseMuteAction("toggle"));
+        Assert.Equal(10, RemoteCommandPolicy.ParseShutdownDelaySeconds(null));
+        Assert.Equal(300, RemoteCommandPolicy.ParseShutdownDelaySeconds("999"));
+        Assert.Equal(0, RemoteCommandPolicy.ParseShutdownDelaySeconds("-5"));
+    }
 }

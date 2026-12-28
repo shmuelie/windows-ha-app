@@ -82,6 +82,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool RemoteCommandsEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool PowerRemoteCommandsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool AppLaunchRemoteCommandsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial string AllowedRemoteLaunchAppsText { get; set; } = string.Empty;
+
+    [ObservableProperty]
     public partial string AppTheme { get; set; }
 
     [ObservableProperty]
@@ -177,6 +186,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             PreferLocalOnEthernet = data.PreferLocalOnEthernet;
             NotificationsEnabled = data.NotificationsEnabled;
             RemoteCommandsEnabled = data.RemoteCommandsEnabled;
+            PowerRemoteCommandsEnabled = data.PowerRemoteCommandsEnabled;
+            AppLaunchRemoteCommandsEnabled = data.AppLaunchRemoteCommandsEnabled;
+            AllowedRemoteLaunchAppsText = string.Join(Environment.NewLine, data.AllowedRemoteLaunchApps ?? []);
             AppTheme = NormalizeTheme(data.AppTheme);
             PageZoomPercent = Math.Clamp(data.PageZoomPercent, 50, 200);
             LaunchInFullscreen = data.LaunchInFullscreen;
@@ -434,6 +446,31 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         RemoteCommandsEnabled = enabled;
         _settings.Data.RemoteCommandsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetPowerRemoteCommandsEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        PowerRemoteCommandsEnabled = enabled;
+        _settings.Data.PowerRemoteCommandsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetAppLaunchRemoteCommandsEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        AppLaunchRemoteCommandsEnabled = enabled;
+        _settings.Data.AppLaunchRemoteCommandsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SaveAllowedRemoteLaunchAppsAsync(string? rawEntries)
+    {
+        if (_loading) return;
+        var entries = RemoteCommandPolicy.ParseAllowlistEntries(rawEntries);
+        AllowedRemoteLaunchAppsText = string.Join(Environment.NewLine, entries);
+        _settings.Data.AllowedRemoteLaunchApps = entries;
         await _settings.SaveAsync();
     }
 

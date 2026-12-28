@@ -83,6 +83,7 @@ public sealed class SettingsService
 
             Data.Servers ??= new List<ServerProfile>();
             Data.HomeWifiSsids ??= new List<string>();
+            Data.AllowedRemoteLaunchApps ??= new List<string>();
             Data.EnabledSensors ??= new Dictionary<string, bool>();
             foreach (var (sensorId, defaultEnabled) in AppSettings.CreateDefaultEnabledSensors())
             {
@@ -363,6 +364,9 @@ public sealed class SettingsService
                 UserIdleThresholdSeconds = Data.UserIdleThresholdSeconds,
                 NotificationsEnabled = Data.NotificationsEnabled,
                 RemoteCommandsEnabled = Data.RemoteCommandsEnabled,
+                PowerRemoteCommandsEnabled = Data.PowerRemoteCommandsEnabled,
+                AppLaunchRemoteCommandsEnabled = Data.AppLaunchRemoteCommandsEnabled,
+                AllowedRemoteLaunchApps = [.. Data.AllowedRemoteLaunchApps],
                 AppTheme = Data.AppTheme,
                 PageZoomPercent = Data.PageZoomPercent,
                 LaunchInFullscreen = Data.LaunchInFullscreen,
