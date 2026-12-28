@@ -689,6 +689,105 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    public async Task HandleShareOperationAsync(Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation shareOperation)
+    {
+        try
+        {
+            shareOperation.ReportStarted();
+
+            if (!App.Current.Settings.IsAuthenticated || App.Current.AppLock.IsLocked || App.Current.KioskState.IsKioskActive)
+            {
+                shareOperation.ReportError("Sign in and unlock HA Windows before sharing content to Home Assistant.");
+                return;
+            }
+
+            var dataView = shareOperation.Data;
+            string? title = dataView.Properties?.Title;
+            string? description = dataView.Properties?.Description;
+            string? text = null;
+            Uri? webLink = null;
+            var fileNames = new List<string>();
+
+            if (dataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.WebLink))
+            {
+                try { webLink = await dataView.GetWebLinkAsync(); } catch { }
+            }
+            if (dataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
+            {
+                try { text = await dataView.GetTextAsync(); } catch { }
+            }
+            if (dataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
+            {
+                try
+                {
+                    var items = await dataView.GetStorageItemsAsync();
+                    foreach (var item in items)
+                        fileNames.Add(item.Name);
+                }
+                catch { }
+            }
+
+            shareOperation.ReportDataRetrieved();
+
+            var payload = ShareTargetService.Normalize(title, description, text, webLink, fileNames);
+            if (!payload.HasContent)
+            {
+                shareOperation.ReportCompleted();
+                return;
+            }
+
+            var serverUrls = App.Current.Settings.Data.Servers
+                .SelectMany(s => new[] { s.ServerUrl, s.RemoteUiUrl })
+                .Append(App.Current.Settings.Data.ServerUrl)
+                .Append(App.Current.Settings.Data.RemoteUiUrl);
+
+            bool isTrustedHaUrl = ShareTargetService.TryGetTrustedDashboardPath(payload, serverUrls, out var haPath);
+            var preview = ShareTargetService.BuildAssistPrompt(payload);
+
+            var dialog = new ContentDialog
+            {
+                Title = "Share to Home Assistant",
+                Content = string.IsNullOrWhiteSpace(preview) ? "Send shared item to Home Assistant?" : preview,
+                PrimaryButtonText = isTrustedHaUrl ? "Open in Dashboard" : "Fire HA Event",
+                SecondaryButtonText = "Send to Assist",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+                XamlRoot = RootGrid.XamlRoot,
+            };
+
+            var choice = await dialog.ShowAsync();
+            if (choice == ContentDialogResult.Primary)
+            {
+                if (isTrustedHaUrl && !string.IsNullOrWhiteSpace(haPath))
+                {
+                    NavigateToDashboardPath(haPath);
+                }
+                else
+                {
+                    await ShareTargetService.FireShareEventAsync(App.Current.Webhook, payload);
+                }
+            }
+            else if (choice == ContentDialogResult.Secondary)
+            {
+                var prompt = ShareTargetService.BuildAssistPrompt(payload);
+                if (!string.IsNullOrWhiteSpace(prompt))
+                {
+                    var assistService = App.Current.Services.GetService(typeof(IAssistService)) as IAssistService;
+                    if (assistService != null)
+                        _ = assistService.SendTextAsync(prompt);
+                    OpenAssist();
+                }
+            }
+
+            shareOperation.ReportCompleted();
+        }
+        catch (Exception ex)
+        {
+            App.Current.Logger.Error("ShareTarget", "Failed to handle Windows Share Target operation", ex);
+            try { shareOperation.ReportError("Unable to share content to Home Assistant."); } catch { }
+        }
+    }
+
     private void NavigateTo(string tag)
     {
         if (!App.Current.Settings.IsAuthenticated)

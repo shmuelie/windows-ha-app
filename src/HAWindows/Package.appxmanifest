@@ -54,6 +54,19 @@
             <uap:DisplayName>Home Assistant App for Windows Protocol</uap:DisplayName>
           </uap:Protocol>
         </uap:Extension>
+        <uap:Extension Category="windows.shareTarget">
+          <uap:ShareTarget Description="Send shared text, links, or file references to Home Assistant">
+            <uap:SupportedFileTypes>
+              <uap:FileType>.png</uap:FileType>
+              <uap:FileType>.jpg</uap:FileType>
+              <uap:FileType>.jpeg</uap:FileType>
+              <uap:FileType>.webp</uap:FileType>
+              <uap:FileType>.txt</uap:FileType>
+            </uap:SupportedFileTypes>
+            <uap:DataFormat>Text</uap:DataFormat>
+            <uap:DataFormat>Uri</uap:DataFormat>
+          </uap:ShareTarget>
+        </uap:Extension>
         <desktop:Extension Category="windows.startupTask">
           <desktop:StartupTask TaskId="HAWindowsStartup" Enabled="false" DisplayName="Home Assistant App for Windows" />
         </desktop:Extension>
