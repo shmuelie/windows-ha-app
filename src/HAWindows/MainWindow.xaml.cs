@@ -95,6 +95,9 @@ public sealed partial class MainWindow : Window
         App.Current.QuickControls.ActionsChanged += OnQuickActionsChanged;
         RebuildTrayQuickActions();
 
+        App.Current.WebSocket.ConnectionStateChanged += OnWebSocketConnectionStateChanged;
+        App.Current.NotificationHistory.UnreadCountChanged += OnUnreadCountChanged;
+
         App.Current.Webhook.RegistrationExpired += OnRegistrationExpired;
 
         // Navigate to appropriate page
@@ -754,6 +757,34 @@ public sealed partial class MainWindow : Window
         DispatcherQueue.TryEnqueue(() => _cachedDashboard?.ApplyZoomPercent(percent));
     }
 
+    private bool _wsHasConnectedOnce;
+
+    private void OnWebSocketConnectionStateChanged(bool isConnected)
+    {
+        if (isConnected) _wsHasConnectedOnce = true;
+        DispatcherQueue.TryEnqueue(RefreshTaskbarBadge);
+    }
+
+    private void OnUnreadCountChanged(int unreadCount)
+    {
+        DispatcherQueue.TryEnqueue(RefreshTaskbarBadge);
+    }
+
+    public void RefreshTaskbarBadge()
+    {
+        if (_cleanedUp) return;
+        var app = App.Current;
+        var isConnected = app.WebSocket.IsConnected || !_wsHasConnectedOnce;
+        var snapshot = TaskbarBadgeResolver.Resolve(
+            enabled: app.Settings.Data.TaskbarBadgeEnabled,
+            isAuthenticated: app.Settings.IsAuthenticated,
+            isConnected: isConnected,
+            unreadCount: app.NotificationHistory.UnreadCount);
+
+        TaskbarBadgeService.Apply(snapshot);
+        try { TrayIcon.ToolTipText = snapshot.TooltipText; } catch { }
+    }
+
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
         if (args.WindowActivationState == WindowActivationState.Deactivated)
@@ -762,6 +793,9 @@ public sealed partial class MainWindow : Window
             App.Current.AppLock.NotifyUserActivity();
             return;
         }
+
+        App.Current.NotificationHistory.MarkAllRead();
+        RefreshTaskbarBadge();
 
         if (App.Current.AppLock.EvaluateInactivityLock() || App.Current.AppLock.IsLocked)
         {
@@ -876,6 +910,9 @@ public sealed partial class MainWindow : Window
         App.Current.CloseSettingsWindow();
         App.Current.CloseAssistWindow();
         App.Current.QuickControls.ActionsChanged -= OnQuickActionsChanged;
+        App.Current.WebSocket.ConnectionStateChanged -= OnWebSocketConnectionStateChanged;
+        App.Current.NotificationHistory.UnreadCountChanged -= OnUnreadCountChanged;
+        TaskbarBadgeService.Clear();
         _hotkeyManager?.Dispose();
         _hotkeyManager = null;
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;

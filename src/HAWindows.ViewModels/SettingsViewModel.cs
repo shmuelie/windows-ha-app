@@ -79,6 +79,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool NotificationsEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool TaskbarBadgeEnabled { get; set; } = true;
+
+    [ObservableProperty]
     public partial bool RemoteCommandsEnabled { get; set; }
 
     [ObservableProperty]
@@ -188,6 +191,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             HomeWifiSsid = ssids.Count > 0 ? string.Join(", ", ssids) : string.Empty;
             PreferLocalOnEthernet = data.PreferLocalOnEthernet;
             NotificationsEnabled = data.NotificationsEnabled;
+            TaskbarBadgeEnabled = data.TaskbarBadgeEnabled;
             RemoteCommandsEnabled = data.RemoteCommandsEnabled;
             PowerRemoteCommandsEnabled = data.PowerRemoteCommandsEnabled;
             AppLaunchRemoteCommandsEnabled = data.AppLaunchRemoteCommandsEnabled;
@@ -442,6 +446,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         NotificationsEnabled = enabled;
         _settings.Data.NotificationsEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetTaskbarBadgeEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        TaskbarBadgeEnabled = enabled;
+        _settings.Data.TaskbarBadgeEnabled = enabled;
         await _settings.SaveAsync();
     }
 

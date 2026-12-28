@@ -24,6 +24,7 @@ public sealed partial class NotificationHistoryPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        App.Current.NotificationHistory.MarkAllRead();
         ViewModel.Attach();
     }
 

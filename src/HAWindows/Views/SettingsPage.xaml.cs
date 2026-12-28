@@ -45,6 +45,7 @@ public sealed partial class SettingsPage : Page
             HomeWifiBox.Text = ViewModel.HomeWifiSsid;
             PreferEthernetToggle.IsOn = ViewModel.PreferLocalOnEthernet;
             NotificationsToggle.IsOn = ViewModel.NotificationsEnabled;
+            TaskbarBadgeToggle.IsOn = ViewModel.TaskbarBadgeEnabled;
             RemoteCommandsToggle.IsOn = ViewModel.RemoteCommandsEnabled;
             PowerRemoteCommandsToggle.IsOn = ViewModel.PowerRemoteCommandsEnabled;
             AppLaunchRemoteCommandsToggle.IsOn = ViewModel.AppLaunchRemoteCommandsEnabled;
@@ -194,6 +195,13 @@ public sealed partial class SettingsPage : Page
     {
         if (_syncingControls) return;
         await ViewModel.SetNotificationsEnabledAsync(NotificationsToggle.IsOn);
+    }
+
+    private async void TaskbarBadgeToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetTaskbarBadgeEnabledAsync(TaskbarBadgeToggle.IsOn);
+        App.Current.MainWindow?.RefreshTaskbarBadge();
     }
 
     private async void RemoteCommandsToggle_Toggled(object sender, RoutedEventArgs e)

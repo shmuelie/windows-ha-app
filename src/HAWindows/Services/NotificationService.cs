@@ -224,6 +224,10 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
 
             var notification = builder.BuildNotification();
             AppNotificationManager.Default.Show(notification);
+            if (!parsed.IsSilent)
+            {
+                App.Current.NotificationHistory.IncrementUnread();
+            }
 
             if (!string.IsNullOrEmpty(parsed.ConfirmId))
             {
@@ -404,6 +408,8 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
 
     public void HandleActivatedArgs(AppNotificationActivatedEventArgs args)
     {
+        App.Current.NotificationHistory.MarkAllRead();
+
         // Handle click-to-navigate URL
         if (args.Arguments.TryGetValue("url", out var url) && !string.IsNullOrEmpty(url))
         {

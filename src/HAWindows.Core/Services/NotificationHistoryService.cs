@@ -254,8 +254,26 @@ public sealed class NotificationHistoryService
     private readonly string _filePath;
     private readonly SemaphoreSlim _ioLock = new(1, 1);
     private readonly List<NotificationHistoryEntry> _entries = new();
+    private int _unreadCount;
 
     public event Action? HistoryChanged;
+    public event Action<int>? UnreadCountChanged;
+
+    public int UnreadCount => Volatile.Read(ref _unreadCount);
+
+    public void IncrementUnread()
+    {
+        var next = Interlocked.Increment(ref _unreadCount);
+        UnreadCountChanged?.Invoke(next);
+    }
+
+    public void MarkAllRead()
+    {
+        if (Interlocked.Exchange(ref _unreadCount, 0) != 0)
+        {
+            UnreadCountChanged?.Invoke(0);
+        }
+    }
 
     public NotificationHistoryService(string? filePath = null)
     {
@@ -319,6 +337,7 @@ public sealed class NotificationHistoryService
             _entries.Clear();
         }
 
+        MarkAllRead();
         await SaveSnapshotAsync([]);
         HistoryChanged?.Invoke();
     }

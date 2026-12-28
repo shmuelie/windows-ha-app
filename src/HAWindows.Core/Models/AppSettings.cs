@@ -66,6 +66,7 @@ public sealed class AppSettings
     public int SensorUpdateIntervalSeconds { get; set; } = 60;
     public int UserIdleThresholdSeconds { get; set; } = 300;
     public bool NotificationsEnabled { get; set; } = true;
+    public bool TaskbarBadgeEnabled { get; set; } = true;
     public bool RemoteCommandsEnabled { get; set; } = true;
     public bool PowerRemoteCommandsEnabled { get; set; }
     public bool AppLaunchRemoteCommandsEnabled { get; set; }
