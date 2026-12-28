@@ -15,6 +15,10 @@
     <Platform Solution="*|arm64" Project="arm64" />
     <Platform Solution="*|x64" Project="x64" />
   </Project>
+  <Project Path="src/HAWindows.Sensors.Desktop/HAWindows.Sensors.Desktop.csproj">
+    <Platform Solution="*|arm64" Project="arm64" />
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
   <Project Path="src/HAWindows.ViewModels/HAWindows.ViewModels.csproj">
     <Platform Solution="*|arm64" Project="arm64" />
     <Platform Solution="*|x64" Project="x64" />

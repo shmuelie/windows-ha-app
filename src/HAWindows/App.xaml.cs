@@ -143,11 +143,18 @@ public partial class App : Application
             sp.GetRequiredService<WebhookService>(),
             sp.GetRequiredService<IAppInfoProvider>(),
             sp.GetRequiredService<IDeviceInfoProvider>()));
-        services.AddSingleton<SensorManager>(sp => new SensorManager(
-            sp.GetRequiredService<WebhookService>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<AppLogger>(),
-            sp.GetRequiredService<IAppInfoProvider>()));
+        services.AddSingleton<SensorManager>(sp =>
+        {
+            var settingsService = sp.GetRequiredService<SettingsService>();
+            var sensors = Sensors.DesktopSensorCatalog.CreateAllSensors(
+                sp.GetRequiredService<IAppInfoProvider>(),
+                () => settingsService.Data.UserIdleThresholdSeconds);
+            return new SensorManager(
+                sp.GetRequiredService<WebhookService>(),
+                settingsService,
+                sensors,
+                sp.GetRequiredService<AppLogger>());
+        });
         services.AddSingleton<WebSocketService>(sp => new WebSocketService(sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<TokenService>(), sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<LocationService>(sp => new LocationService(sp.GetRequiredService<WebhookService>(), sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<AppLogger>()));
         services.AddSingleton<IAssistService>(sp => new AssistService(

@@ -58,6 +58,18 @@ internal sealed class TempSettingsScope : IDisposable
         Settings = new SettingsService(FilePath);
     }
 
+    public static SensorManager CreateDesktopSensorManager(
+        WebhookService webhook,
+        SettingsService settings,
+        AppLogger? logger = null) =>
+        new(
+            webhook,
+            settings,
+            Sensors.DesktopSensorCatalog.CreateAllSensors(
+                appInfo: null,
+                getIdleThresholdSeconds: () => settings.Data.UserIdleThresholdSeconds),
+            logger);
+
     public void Dispose()
     {
         try { Directory.Delete(DirectoryPath, recursive: true); } catch { }

@@ -111,7 +111,7 @@ public class ViewModelTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var manager = new SensorManager(webhook, scope.Settings);
+        using var manager = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         var vm = new SensorsViewModel(manager, new ImmediateDispatcher());
         await vm.InitializeAsync();
@@ -150,7 +150,7 @@ public class ViewModelTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var manager = new SensorManager(webhook, scope.Settings);
+        using var manager = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
         var location = new LocationService(webhook, scope.Settings);
         var notifications = new FakeNotificationService();
         var startup = new FakeStartupTaskService { State = AppStartupTaskState.DisabledByUser };

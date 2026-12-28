@@ -2,78 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
-using Windows.System.Power;
 
 namespace HAWindows.Sensors;
-
-public sealed class PowerSourceSensor : ISensor
-{
-    public string UniqueId => "power_source";
-    public string Name => "Power Source";
-    public string SensorType => "sensor";
-    public string? Icon => "mdi:power-plug";
-    public string? DeviceClass => null;
-    public string? UnitOfMeasurement => null;
-    public string? StateClass => null;
-    public string? EntityCategory => "diagnostic";
-
-    public Task<object?> GetStateAsync()
-    {
-        try
-        {
-            var status = PowerManager.BatteryStatus;
-            return Task.FromResult<object?>(status switch
-            {
-                BatteryStatus.NotPresent => "ac",
-                BatteryStatus.Discharging => "battery",
-                BatteryStatus.Idle => "ac",
-                BatteryStatus.Charging => "ac",
-                _ => "unknown"
-            });
-        }
-        catch
-        {
-            return Task.FromResult<object?>("unknown");
-        }
-    }
-
-    public Task<Dictionary<string, object>?> GetAttributesAsync() =>
-        Task.FromResult<Dictionary<string, object>?>(null);
-}
-
-public sealed class UptimeSensor : ISensor
-{
-    public string UniqueId => "uptime";
-    public string Name => "System Uptime";
-    public string SensorType => "sensor";
-    public string? Icon => "mdi:timer-outline";
-    public string? DeviceClass => "duration";
-    public string? UnitOfMeasurement => "h";
-    public string? StateClass => "total_increasing";
-    public string? EntityCategory => "diagnostic";
-
-    public Task<object?> GetStateAsync()
-    {
-        try
-        {
-            var uptimeHours = Math.Round(Environment.TickCount64 / 3600000.0, 1);
-            return Task.FromResult<object?>(uptimeHours);
-        }
-        catch
-        {
-            return Task.FromResult<object?>(null);
-        }
-    }
-
-    public Task<Dictionary<string, object>?> GetAttributesAsync()
-    {
-        var lastBoot = DateTimeOffset.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
-        return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
-        {
-            ["last_boot"] = lastBoot.ToString("o"),
-        });
-    }
-}
 
 public sealed class ProcessCountSensor : ISensor
 {
@@ -336,60 +266,4 @@ public sealed partial class PowerPlanSensor : ISensor
 
     [LibraryImport("kernel32.dll")]
     private static partial nint LocalFree(nint hMem);
-}
-
-public sealed class EnergySaverSensor : ISensor
-{
-    private readonly Func<EnergySaverStatus?> _probe;
-
-    public EnergySaverSensor() : this(() => PowerManager.EnergySaverStatus) { }
-
-    internal EnergySaverSensor(Func<EnergySaverStatus?> probe)
-    {
-        _probe = probe;
-    }
-
-    public string UniqueId => "energy_saver";
-    public string Name => "Energy Saver";
-    public string SensorType => "binary_sensor";
-    public string? Icon => "mdi:leaf";
-    public string? DeviceClass => null;
-    public string? UnitOfMeasurement => null;
-    public string? StateClass => null;
-    public string? EntityCategory => "diagnostic";
-
-    public Task<object?> GetStateAsync()
-    {
-        try
-        {
-            return Task.FromResult<object?>(_probe() == EnergySaverStatus.On);
-        }
-        catch
-        {
-            return Task.FromResult<object?>(false);
-        }
-    }
-
-    public Task<Dictionary<string, object>?> GetAttributesAsync()
-    {
-        try
-        {
-            var status = _probe();
-            var label = status switch
-            {
-                EnergySaverStatus.On => "on",
-                EnergySaverStatus.Off => "off",
-                EnergySaverStatus.Disabled => "disabled",
-                _ => "unknown",
-            };
-            return Task.FromResult<Dictionary<string, object>?>(new Dictionary<string, object>
-            {
-                ["status"] = label,
-            });
-        }
-        catch
-        {
-            return Task.FromResult<Dictionary<string, object>?>(null);
-        }
-    }
 }

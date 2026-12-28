@@ -110,7 +110,7 @@ public class DiagnosticsTests : IDisposable
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api, logger);
         using var ws = new WebSocketService(scope.Settings, tokenSvc, logger);
-        using var sm = new SensorManager(webhook, scope.Settings, logger);
+        using var sm = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings, logger);
         var loc = new LocationService(webhook, scope.Settings, logger);
         var platform = new FakePlatformService();
 

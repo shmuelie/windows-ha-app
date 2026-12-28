@@ -51,56 +51,14 @@ public sealed partial class SensorManager : IDisposable
     public SensorManager(
         WebhookService webhook,
         SettingsService settings,
-        AppLogger? logger = null,
-        IAppInfoProvider? appInfo = null)
+        IEnumerable<ISensor> sensors,
+        AppLogger? logger = null)
     {
+        ArgumentNullException.ThrowIfNull(sensors);
         _webhook = webhook;
         _settings = settings;
         _logger = logger ?? AppLogger.Shared;
-
-        _allSensors =
-        [
-            new BatteryLevelSensor(),
-            new BatteryStateSensor(),
-            new NetworkTypeSensor(),
-            new WifiSsidSensor(),
-            new WifiSignalSensor(),
-            new MemoryUsageSensor(),
-            new MemoryAvailableSensor(),
-            new CpuUsageSensor(),
-            new StorageFreeSensor(),
-            new StorageUsedPercentSensor(),
-            new DisplayCountSensor(),
-            new PrimaryDisplayResolutionSensor(),
-            new DisplayBrightnessSensor(),
-            new NightLightSensor(),
-            new DisplayHdrSensor(),
-            new DynamicLightingSensor(),
-            new BluetoothStateSensor(),
-            new ConnectedBluetoothDevicesSensor(),
-            new AudioOutputSensor(),
-            new AudioInputSensor(),
-            new AudioVolumeSensor(),
-            new AudioMutedSensor(),
-            new MediaSessionSensor(),
-            new ActiveWindowSensor(),
-            new ScreenStateSensor(),
-            new UserActiveSensor(() => _settings.Data.UserIdleThresholdSeconds),
-            new HumanPresenceDeviceSensor(),
-            new AmbientLightSensor(),
-            new FocusAssistSensor(),
-            new PowerSourceSensor(),
-            new PowerPlanSensor(),
-            new EnergySaverSensor(),
-            new PendingRebootSensor(),
-            new UptimeSensor(),
-            new ProcessCountSensor(),
-            new CurrentUserSensor(),
-            new AppVersionSensor(appInfo),
-            new MicrophoneInUseSensor(),
-            new CameraInUseSensor(),
-            new SystemThemeSensor(),
-        ];
+        _allSensors = [.. sensors];
     }
 
     public bool IsSensorEnabled(string uniqueId)

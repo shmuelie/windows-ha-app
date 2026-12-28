@@ -51,7 +51,7 @@ public class SensorManagerTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         await mgr.InitializeAsync();
 
@@ -87,7 +87,7 @@ public class SensorManagerTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         await mgr.InitializeAsync();
         Assert.Equal(1, registerAttempts);
@@ -139,7 +139,7 @@ public class SensorManagerTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         await mgr.InitializeAsync();
         await mgr.UpdateAllSensorsAsync();
@@ -177,7 +177,7 @@ public class SensorManagerTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        await using var disposableHolder = new AsyncSensorManagerHolder(new SensorManager(webhook, scope.Settings));
+        await using var disposableHolder = new AsyncSensorManagerHolder(TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings));
         var mgr = disposableHolder.Manager;
 
         await mgr.SetSensorEnabledAsync("current_user", false);
@@ -217,7 +217,7 @@ public class SensorManagerTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var mgr = new SensorManager(webhook, scope.Settings);
+        using var mgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
 
         await mgr.InitializeAsync();
         await mgr.UpdateAllSensorsAsync(forceAll: false);
@@ -230,6 +230,97 @@ public class SensorManagerTests
         // ForceAll bypasses diffing and sends all enabled sensors
         await mgr.UpdateAllSensorsAsync(forceAll: true);
         Assert.Equal(2, updateCalls);
+    }
+
+    [Fact]
+    public async Task SensorManager_SupportsCustomSubsetInjection_AndScopedSettingsDefaults()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"HAWindows.SubsetTest.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var settingsPath = Path.Combine(tempDir, "settings.json");
+            var settings = new SettingsService(settingsPath, defaultEnabledSensorIds: Sensors.CoreSensorCatalog.SensorIds);
+            await settings.LoadAsync();
+
+            Assert.Equal(Sensors.CoreSensorCatalog.SensorIds.Count, settings.Data.EnabledSensors.Count);
+            Assert.DoesNotContain("active_window", settings.Data.EnabledSensors.Keys);
+            Assert.Contains("app_version", settings.Data.EnabledSensors.Keys);
+
+            settings.Data.ServerUrl = "http://ha.local:8123";
+            settings.Data.RefreshToken = "rt";
+            settings.Data.WebhookId = "wh-subset";
+
+            var registered = new List<string>();
+            using var handler = new MockHttpMessageHandler((_, body, _) =>
+            {
+                using var doc = JsonDocument.Parse(body!);
+                var type = doc.RootElement.GetProperty("type").GetString();
+                if (type == "register_sensor")
+                {
+                    registered.Add(doc.RootElement.GetProperty("data").GetProperty("unique_id").GetString()!);
+                    return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{"success":true}"""));
+                }
+                return Task.FromResult(MockHttpMessageHandler.JsonResponse("""{}"""));
+            });
+
+            using var tokenSvc = new TokenService(settings, handler);
+            using var api = new HaApiService(settings, tokenSvc, handler);
+            var webhook = new WebhookService(settings, api);
+
+            Sensors.ISensor[] subset = [new Sensors.AppVersionSensor(), new Sensors.UptimeSensor()];
+            using var mgr = new SensorManager(webhook, settings, subset);
+            Assert.Equal(2, mgr.AllSensors.Count);
+
+            await mgr.InitializeAsync();
+            Assert.Equal(["app_version", "uptime"], registered);
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public async Task StorageSensors_UseInjectedStorageSpaceProbe()
+    {
+        var probe = new StubStorageSpaceProbe(
+            availableFreeBytes: 50L * 1073741824L,
+            totalBytes: 200L * 1073741824L);
+
+        var freeSensor = new Sensors.StorageFreeSensor(probe);
+        var pctSensor = new Sensors.StorageUsedPercentSensor(probe);
+
+        Assert.Equal(50.0, await freeSensor.GetStateAsync());
+        Assert.Equal(75, await pctSensor.GetStateAsync());
+        var attrs = await freeSensor.GetAttributesAsync();
+        Assert.NotNull(attrs);
+        Assert.True(attrs!.ContainsKey("drives"));
+    }
+
+    [Fact]
+    public void SensorCatalogs_PartitionCoreAndDesktopSensorsWithoutOverlap()
+    {
+        var coreIds = Sensors.CoreSensorCatalog.SensorIds;
+        var desktopIds = Sensors.DesktopSensorCatalog.DesktopSensorIds;
+        var allIds = Sensors.DesktopSensorCatalog.AllSensorIds;
+
+        Assert.Equal(19, coreIds.Count);
+        Assert.Equal(21, desktopIds.Count);
+        Assert.Equal(40, allIds.Count);
+        Assert.Empty(coreIds.Intersect(desktopIds, StringComparer.Ordinal));
+        Assert.Equal(
+            Models.AppSettings.CreateDefaultEnabledSensors().Keys.OrderBy(k => k, StringComparer.Ordinal),
+            allIds.OrderBy(k => k, StringComparer.Ordinal));
+    }
+
+    private sealed class StubStorageSpaceProbe(long availableFreeBytes, long totalBytes) : Sensors.IStorageSpaceProbe
+    {
+        public Task<Sensors.StorageSpaceSnapshot?> GetPrimaryStorageAsync() =>
+            Task.FromResult<Sensors.StorageSpaceSnapshot?>(new Sensors.StorageSpaceSnapshot(availableFreeBytes, totalBytes));
+
+        public Task<IReadOnlyList<Sensors.DriveStorageInfo>?> GetFixedDrivesAsync() =>
+            Task.FromResult<IReadOnlyList<Sensors.DriveStorageInfo>?>([new Sensors.DriveStorageInfo("C:\\", 200.0, 50.0, "OS")]);
     }
 
     private sealed class AsyncSensorManagerHolder(SensorManager manager) : IAsyncDisposable

@@ -126,7 +126,7 @@ public class SecurityTests
         using var tokenSvc = new TokenService(scope.Settings, handler);
         using var api = new HaApiService(scope.Settings, tokenSvc, handler);
         var webhook = new WebhookService(scope.Settings, api);
-        using var sensorMgr = new SensorManager(webhook, scope.Settings);
+        using var sensorMgr = TempSettingsScope.CreateDesktopSensorManager(webhook, scope.Settings);
         var loc = new LocationService(webhook, scope.Settings);
 
         var vm = new SettingsViewModel(
