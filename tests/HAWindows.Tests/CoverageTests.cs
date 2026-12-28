@@ -17,15 +17,15 @@ public class CoverageTests
     public void TotalSensorCount_MatchesDefaultEnabledSensors()
     {
         var sensors = CreateAllSensors();
-        Assert.Equal(33, sensors.Length);
+        Assert.Equal(34, sensors.Length);
         Assert.Equal(AppSettings.CreateDefaultEnabledSensors().Count, sensors.Length);
     }
 
     [Fact]
-    public void EnabledSensors_Count_Is33()
+    public void EnabledSensors_Count_Is34()
     {
         var settings = new AppSettings();
-        Assert.Equal(33, settings.EnabledSensors.Count);
+        Assert.Equal(34, settings.EnabledSensors.Count);
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public class CoverageTests
         new StorageFreeSensor(), new StorageUsedPercentSensor(),
         new DisplayCountSensor(), new PrimaryDisplayResolutionSensor(),
         new BluetoothStateSensor(), new ConnectedBluetoothDevicesSensor(),
-        new AudioOutputSensor(), new AudioInputSensor(), new AudioVolumeSensor(), new AudioMutedSensor(),
+        new AudioOutputSensor(), new AudioInputSensor(), new AudioVolumeSensor(), new AudioMutedSensor(), new MediaSessionSensor(),
         new ActiveWindowSensor(), new ScreenStateSensor(), new UserActiveSensor(), new FocusAssistSensor(),
         new PowerSourceSensor(), new PowerPlanSensor(), new EnergySaverSensor(), new PendingRebootSensor(), new UptimeSensor(),
         new ProcessCountSensor(), new CurrentUserSensor(), new AppVersionSensor(),

@@ -121,6 +121,7 @@ public sealed class AppSettings
         ["audio_input"] = true,
         ["audio_volume"] = true,
         ["audio_muted"] = true,
+        ["media_session"] = true,
         ["active_window"] = true,
         ["screen_state"] = true,
         ["user_active"] = true,

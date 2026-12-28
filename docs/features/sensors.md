@@ -29,6 +29,7 @@ HA Windows reports **24 diagnostic sensors** to Home Assistant through the `mobi
 | Bluetooth | `bluetooth_state` | `binary_sensor` | `connectivity` | — | — | `mdi:bluetooth` |
 | Audio Output | `audio_output` | `sensor` | — | — | — | `mdi:speaker` |
 | Audio Volume | `audio_volume` | `sensor` | — | `measurement` | `%` | `mdi:volume-high` |
+| Media Session | `media_session` | `sensor` | — | — | — | `mdi:play-circle` |
 | Active Window | `active_window` | `sensor` | — | — | — | `mdi:application` |
 | Screen State | `screen_state` | `sensor` | — | — | — | `mdi:monitor` |
 | Power Source | `power_source` | `sensor` | — | — | — | `mdi:power-plug` |
