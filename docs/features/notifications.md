@@ -9,6 +9,13 @@ HA Windows receives push notifications directly from your Home Assistant instanc
 
 If the WebSocket disconnects, HA Windows automatically reconnects every **15 seconds**.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/05-notifications.png">
+    <img src="../../store/screenshots/05-notifications.png" alt="Real-time actionable Windows toast notifications delivered directly over Home Assistant WebSocket." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Real-time actionable Windows toast notifications delivered directly over Home Assistant WebSocket.</figcaption>
+</figure>
+
 ## Basic Notification
 
 Use your device's `notify.mobile_app_<device_name>` service in Home Assistant:
