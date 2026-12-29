@@ -88,6 +88,8 @@ public partial class App : Application
     private Uri? _pendingProtocolUri;
     private Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation? _pendingShareOperation;
     private bool _pendingBringToFront;
+    private bool _pendingStartupTaskActivation;
+    private bool _pendingRestartedLaunch;
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
@@ -147,12 +149,40 @@ public partial class App : Application
         }
 
         var initialShareOperation = TryExtractShareOperation(activationArgs);
+        var isStartupTaskActivation = activationArgs.Kind == ExtendedActivationKind.StartupTask;
+        var launchArgString = TryGetLaunchArgumentsString(activationArgs) ?? args.Arguments;
+        var hasMinimizedFlag = _startMinimized || LaunchArguments.HasMinimizedFlagInCommandLine(launchArgString);
+        var isRestartedLaunch = LaunchArguments.HasRestartedFlag(Environment.GetCommandLineArgs().Skip(1)) ||
+                                LaunchArguments.HasRestartedFlagInCommandLine(launchArgString);
 
-        MainWindow = new MainWindow();
+        if (isStartupTaskActivation)
+        {
+            Logger.Info("App", "HA Windows launched via Windows StartupTask.");
+        }
+        if (isRestartedLaunch)
+        {
+            Logger.Info("App", "HA Windows relaunched automatically by Windows Restart Manager.");
+        }
+
+        // Snapshot whether we expect to start hidden so MainWindow can defer FullScreen presentation
+        var initialStartHidden = StartupActivationPolicy.ShouldStartHiddenInTray(
+            isKioskActive: KioskState.IsKioskActive,
+            hasShareOperation: initialShareOperation != null,
+            isAuthenticated: Settings.IsAuthenticated,
+            startMinimizedSetting: Settings.Data.StartMinimized,
+            hasMinimizedFlag: hasMinimizedFlag,
+            isStartupTaskActivation: isStartupTaskActivation,
+            hasForegroundNavigationUri: initialProtocolUri != null && !IsSettingsWindowUri(initialProtocolUri),
+            targetsSettingsOnly: !KioskState.GateSettingsAndAdminActions && IsSettingsWindowUri(initialProtocolUri),
+            pendingBringToFront: false);
+
+        MainWindow = new MainWindow(startHidden: initialStartHidden);
 
         Uri? pendingProtocolUri;
         Windows.ApplicationModel.DataTransfer.ShareTarget.ShareOperation? pendingShareOp;
         bool pendingBringToFront;
+        bool pendingStartupTaskActivation;
+        bool pendingRestartedLaunch;
         lock (_activationLock)
         {
             _windowReady = true;
@@ -162,35 +192,54 @@ public partial class App : Application
             _pendingShareOperation = null;
             pendingBringToFront = _pendingBringToFront;
             _pendingBringToFront = false;
+            pendingStartupTaskActivation = _pendingStartupTaskActivation;
+            _pendingStartupTaskActivation = false;
+            pendingRestartedLaunch = _pendingRestartedLaunch;
+            _pendingRestartedLaunch = false;
         }
 
-        if (LaunchArguments.HasRestartedFlag(Environment.GetCommandLineArgs().Skip(1)))
+        if (!pendingBringToFront && (pendingStartupTaskActivation || pendingRestartedLaunch))
         {
-            Logger.Info("App", "HA Windows relaunched automatically by Windows Restart Manager.");
+            var suppressPending = StartupActivationPolicy.ShouldSuppressRedirectedBringToFront(
+                isStartupTaskActivation: pendingStartupTaskActivation,
+                hasMinimizedFlag: false,
+                hasRestartedFlag: pendingRestartedLaunch,
+                isAuthenticated: Settings.IsAuthenticated,
+                startMinimizedSetting: Settings.Data.StartMinimized,
+                isKioskActive: KioskState.IsKioskActive);
+            if (!suppressPending)
+            {
+                pendingBringToFront = true;
+            }
+            else
+            {
+                Logger.Info("App", "Suppressed redirected StartupTask/Restart Manager activation while starting minimized.");
+            }
         }
 
         var hasShareOperation = initialShareOperation != null || pendingShareOp != null;
-        var launchMinimized = !KioskState.IsKioskActive &&
-                              !hasShareOperation &&
-                              (_startMinimized || (Settings.IsAuthenticated && Settings.Data.StartMinimized));
         var targetsSettingsOnly = !KioskState.GateSettingsAndAdminActions &&
                                   !hasShareOperation &&
                                   (IsSettingsWindowUri(initialProtocolUri) ||
                                    (initialProtocolUri == null && IsSettingsWindowUri(pendingProtocolUri)));
-        var shouldShowMainWindow = KioskState.IsKioskActive ||
-                                   hasShareOperation ||
-                                   (!targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null)) ||
-                                   pendingBringToFront ||
-                                   !Settings.IsAuthenticated;
-        if (!shouldShowMainWindow && (launchMinimized || targetsSettingsOnly))
+        var hasForegroundNavigationUri = !targetsSettingsOnly && (initialProtocolUri != null || pendingProtocolUri != null);
+        var startHiddenInTray = StartupActivationPolicy.ShouldStartHiddenInTray(
+            isKioskActive: KioskState.IsKioskActive,
+            hasShareOperation: hasShareOperation,
+            isAuthenticated: Settings.IsAuthenticated,
+            startMinimizedSetting: Settings.Data.StartMinimized,
+            hasMinimizedFlag: hasMinimizedFlag,
+            isStartupTaskActivation: isStartupTaskActivation,
+            hasForegroundNavigationUri: hasForegroundNavigationUri,
+            targetsSettingsOnly: targetsSettingsOnly,
+            pendingBringToFront: pendingBringToFront);
+        if (startHiddenInTray)
         {
-            MainWindow.EnsureTrayIconCreated();
-            MainWindow.UpdateRestartRegistration(isHiddenToTray: true);
+            MainWindow.HideToTray();
         }
         else
         {
-            MainWindow.Activate();
-            MainWindow.UpdateRestartRegistration(isHiddenToTray: false);
+            MainWindow.ShowInitialWindow();
         }
 
         if (initialProtocolUri != null)
@@ -403,18 +452,60 @@ public partial class App : Application
             return;
         }
 
+        var isRedirectedStartupTask = args.Kind == ExtendedActivationKind.StartupTask;
+        var redirectedLaunchArgs = TryGetLaunchArgumentsString(args);
+        var redirectedHasMinimized = LaunchArguments.HasMinimizedFlagInCommandLine(redirectedLaunchArgs);
+        var redirectedHasRestarted = LaunchArguments.HasRestartedFlagInCommandLine(redirectedLaunchArgs);
+
         MainWindow? targetWindow;
         lock (_activationLock)
         {
             if (!_windowReady || MainWindow == null)
             {
+                if (redirectedHasMinimized)
+                {
+                    return;
+                }
+                if (isRedirectedStartupTask)
+                {
+                    _pendingStartupTaskActivation = true;
+                    return;
+                }
+                if (redirectedHasRestarted)
+                {
+                    _pendingRestartedLaunch = true;
+                    return;
+                }
                 _pendingBringToFront = true;
                 return;
             }
             targetWindow = MainWindow;
         }
 
+        if (StartupActivationPolicy.ShouldSuppressRedirectedBringToFront(
+            isStartupTaskActivation: isRedirectedStartupTask,
+            hasMinimizedFlag: redirectedHasMinimized,
+            hasRestartedFlag: redirectedHasRestarted,
+            isAuthenticated: Settings.IsAuthenticated,
+            startMinimizedSetting: Settings.Data.StartMinimized,
+            isKioskActive: KioskState.IsKioskActive))
+        {
+            Logger.Info("App", $"Suppressed redirected activation (kind={args.Kind}, minimized={redirectedHasMinimized}, restarted={redirectedHasRestarted}) while Start Minimized is active.");
+            return;
+        }
+
         targetWindow.DispatcherQueue.TryEnqueue(targetWindow.BringToFront);
+    }
+
+    private static string? TryGetLaunchArgumentsString(Microsoft.Windows.AppLifecycle.AppActivationArguments args)
+    {
+        if (args.Kind == ExtendedActivationKind.Launch &&
+            args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launchArgs)
+        {
+            return launchArgs.Arguments;
+        }
+
+        return null;
     }
 
     private static Uri? TryExtractNavigationUri(Microsoft.Windows.AppLifecycle.AppActivationArguments args)

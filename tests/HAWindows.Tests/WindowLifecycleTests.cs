@@ -220,4 +220,97 @@ public class WindowLifecycleTests : IDisposable
 
         Assert.Equal(3, checkedContainers);
     }
+
+    [Theory]
+    [InlineData("--minimized", true, false)]
+    [InlineData("--restarted --minimized", true, true)]
+    [InlineData("--restarted", false, true)]
+    [InlineData("--kiosk", false, false)]
+    [InlineData("", false, false)]
+    [InlineData(null, false, false)]
+    public void RawLaunchArgumentHelpers_ParseMinimizedAndRestartedFlags(string? raw, bool expectedMinimized, bool expectedRestarted)
+    {
+        Assert.Equal(expectedMinimized, LaunchArguments.HasMinimizedFlagInCommandLine(raw));
+        Assert.Equal(expectedRestarted, LaunchArguments.HasRestartedFlagInCommandLine(raw));
+    }
+
+    [Theory]
+    // Normal startup task with StartMinimized enabled -> hidden
+    [InlineData(false, false, true, true, false, true, false, false, false, true)]
+    // Normal launch with StartMinimized enabled -> hidden
+    [InlineData(false, false, true, true, false, false, false, false, false, true)]
+    // Explicit --minimized flag when StartMinimized is off -> hidden
+    [InlineData(false, false, true, false, true, false, false, false, false, true)]
+    // Unauthenticated -> must show setup even with StartupTask + StartMinimized
+    [InlineData(false, false, false, true, true, true, false, false, false, false)]
+    // Kiosk mode -> must show even with StartMinimized
+    [InlineData(true, false, true, true, true, true, false, false, false, false)]
+    // Share target -> must show
+    [InlineData(false, true, true, true, false, false, false, false, false, false)]
+    // Foreground deep link -> must show
+    [InlineData(false, false, true, true, false, false, true, false, false, false)]
+    // Settings-only deep link -> keep main window hidden
+    [InlineData(false, false, true, false, false, false, false, true, false, true)]
+    // Pending user bring-to-front -> must show
+    [InlineData(false, false, true, true, false, true, false, false, true, false)]
+    public void StartupActivationPolicy_ShouldStartHiddenInTray_EvaluatesAllCases(
+        bool isKiosk,
+        bool hasShare,
+        bool isAuthenticated,
+        bool startMinimizedSetting,
+        bool hasMinimizedFlag,
+        bool isStartupTask,
+        bool hasForegroundNav,
+        bool targetsSettingsOnly,
+        bool pendingBringToFront,
+        bool expected)
+    {
+        var actual = StartupActivationPolicy.ShouldStartHiddenInTray(
+            isKioskActive: isKiosk,
+            hasShareOperation: hasShare,
+            isAuthenticated: isAuthenticated,
+            startMinimizedSetting: startMinimizedSetting,
+            hasMinimizedFlag: hasMinimizedFlag,
+            isStartupTaskActivation: isStartupTask,
+            hasForegroundNavigationUri: hasForegroundNav,
+            targetsSettingsOnly: targetsSettingsOnly,
+            pendingBringToFront: pendingBringToFront);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    // Redirected StartupTask with StartMinimized enabled -> suppress BringToFront
+    [InlineData(true, false, false, true, true, false, true)]
+    // Redirected Restart Manager (--restarted) with StartMinimized enabled -> suppress BringToFront
+    [InlineData(false, false, true, true, true, false, true)]
+    // Redirected --restarted --minimized even with StartMinimized disabled -> suppress BringToFront
+    [InlineData(false, true, true, true, false, false, true)]
+    // Redirected StartupTask when StartMinimized is disabled -> allow BringToFront
+    [InlineData(true, false, false, true, false, false, false)]
+    // Manual user launch (not StartupTask, not --minimized, not --restarted) -> bring to front even when StartMinimized is enabled
+    [InlineData(false, false, false, true, true, false, false)]
+    // Unauthenticated -> always bring to front
+    [InlineData(true, true, true, false, true, false, false)]
+    // Kiosk -> always bring to front
+    [InlineData(true, true, true, true, true, true, false)]
+    public void StartupActivationPolicy_ShouldSuppressRedirectedBringToFront_EvaluatesAllCases(
+        bool isStartupTask,
+        bool hasMinimizedFlag,
+        bool hasRestartedFlag,
+        bool isAuthenticated,
+        bool startMinimizedSetting,
+        bool isKiosk,
+        bool expectedSuppress)
+    {
+        var actual = StartupActivationPolicy.ShouldSuppressRedirectedBringToFront(
+            isStartupTaskActivation: isStartupTask,
+            hasMinimizedFlag: hasMinimizedFlag,
+            hasRestartedFlag: hasRestartedFlag,
+            isAuthenticated: isAuthenticated,
+            startMinimizedSetting: startMinimizedSetting,
+            isKioskActive: isKiosk);
+
+        Assert.Equal(expectedSuppress, actual);
+    }
 }

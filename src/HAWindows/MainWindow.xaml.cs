@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
     private GlobalHotkeyManager? _hotkeyManager;
     private ApplicationRestartManager? _restartManager;
     private bool _isExiting;
+    private bool _pendingLaunchFullscreen;
     private DashboardPage? _cachedDashboard;
     private DateTimeOffset _lastDeactivatedUtc = DateTimeOffset.MinValue;
     public bool IsFullscreen => _appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
@@ -45,7 +46,7 @@ public sealed partial class MainWindow : Window
     public ICommand NavigateSettingsCommand { get; }
     public ICommand ExitCommand { get; }
 
-    public MainWindow()
+    public MainWindow(bool startHidden = false)
     {
         ShowWindowCommand = new RelayCommand(BringToFront);
         NavigateDashboardCommand = new RelayCommand(() => NavigateTo("dashboard"));
@@ -82,7 +83,12 @@ public sealed partial class MainWindow : Window
         ApplyRequestedTheme(App.Current.Settings.Data.AppTheme);
         ApplyKeepScreenOn(App.Current.Settings.Data.KeepScreenOn || App.Current.KioskState.IsKioskActive);
         if (App.Current.Settings.Data.LaunchInFullscreen || App.Current.KioskState.LockFullscreen)
-            SetFullscreen(true);
+        {
+            if (startHidden)
+                _pendingLaunchFullscreen = true;
+            else
+                SetFullscreen(true);
+        }
         this.Activated += MainWindow_Activated;
 
         App.Current.AppLock.LockStateChanged += OnAppLockStateChanged;
@@ -957,8 +963,31 @@ public sealed partial class MainWindow : Window
         TrayIcon.ForceCreate(enablesEfficiencyMode: false);
     }
 
+    public void HideToTray()
+    {
+        EnsureTrayIconCreated();
+        try { _appWindow.Hide(); } catch { }
+        UpdateRestartRegistration(isHiddenToTray: true);
+    }
+
+    public void ShowInitialWindow()
+    {
+        if (_pendingLaunchFullscreen)
+        {
+            _pendingLaunchFullscreen = false;
+            SetFullscreen(true);
+        }
+        Activate();
+        UpdateRestartRegistration(isHiddenToTray: false);
+    }
+
     public void BringToFront()
     {
+        if (_pendingLaunchFullscreen)
+        {
+            _pendingLaunchFullscreen = false;
+            SetFullscreen(true);
+        }
         _appWindow.Show();
         if (_appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
         {

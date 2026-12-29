@@ -19,9 +19,15 @@ public static class LaunchArguments
 
     public static bool HasMinimizedFlag(IEnumerable<string>? args) => HasFlag(args, MinimizedFlag);
 
+    public static bool HasMinimizedFlagInCommandLine(string? rawArguments) =>
+        !string.IsNullOrWhiteSpace(rawArguments) && HasFlag(SplitArguments(rawArguments), MinimizedFlag);
+
     public static bool HasKioskFlag(IEnumerable<string>? args) => HasFlag(args, KioskFlag);
 
     public static bool HasRestartedFlag(IEnumerable<string>? args) => HasFlag(args, RestartedFlag);
+
+    public static bool HasRestartedFlagInCommandLine(string? rawArguments) =>
+        !string.IsNullOrWhiteSpace(rawArguments) && HasFlag(SplitArguments(rawArguments), RestartedFlag);
 
     public static string BuildRestartArguments(bool isHiddenToTray, bool isKioskMode = false)
     {
@@ -159,5 +165,68 @@ public static class LaunchArguments
             tokens.Add(current.ToString());
 
         return tokens;
+    }
+}
+
+/// <summary>
+/// Pure startup and single-instance activation policy for deciding whether the main window
+/// should remain hidden in the system tray (e.g. on Windows StartupTask or Restart Manager launch).
+/// </summary>
+public static class StartupActivationPolicy
+{
+    public static bool ShouldStartHiddenInTray(
+        bool isKioskActive,
+        bool hasShareOperation,
+        bool isAuthenticated,
+        bool startMinimizedSetting,
+        bool hasMinimizedFlag,
+        bool isStartupTaskActivation,
+        bool hasForegroundNavigationUri,
+        bool targetsSettingsOnly,
+        bool pendingBringToFront)
+    {
+        if (isKioskActive ||
+            hasShareOperation ||
+            !isAuthenticated ||
+            hasForegroundNavigationUri ||
+            pendingBringToFront)
+        {
+            return false;
+        }
+
+        if (targetsSettingsOnly)
+        {
+            return true;
+        }
+
+        return hasMinimizedFlag ||
+               startMinimizedSetting ||
+               (isStartupTaskActivation && startMinimizedSetting);
+    }
+
+    public static bool ShouldSuppressRedirectedBringToFront(
+        bool isStartupTaskActivation,
+        bool hasMinimizedFlag,
+        bool hasRestartedFlag,
+        bool isAuthenticated,
+        bool startMinimizedSetting,
+        bool isKioskActive)
+    {
+        if (isKioskActive || !isAuthenticated)
+        {
+            return false;
+        }
+
+        if (hasMinimizedFlag)
+        {
+            return true;
+        }
+
+        if (startMinimizedSetting && (isStartupTaskActivation || hasRestartedFlag))
+        {
+            return true;
+        }
+
+        return false;
     }
 }
