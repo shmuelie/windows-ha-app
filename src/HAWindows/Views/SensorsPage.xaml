@@ -10,8 +10,12 @@
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <ScrollViewer x:Name="SensorsScrollViewer">
-        <StackPanel x:Name="SensorsRootGrid" Padding="24" Spacing="12" MaxWidth="980">
+    <ScrollViewer
+        x:Name="SensorsScrollViewer"
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled">
+        <Grid HorizontalAlignment="Stretch">
+            <StackPanel x:Name="SensorsRootGrid" Padding="24" Spacing="12" MaxWidth="980" HorizontalAlignment="Stretch">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup x:Name="SensorsLayoutStates">
                     <VisualState x:Name="WideSensorsLayout">
@@ -322,6 +326,7 @@
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
             </Expander>
-        </StackPanel>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>
