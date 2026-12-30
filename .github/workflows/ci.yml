@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -139,10 +140,10 @@ jobs:
           & scripts\Verify-Msix.ps1 @verifyArgs
 
       - name: Upload MSIX artifact
-        if: matrix.configuration == 'Release'
+        if: matrix.configuration == 'Release' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: HAWindows-${{ matrix.platform }}-${{ matrix.configuration }}
           path: src\HAWindows\AppPackages\**\*.msix
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error

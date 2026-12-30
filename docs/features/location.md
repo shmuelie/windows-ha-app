@@ -14,6 +14,13 @@ Location tracking is **disabled by default**. When enabled, HA Windows uses the 
 3. Toggle **Enable Location Tracking** on.
 4. Use **Send Location Now** to verify an immediate location update appears in Home Assistant.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/08-settings-location-notifications.png">
+    <img src="../../store/screenshots/08-settings-location-notifications.png" alt="Configure sensor update intervals, opt-in GPS tracking with Home Wi-Fi detection, push notifications, and About links." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Configure sensor update intervals, opt-in GPS tracking with Home Wi-Fi detection, push notifications, and About links.</figcaption>
+</figure>
+
 ## Data Reported
 
 Each `update_location` webhook payload includes:

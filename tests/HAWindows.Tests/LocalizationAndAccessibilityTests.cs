@@ -93,4 +93,39 @@ public class LocalizationAndAccessibilityTests
         Assert.True(violations.Count == 0,
             $"Hardcoded XAML brush colors hurt Windows High Contrast themes: {string.Join(", ", violations)}");
     }
+
+    [Fact]
+    public void SettingsWindowPages_AvoidMaxWidthDirectlyOnScrollViewerChild_AndDisableHorizontalScroll()
+    {
+        var root = FindRepoRoot();
+        var viewsDir = Path.Combine(root, "src", "HAWindows", "Views");
+        string[] pages =
+        [
+            "SettingsPage.xaml",
+            "SensorsPage.xaml",
+            "SensorDetailPage.xaml",
+            "NotificationHistoryPage.xaml",
+            "QuickControlsPage.xaml",
+        ];
+
+        foreach (var page in pages)
+        {
+            var path = Path.Combine(viewsDir, page);
+            Assert.True(File.Exists(path), $"Expected view file '{page}' to exist.");
+
+            var doc = XDocument.Load(path);
+            var scrollViewers = doc.Descendants().Where(e => e.Name.LocalName == "ScrollViewer").ToList();
+            Assert.NotEmpty(scrollViewers);
+
+            foreach (var sv in scrollViewers)
+            {
+                Assert.Equal("Disabled", sv.Attribute("HorizontalScrollMode")?.Value);
+                Assert.Equal("Disabled", sv.Attribute("HorizontalScrollBarVisibility")?.Value);
+
+                var directChild = sv.Elements().FirstOrDefault(e => !e.Name.LocalName.Contains('.'));
+                Assert.NotNull(directChild);
+                Assert.Null(directChild!.Attribute("MaxWidth"));
+            }
+        }
+    }
 }

@@ -7,6 +7,13 @@ description: Authenticate HA Windows with your Home Assistant server using OAuth
 
 On first launch, HA Windows opens the setup wizard to connect and register your PC with Home Assistant.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/09-setup-connect.png">
+    <img src="../../store/screenshots/09-setup-connect.png" alt="Guided Setup page for connecting to a local or remote Home Assistant server using OAuth2." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Guided Setup page for connecting to a local or remote Home Assistant server using OAuth2.</figcaption>
+</figure>
+
 ## Step-by-Step Setup
 
 1. **Enter your Server URL**

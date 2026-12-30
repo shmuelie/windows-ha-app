@@ -22,6 +22,13 @@ HA Windows integrates your Windows PC into Home Assistant as a full `mobile_app`
 - **Tray Context Menu**: Left-click restores and focuses the window; right-click offers **Open**, **Dashboard**, **Settings**, and **Exit**.
 - **Single Instance**: Launching a second copy brings the existing window to the foreground instead of opening duplicate instances.
 
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/06-system-tray.png">
+    <img src="../../store/screenshots/06-system-tray.png" alt="System tray background mode with quick actions to restore the dashboard, open settings, or exit." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>System tray background mode with quick actions to restore the dashboard, open settings, or exit.</figcaption>
+</figure>
+
 ## Deep Linking (`hawindows://`)
 
 HA Windows registers the `hawindows://` URI protocol so external shortcuts, scripts, and Home Assistant notifications can open specific views:
@@ -36,6 +43,13 @@ HA Windows registers the `hawindows://` URI protocol so external shortcuts, scri
 You can also invoke the app from any terminal via the `hawindows.exe` app execution alias.
 
 ## Settings Reference
+
+<figure class="app-screenshot">
+  <a href="../../store/screenshots/07-settings-connection.png">
+    <img src="../../store/screenshots/07-settings-connection.png" alt="Fluent Settings page showing server connection details, app theme, tray behavior, and Windows startup controls." width="1920" height="1080" loading="lazy">
+  </a>
+  <figcaption>Fluent Settings page showing server connection details, app theme, tray behavior, and Windows startup controls.</figcaption>
+</figure>
 
 | Setting | Default | Description |
 |---------|---------|-------------|

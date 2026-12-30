@@ -10,6 +10,21 @@ HA Windows reports **24 diagnostic sensors** to Home Assistant through the `mobi
 > [!TIP]
 > If you disable a sensor entity inside Home Assistant, HA Windows detects `is_disabled: true` in the webhook response and syncs that disabled state locally. If a sensor is removed in Home Assistant (`not_registered`), HA Windows automatically re-registers it on the next update.
 
+<div class="screenshot-grid">
+  <figure class="app-screenshot">
+    <a href="../../store/screenshots/03-sensors.png">
+      <img src="../../store/screenshots/03-sensors.png" alt="Live readings and individual toggles for 24 Windows device, hardware, network, and audio sensors." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Live readings and individual toggles for Windows device, hardware, network, and audio sensors.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../../store/screenshots/04-sensors-privacy-filter.png">
+      <img src="../../store/screenshots/04-sensors-privacy-filter.png" alt="Instant sensor search filtering for privacy and activity sensors including microphone and camera in-use status." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Instant sensor search filtering for privacy and activity sensors including microphone and camera in-use status.</figcaption>
+  </figure>
+</div>
+
 ## Complete Sensor Reference
 
 | Name | Unique ID | Type | Device Class | State Class | Unit | Icon |
