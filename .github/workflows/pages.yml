@@ -6,6 +6,7 @@ on:
     paths:
       - 'docs/**'
       - 'assets/**'
+      - 'store/screenshots/**'
       - 'CHANGELOG.md'
       - 'PRIVACY.md'
       - '.config/dotnet-tools.json'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'docs/**'
       - 'assets/**'
+      - 'store/screenshots/**'
       - 'CHANGELOG.md'
       - 'PRIVACY.md'
       - '.config/dotnet-tools.json'
@@ -47,6 +49,19 @@ jobs:
             ${{ runner.os }}-docfx-
       - run: dotnet tool restore
       - run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Verify staged screenshots in generated site
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $screenshots = @(Get-ChildItem -LiteralPath 'docs/_site/images/screenshots' -Filter '*.png' -File -ErrorAction SilentlyContinue)
+          if ($screenshots.Count -eq 0) {
+            throw 'Expected staged PNG screenshots in docs/_site/images/screenshots/.'
+          }
+          $indexHtml = Get-Content -LiteralPath 'docs/_site/index.html' -Raw
+          if (-not $indexHtml.Contains('images/screenshots/')) {
+            throw 'Expected docs/_site/index.html to reference images/screenshots/.'
+          }
 
   build:
     if: github.event_name != 'pull_request'
@@ -70,6 +85,19 @@ jobs:
             ${{ runner.os }}-docfx-
       - run: dotnet tool restore
       - run: dotnet docfx docs/docfx.json --warningsAsErrors
+      - name: Verify staged screenshots in generated site
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          $screenshots = @(Get-ChildItem -LiteralPath 'docs/_site/images/screenshots' -Filter '*.png' -File -ErrorAction SilentlyContinue)
+          if ($screenshots.Count -eq 0) {
+            throw 'Expected staged PNG screenshots in docs/_site/images/screenshots/.'
+          }
+          $indexHtml = Get-Content -LiteralPath 'docs/_site/index.html' -Raw
+          if (-not $indexHtml.Contains('images/screenshots/')) {
+            throw 'Expected docs/_site/index.html to reference images/screenshots/.'
+          }
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
         with:
           enablement: true
