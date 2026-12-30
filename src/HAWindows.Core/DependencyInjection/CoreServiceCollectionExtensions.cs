@@ -97,6 +97,11 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<AppLogger>(),
             () => sp.GetRequiredService<SensorManager>().NotifyExternalEvent("MediaCommand")));
 
+        services.TryAddSingleton<IMediaPlaybackService>(sp => new MediaPlaybackService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<TokenService>(),
+            sp.GetRequiredService<AppLogger>()));
+
         services.TryAddSingleton<AppSessionCoordinator>(sp => new AppSessionCoordinator(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<NotificationHistoryService>(),
@@ -108,7 +113,8 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<SensorManager>(),
             sp.GetRequiredService<WebSocketService>(),
             sp.GetRequiredService<LocationService>(),
-            sp.GetRequiredService<DynamicLightingService>()));
+            sp.GetRequiredService<DynamicLightingService>(),
+            sp.GetService<IMediaPlaybackService>()));
 
         return services;
     }

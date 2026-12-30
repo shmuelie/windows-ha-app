@@ -84,6 +84,7 @@ HA Windows supports silent remote commands sent via `message`. All remote comman
 - **Power & Session (opt-in)** — Also requires **Power & Display Off Commands** (`PowerRemoteCommandsEnabled`, disabled by default).
 - **App Launch (opt-in)** — Also requires **Allowlisted App Launch Commands** (`AppLaunchRemoteCommandsEnabled`, disabled by default) and an exact alias or executable path match in the configured allowlist.
 - **Dynamic Lighting (opt-in)** — Also requires **Windows Dynamic Lighting** (`DynamicLightingEnabled`, disabled by default).
+- **Media Playback & TTS (opt-in)** — Also requires **Allow Remote Media Playback & TTS** (`MediaPlaybackRemoteCommandsEnabled`, disabled by default) with strict `http://`, `https://`, or Home Assistant-relative `/...` URL validation.
 
 | Command (`message`) | Policy Tier | Payload (`data.*`) & Behavior |
 |---------------------|-------------|-------------------------------|
@@ -102,6 +103,8 @@ HA Windows supports silent remote commands sent via `message`. All remote comman
 | `command_shutdown` / `command_restart` | Power & Session (opt-in) | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`) |
 | `command_launch_app` | App Launch (opt-in) | Launches an executable strictly matching the configured allowlist (`data.command`: alias or exact path) |
 | `command_dynamic_lighting` | Dynamic Lighting (opt-in) | Controls Windows 11 Dynamic Lighting (HID LampArray) peripherals (`data.color`, `data.effect`: `solid`/`flash`/`off`/`restore`, `data.brightness`, `data.duration_ms`) |
+| `command_play_media` | Media Playback & TTS (opt-in) | Plays public `http(s)://` or authenticated Home Assistant (`/local/...`, `/api/tts_proxy/...`) audio directly on the Windows device even when minimized to tray (`data.media_url` / `data.url` / `data.command`, optional `volume`, `loop`, `title`, or control verbs `stop` / `pause` / `resume`) |
+| `TTS` | Media Playback & TTS (opt-in) | Speaks a text announcement locally using Windows Speech Synthesis (`data.tts_text`, optional `volume`, `voice`, or `tts_url` for HA-hosted TTS audio) |
 
 ### Remote Command Examples
 
@@ -154,3 +157,43 @@ Supported extended fields in `data.*`:
 - `shuffle`: `true`, `false`, or `toggle`.
 - `repeat` / `repeat_mode`: `none`, `track`, or `list`.
 - `playback_rate` / `rate`: Playback speed multiplier (for example, `1.5`).
+
+### Remote Media Playback & TTS Announcements
+
+Enable **Allow Remote Media Playback & TTS** in **Settings → Notifications** to opt in. Only `http://`, `https://`, and Home Assistant-relative `/...` paths are accepted—local `file://` URIs and path traversal are rejected by `RemoteCommandPolicy`, and every allowed or blocked request is logged in **Notification History**.
+
+Play an authenticated Home Assistant chime at 70% volume:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_play_media
+  data:
+    media_url: /local/sounds/doorbell.mp3
+    volume: 70
+    title: Front Door Chime
+```
+
+Speak a local Windows TTS announcement:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: TTS
+  data:
+    tts_text: The front door has been left open.
+    volume: 80
+```
+
+Stop active playback:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_play_media
+  data:
+    command: stop
+```
+
+> [!NOTE]
+> Because Home Assistant's built-in `mobile_app` integration does not create `media_player` entities natively, exposing HA Windows as a native `media_player` target (via an opt-in, disabled-by-default DLNA Digital Media Renderer) is documented in the [Media Player Target ADR](../development/media-player-target-adr.md).

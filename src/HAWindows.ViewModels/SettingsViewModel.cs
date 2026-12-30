@@ -97,6 +97,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool DynamicLightingEnabled { get; set; }
 
     [ObservableProperty]
+    public partial bool MediaPlaybackRemoteCommandsEnabled { get; set; }
+
+    [ObservableProperty]
     public partial string AppTheme { get; set; }
 
     [ObservableProperty]
@@ -200,6 +203,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             AppLaunchRemoteCommandsEnabled = data.AppLaunchRemoteCommandsEnabled;
             AllowedRemoteLaunchAppsText = string.Join(Environment.NewLine, data.AllowedRemoteLaunchApps ?? []);
             DynamicLightingEnabled = data.DynamicLightingEnabled;
+            MediaPlaybackRemoteCommandsEnabled = data.MediaPlaybackRemoteCommandsEnabled;
             AppTheme = NormalizeTheme(data.AppTheme);
             PageZoomPercent = Math.Clamp(data.PageZoomPercent, 50, 200);
             LaunchInFullscreen = data.LaunchInFullscreen;
@@ -499,6 +503,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         DynamicLightingEnabled = enabled;
         _settings.Data.DynamicLightingEnabled = enabled;
+        await _settings.SaveAsync();
+    }
+
+    public async Task SetMediaPlaybackRemoteCommandsEnabledAsync(bool enabled)
+    {
+        if (_loading) return;
+        MediaPlaybackRemoteCommandsEnabled = enabled;
+        _settings.Data.MediaPlaybackRemoteCommandsEnabled = enabled;
         await _settings.SaveAsync();
     }
 

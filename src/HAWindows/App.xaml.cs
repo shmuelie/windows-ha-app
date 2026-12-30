@@ -41,6 +41,7 @@ public partial class App : Application
     public QuickControlsService QuickControls => Services.GetRequiredService<QuickControlsService>();
     public DynamicLightingService DynamicLighting => Session.DynamicLighting;
     public IMediaSessionController MediaSessionController => Services.GetRequiredService<IMediaSessionController>();
+    public IMediaPlaybackService MediaPlayback => Services.GetRequiredService<IMediaPlaybackService>();
 
     public App() : this(null, false, false)
     {

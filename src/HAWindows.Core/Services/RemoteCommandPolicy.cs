@@ -8,6 +8,7 @@ public enum RemoteCommandTier
     PowerAndSession = 1,
     AppLaunch = 2,
     DynamicLighting = 3,
+    MediaPlayback = 4,
 }
 
 /// <summary>
@@ -27,6 +28,8 @@ public static class RemoteCommandPolicy
                 or "command_restart" => RemoteCommandTier.PowerAndSession,
             "command_launch_app" => RemoteCommandTier.AppLaunch,
             "command_dynamic_lighting" => RemoteCommandTier.DynamicLighting,
+            "command_play_media"
+                or "tts" => RemoteCommandTier.MediaPlayback,
             _ => RemoteCommandTier.Standard,
         };
 
@@ -74,9 +77,114 @@ public static class RemoteCommandPolicy
                 }
                 return true;
 
+            case RemoteCommandTier.MediaPlayback:
+                if (!settings.MediaPlaybackRemoteCommandsEnabled)
+                {
+                    blockReason = "remote media playback and TTS commands disabled";
+                    return false;
+                }
+                var normalizedName = (commandName ?? "").Trim().ToLowerInvariant();
+                if (normalizedName == "command_play_media")
+                {
+                    if (IsMediaPlaybackControlVerb(commandArg))
+                        return true;
+                    if (!TryValidateMediaUrl(commandArg, out var urlError))
+                    {
+                        blockReason = urlError ?? "invalid media URL";
+                        return false;
+                    }
+                    return true;
+                }
+                if (normalizedName == "tts")
+                {
+                    if (string.IsNullOrWhiteSpace(commandArg))
+                    {
+                        blockReason = "TTS text or audio URL is empty";
+                        return false;
+                    }
+                    // If a URI scheme is explicitly provided for TTS audio URL, enforce HTTP/HTTPS or HA-relative
+                    if (commandArg.Trim().Contains("://", StringComparison.Ordinal) ||
+                        commandArg.Trim().StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryValidateMediaUrl(commandArg, out var ttsUrlError))
+                        {
+                            blockReason = ttsUrlError ?? "invalid TTS audio URL";
+                            return false;
+                        }
+                    }
+                    return true;
+                }
+                return true;
+
             default:
                 return true;
         }
+    }
+
+    public static bool IsMediaPlaybackControlVerb(string? arg) =>
+        (arg ?? "").Trim().ToLowerInvariant() is "stop" or "pause" or "resume";
+
+    /// <summary>
+    /// Validates a media URL strictly: allows only absolute http/https URLs or root-relative
+    /// Home Assistant paths (starting with a single '/'). Rejects file://, ms-appx://, UNC paths,
+    /// control characters, and parent-directory traversal.
+    /// </summary>
+    public static bool TryValidateMediaUrl(string? rawUrl, out string? errorReason)
+    {
+        errorReason = null;
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            errorReason = "media URL is empty";
+            return false;
+        }
+
+        var trimmed = rawUrl.Trim();
+        if (trimmed.IndexOfAny(['\r', '\n', '\0']) >= 0)
+        {
+            errorReason = "media URL contains invalid control characters";
+            return false;
+        }
+
+        if (trimmed.StartsWith('/'))
+        {
+            if (trimmed.StartsWith("//", StringComparison.Ordinal) ||
+                trimmed.Contains('\\') ||
+                trimmed.Contains("..", StringComparison.Ordinal))
+            {
+                errorReason = "relative Home Assistant media path is invalid";
+                return false;
+            }
+            return true;
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        {
+            if (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return !string.IsNullOrWhiteSpace(uri.Host);
+            }
+
+            errorReason = $"disallowed media URL scheme '{uri.Scheme}' (only http, https, or relative Home Assistant paths are allowed)";
+            return false;
+        }
+
+        errorReason = "media URL must be an absolute http/https URL or a relative Home Assistant path starting with '/'";
+        return false;
+    }
+
+    /// <summary>
+    /// Normalizes a volume value supplied as either a 0.0-1.0 fraction or a 0-100 percentage into a clamped [0.0, 1.0] fraction.
+    /// </summary>
+    public static double? NormalizeVolumeFraction(double? rawVolume)
+    {
+        if (rawVolume is not double v || double.IsNaN(v) || double.IsInfinity(v))
+            return null;
+        if (v <= 0.0)
+            return 0.0;
+        if (v <= 1.0)
+            return v;
+        return Math.Clamp(v / 100.0, 0.0, 1.0);
     }
 
     /// <summary>

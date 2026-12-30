@@ -72,6 +72,7 @@ public sealed class AppSettings
     public bool AppLaunchRemoteCommandsEnabled { get; set; }
     public List<string> AllowedRemoteLaunchApps { get; set; } = new();
     public bool DynamicLightingEnabled { get; set; }
+    public bool MediaPlaybackRemoteCommandsEnabled { get; set; }
     public string AppTheme { get; set; } = "System";
 
     // Dashboard & Display settings (#77, #100)

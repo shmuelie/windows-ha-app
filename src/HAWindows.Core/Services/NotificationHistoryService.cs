@@ -38,7 +38,9 @@ public sealed record ParsedNotification(
     bool IsClearCommand,
     bool IsRemoteCommand,
     IReadOnlyList<ParsedNotificationAction> Actions,
-    MediaCommandRequest? MediaCommandRequest = null);
+    MediaCommandRequest? MediaCommandRequest = null,
+    PlayMediaCommand? PlayMedia = null,
+    TtsCommand? Tts = null);
 
 public sealed class NotificationHistoryEntry
 {
@@ -95,6 +97,8 @@ public static class NotificationPayloadParser
         string? mediaCommand = null;
         MediaCommandRequest? mediaCommandRequest = null;
         DynamicLightingCommand? dynamicLighting = null;
+        PlayMediaCommand? playMedia = null;
+        TtsCommand? tts = null;
         var priority = NotificationPriority.Default;
         bool isSilent = false;
         bool isSticky = false;
@@ -128,6 +132,22 @@ public static class NotificationPayloadParser
             if (string.Equals(message, "command_dynamic_lighting", StringComparison.OrdinalIgnoreCase))
             {
                 dynamicLighting = DynamicLightingService.ParseCommand(data);
+            }
+            if (string.Equals(message, "command_play_media", StringComparison.OrdinalIgnoreCase))
+            {
+                playMedia = TryParsePlayMediaCommand(data);
+                if (playMedia != null)
+                {
+                    commandArg = playMedia.ControlAction ?? playMedia.MediaUrl ?? commandArg;
+                }
+            }
+            if (string.Equals(message, "TTS", StringComparison.OrdinalIgnoreCase))
+            {
+                tts = TryParseTtsCommand(data);
+                if (tts != null)
+                {
+                    commandArg = tts.MediaUrl ?? tts.Text ?? commandArg;
+                }
             }
 
             // Priority / importance
@@ -172,7 +192,8 @@ public static class NotificationPayloadParser
         bool isClear = string.Equals(message, "clear_notification", StringComparison.OrdinalIgnoreCase);
         bool isRemoteCommand =
             message.StartsWith("command_", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(message, "request_location_update", StringComparison.OrdinalIgnoreCase);
+            string.Equals(message, "request_location_update", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(message, "TTS", StringComparison.OrdinalIgnoreCase);
 
         return new ParsedNotification(
             message,
@@ -194,7 +215,57 @@ public static class NotificationPayloadParser
             isClear,
             isRemoteCommand,
             actions,
-            mediaCommandRequest);
+            mediaCommandRequest,
+            playMedia,
+            tts);
+    }
+
+    internal static PlayMediaCommand? TryParsePlayMediaCommand(JsonElement data)
+    {
+        var rawTarget = GetString(data, "media_url") ?? GetString(data, "url") ?? GetString(data, "command");
+        if (string.IsNullOrWhiteSpace(rawTarget))
+            return null;
+
+        var trimmed = rawTarget.Trim();
+        var controlAction = RemoteCommandPolicy.IsMediaPlaybackControlVerb(trimmed)
+            ? trimmed.ToLowerInvariant()
+            : null;
+        var mediaUrl = controlAction == null ? trimmed : null;
+        var volume = TryParseOptionalVolumeFraction(data);
+        var loop = GetBool(data, "loop");
+        var title = GetString(data, "title");
+
+        return new PlayMediaCommand(mediaUrl, controlAction, volume, loop, title);
+    }
+
+    internal static TtsCommand? TryParseTtsCommand(JsonElement data)
+    {
+        var text = GetString(data, "tts_text") ?? GetString(data, "message");
+        var mediaUrl = GetString(data, "tts_url") ?? GetString(data, "media_url") ?? GetString(data, "url");
+        if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(mediaUrl))
+            return null;
+
+        var volume = TryParseOptionalVolumeFraction(data);
+        var voice = GetString(data, "voice");
+        return new TtsCommand(
+            Text: string.IsNullOrWhiteSpace(text) ? null : text.Trim(),
+            MediaUrl: string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim(),
+            VolumeFraction: volume,
+            Voice: string.IsNullOrWhiteSpace(voice) ? null : voice.Trim());
+    }
+
+    private static double? TryParseOptionalVolumeFraction(JsonElement data)
+    {
+        foreach (var propName in new[] { "volume", "volume_level" })
+        {
+            if (!data.TryGetProperty(propName, out var prop)) continue;
+            if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDouble(out var d))
+                return RemoteCommandPolicy.NormalizeVolumeFraction(d);
+            if (prop.ValueKind == JsonValueKind.String &&
+                double.TryParse(prop.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                return RemoteCommandPolicy.NormalizeVolumeFraction(parsed);
+        }
+        return null;
     }
 
     internal static MediaCommandRequest? TryParseMediaCommandRequest(JsonElement data, string? explicitAction)

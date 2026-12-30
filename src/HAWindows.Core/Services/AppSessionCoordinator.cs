@@ -42,6 +42,7 @@ public sealed class AppSessionCoordinator
     public WebSocketService WebSocket { get; }
     public LocationService Location { get; }
     public DynamicLightingService DynamicLighting { get; }
+    public IMediaPlaybackService? MediaPlayback { get; }
 
     public AppSessionCoordinator(
         SettingsService settings,
@@ -54,7 +55,8 @@ public sealed class AppSessionCoordinator
         SensorManager sensorManager,
         WebSocketService webSocket,
         LocationService location,
-        DynamicLightingService dynamicLighting)
+        DynamicLightingService dynamicLighting,
+        IMediaPlaybackService? mediaPlayback = null)
     {
         Settings = settings;
         NotificationHistory = notificationHistory;
@@ -67,6 +69,7 @@ public sealed class AppSessionCoordinator
         WebSocket = webSocket;
         Location = location;
         DynamicLighting = dynamicLighting;
+        MediaPlayback = mediaPlayback;
     }
 
     public async Task InitializeAsync()
@@ -270,6 +273,7 @@ public sealed class AppSessionCoordinator
         try { await SensorManager.DisposeAsync(); } catch { }
         try { Location.StopTracking(); } catch { }
         try { DynamicLighting.Dispose(); } catch { }
+        try { MediaPlayback?.Dispose(); } catch { }
         try { await WebSocket.DisconnectAsync(); } catch { }
     }
 
@@ -282,6 +286,7 @@ public sealed class AppSessionCoordinator
         try { SensorManager.StopPeriodicUpdates(); } catch { }
         try { Location.StopTracking(); } catch { }
         try { DynamicLighting.Dispose(); } catch { }
+        try { MediaPlayback?.Dispose(); } catch { }
     }
 
     private async Task TeardownActiveSessionAsync()

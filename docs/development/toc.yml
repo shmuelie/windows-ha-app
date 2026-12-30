@@ -4,5 +4,7 @@
   href: architecture.md
 - name: Background Tasks & WNS (ADR)
   href: background-and-wns-adr.md
+- name: Media Player Target (ADR)
+  href: media-player-target-adr.md
 - name: Localization & High Contrast
   href: localization.md

@@ -560,6 +560,16 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                         _ = App.Current.DynamicLighting.ApplyCommandAsync(parsed.DynamicLighting);
                     break;
 
+                case "command_play_media":
+                    if (parsed.PlayMedia != null)
+                        _ = App.Current.MediaPlayback.PlayMediaAsync(parsed.PlayMedia);
+                    break;
+
+                case "tts":
+                    if (parsed.Tts != null)
+                        _ = App.Current.MediaPlayback.SpeakTtsAsync(parsed.Tts);
+                    break;
+
                 case "command_keep_screen_on":
                     if (string.Equals(parsed.CommandArg, "off", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(parsed.CommandArg, "false", StringComparison.OrdinalIgnoreCase))
