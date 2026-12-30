@@ -7,7 +7,6 @@ using HAWindows.Sensors;
 using HAWindows.ViewModels;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
-using Windows.Media.Control;
 
 namespace HAWindows.Services;
 
@@ -511,8 +510,10 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                     break;
 
                 case "command_media":
-                    if (!string.IsNullOrWhiteSpace(parsed.MediaCommand))
-                        _ = HandleMediaCommandAsync(parsed.MediaCommand);
+                    if (parsed.MediaCommandRequest != null)
+                        _ = App.Current.MediaSessionController.ExecuteAsync(parsed.MediaCommandRequest);
+                    else if (!string.IsNullOrWhiteSpace(parsed.MediaCommand))
+                        _ = App.Current.MediaSessionController.ExecuteAsync(new MediaCommandRequest(parsed.MediaCommand));
                     break;
 
                 case "command_screen_on":
@@ -588,40 +589,6 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
         {
             App.Current.Logger.Error("Notifications", $"Failed to handle command {parsed.Message}", ex);
         }
-    }
-
-    private static async Task HandleMediaCommandAsync(string mediaCommand)
-    {
-        try
-        {
-            var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            var session = manager?.GetCurrentSession();
-            if (session == null) return;
-
-            switch (mediaCommand.Trim().ToLowerInvariant())
-            {
-                case "play_pause":
-                case "toggle":
-                    await session.TryTogglePlayPauseAsync();
-                    break;
-                case "play":
-                    await session.TryPlayAsync();
-                    break;
-                case "pause":
-                    await session.TryPauseAsync();
-                    break;
-                case "stop":
-                    await session.TryStopAsync();
-                    break;
-                case "next":
-                    await session.TrySkipNextAsync();
-                    break;
-                case "previous":
-                    await session.TrySkipPreviousAsync();
-                    break;
-            }
-        }
-        catch { }
     }
 
     [LibraryImport("kernel32.dll")]

@@ -267,4 +267,235 @@ public class NotificationTests
             try { Directory.Delete(dir, true); } catch { }
         }
     }
+
+    private sealed class FakeMediaSessionAdapter : IMediaSessionAdapter
+    {
+        public string SourceAppUserModelId { get; init; } = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify";
+        public bool? IsShuffleActive { get; set; }
+        public MediaControlCapabilities Controls { get; init; } = new(
+            IsPlayEnabled: true,
+            IsPauseEnabled: true,
+            IsPlayPauseToggleEnabled: true,
+            IsStopEnabled: true,
+            IsNextEnabled: true,
+            IsPreviousEnabled: true,
+            IsFastForwardEnabled: true,
+            IsRewindEnabled: true,
+            IsPlaybackPositionEnabled: true,
+            IsShuffleEnabled: true,
+            IsRepeatEnabled: true,
+            IsPlaybackRateEnabled: true);
+
+        public bool ReturnValue { get; set; } = true;
+        public Exception? ThrowOnCall { get; set; }
+        public List<string> Calls { get; } = new();
+
+        private Task<bool> Record(string name)
+        {
+            if (ThrowOnCall != null) throw ThrowOnCall;
+            Calls.Add(name);
+            return Task.FromResult(ReturnValue);
+        }
+
+        public Task<bool> TryTogglePlayPauseAsync() => Record("toggle");
+        public Task<bool> TryPlayAsync() => Record("play");
+        public Task<bool> TryPauseAsync() => Record("pause");
+        public Task<bool> TryStopAsync() => Record("stop");
+        public Task<bool> TrySkipNextAsync() => Record("next");
+        public Task<bool> TrySkipPreviousAsync() => Record("previous");
+        public Task<bool> TryFastForwardAsync() => Record("fast_forward");
+        public Task<bool> TryRewindAsync() => Record("rewind");
+        public Task<bool> TryChangePlaybackPositionAsync(long requestedPlaybackPositionTicks) => Record($"seek:{requestedPlaybackPositionTicks}");
+        public Task<bool> TryChangeShuffleActiveAsync(bool requestedShuffleState)
+        {
+            IsShuffleActive = requestedShuffleState;
+            return Record($"shuffle:{requestedShuffleState}");
+        }
+        public Task<bool> TryChangeAutoRepeatModeAsync(Windows.Media.MediaPlaybackAutoRepeatMode requestedAutoRepeatMode) =>
+            Record($"repeat:{requestedAutoRepeatMode}");
+        public Task<bool> TryChangePlaybackRateAsync(double requestedPlaybackRate) =>
+            Record($"rate:{requestedPlaybackRate.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
+    private sealed class FakeMediaSessionManagerAdapter(
+        IMediaSessionAdapter? current,
+        params IMediaSessionAdapter[] sessions) : IMediaSessionManagerAdapter
+    {
+        public IMediaSessionAdapter? GetCurrentSession() => current;
+        public IReadOnlyList<IMediaSessionAdapter> GetSessions() => sessions;
+    }
+
+    [Fact]
+    public void PayloadParser_ParsesExtendedCommandMediaAndTargeting()
+    {
+        using var seekDoc = JsonDocument.Parse("""
+        {
+          "message": "command_media",
+          "data": {
+            "media_command": "seek",
+            "media_package_name": "Spotify.exe",
+            "position_ms": 92500
+          }
+        }
+        """);
+        var seek = NotificationPayloadParser.Parse(seekDoc.RootElement);
+        Assert.True(seek.IsRemoteCommand);
+        Assert.Equal("seek", seek.MediaCommand);
+        Assert.NotNull(seek.MediaCommandRequest);
+        Assert.Equal("Spotify.exe", seek.MediaCommandRequest!.TargetAppId);
+        Assert.Equal(92.5, seek.MediaCommandRequest.PositionSeconds!.Value, 3);
+
+        using var shuffleDoc = JsonDocument.Parse("""
+        {
+          "message": "command_media",
+          "data": {
+            "source_app_id": "MSEdge",
+            "shuffle": true
+          }
+        }
+        """);
+        var shuffle = NotificationPayloadParser.Parse(shuffleDoc.RootElement);
+        Assert.NotNull(shuffle.MediaCommandRequest);
+        Assert.Equal("shuffle", shuffle.MediaCommandRequest!.Action);
+        Assert.Equal("MSEdge", shuffle.MediaCommandRequest.TargetAppId);
+        Assert.Equal("true", shuffle.MediaCommandRequest.ShuffleMode);
+
+        using var repeatDoc = JsonDocument.Parse("""
+        {
+          "message": "command_media",
+          "data": {
+            "media_command": "repeat",
+            "repeat_mode": "track"
+          }
+        }
+        """);
+        var repeat = NotificationPayloadParser.Parse(repeatDoc.RootElement);
+        Assert.Equal("repeat", repeat.MediaCommandRequest!.Action);
+        Assert.Equal("track", repeat.MediaCommandRequest.RepeatMode);
+
+        using var rateDoc = JsonDocument.Parse("""
+        {
+          "message": "command_media",
+          "data": {
+            "media_command": "playback_rate",
+            "value": 1.5
+          }
+        }
+        """);
+        var rate = NotificationPayloadParser.Parse(rateDoc.RootElement);
+        Assert.Equal("playback_rate", rate.MediaCommandRequest!.Action);
+        Assert.Equal(1.5, rate.MediaCommandRequest.PlaybackRate!.Value, 3);
+
+        // Command-only shuffle toggle shouldn't confuse "shuffle" with an invalid boolean argument
+        using var shuffleToggleDoc = JsonDocument.Parse("""
+        {
+          "message": "command_media",
+          "data": {
+            "command": "shuffle"
+          }
+        }
+        """);
+        var shuffleToggle = NotificationPayloadParser.Parse(shuffleToggleDoc.RootElement);
+        Assert.Equal("shuffle", shuffleToggle.MediaCommandRequest!.Action);
+        Assert.Null(shuffleToggle.MediaCommandRequest.ShuffleMode);
+    }
+
+    [Fact]
+    public async Task MediaSessionController_TargetsSpecificAppAndDispatchesExtendedActions()
+    {
+        var spotify = new FakeMediaSessionAdapter
+        {
+            SourceAppUserModelId = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+            IsShuffleActive = false,
+        };
+        var edge = new FakeMediaSessionAdapter
+        {
+            SourceAppUserModelId = "MSEdge",
+            IsShuffleActive = true,
+        };
+        var manager = new FakeMediaSessionManagerAdapter(edge, edge, spotify);
+        int notifyCount = 0;
+        var controller = new MediaSessionController(
+            () => Task.FromResult<IMediaSessionManagerAdapter?>(manager),
+            AppLogger.Shared,
+            () => notifyCount++);
+
+        // Default (no target) routes to current session (MSEdge)
+        var r1 = await controller.ExecuteAsync(new MediaCommandRequest("play_pause"));
+        Assert.True(r1.Succeeded);
+        Assert.Equal("MSEdge", r1.TargetAppId);
+        Assert.Contains("toggle", edge.Calls);
+
+        // Targeting by friendly name / exe matches Spotify even when Edge is current
+        var r2 = await controller.ExecuteAsync(new MediaCommandRequest("seek", TargetAppId: "Spotify.exe", PositionSeconds: 30));
+        Assert.True(r2.Succeeded);
+        Assert.Equal(spotify.SourceAppUserModelId, r2.TargetAppId);
+        Assert.Contains($"seek:{TimeSpan.FromSeconds(30).Ticks}", spotify.Calls);
+
+        // Shuffle toggle flips false -> true
+        var r3 = await controller.ExecuteAsync(new MediaCommandRequest("shuffle", TargetAppId: "spotify", ShuffleMode: "toggle"));
+        Assert.True(r3.Succeeded);
+        Assert.Contains("shuffle:True", spotify.Calls);
+
+        // Repeat, playback rate, fast_forward, rewind
+        Assert.True((await controller.ExecuteAsync(new MediaCommandRequest("repeat", TargetAppId: "spotify", RepeatMode: "list"))).Succeeded);
+        Assert.Contains("repeat:List", spotify.Calls);
+
+        Assert.True((await controller.ExecuteAsync(new MediaCommandRequest("playback_rate", TargetAppId: "spotify", PlaybackRate: 1.25))).Succeeded);
+        Assert.Contains("rate:1.25", spotify.Calls);
+
+        Assert.True((await controller.ExecuteAsync(new MediaCommandRequest("fast_forward", TargetAppId: "spotify"))).Succeeded);
+        Assert.Contains("fast_forward", spotify.Calls);
+
+        Assert.True((await controller.ExecuteAsync(new MediaCommandRequest("rewind", TargetAppId: "spotify"))).Succeeded);
+        Assert.Contains("rewind", spotify.Calls);
+
+        Assert.Equal(7, notifyCount);
+    }
+
+    [Fact]
+    public async Task MediaSessionController_DegradesGracefullyOnMissingTargetUnsupportedControlOrFailure()
+    {
+        var restricted = new FakeMediaSessionAdapter
+        {
+            SourceAppUserModelId = "VLC.exe",
+            Controls = new MediaControlCapabilities(
+                IsPlayEnabled: true,
+                IsPauseEnabled: false,
+                IsPlayPauseToggleEnabled: false,
+                IsStopEnabled: false,
+                IsNextEnabled: false,
+                IsPreviousEnabled: false,
+                IsFastForwardEnabled: false,
+                IsRewindEnabled: false,
+                IsPlaybackPositionEnabled: false,
+                IsShuffleEnabled: false,
+                IsRepeatEnabled: false,
+                IsPlaybackRateEnabled: false),
+        };
+        var manager = new FakeMediaSessionManagerAdapter(restricted, restricted);
+        int notifyCount = 0;
+        var controller = new MediaSessionController(
+            () => Task.FromResult<IMediaSessionManagerAdapter?>(manager),
+            AppLogger.Shared,
+            () => notifyCount++);
+
+        var missing = await controller.ExecuteAsync(new MediaCommandRequest("play", TargetAppId: "NonExistentApp"));
+        Assert.False(missing.Succeeded);
+        Assert.Contains("NonExistentApp", missing.Reason);
+
+        var unsupported = await controller.ExecuteAsync(new MediaCommandRequest("seek", PositionSeconds: 10));
+        Assert.False(unsupported.Succeeded);
+        Assert.Contains("does not support", unsupported.Reason);
+
+        var unknown = await controller.ExecuteAsync(new MediaCommandRequest("explode"));
+        Assert.False(unknown.Succeeded);
+
+        restricted.ThrowOnCall = new InvalidOperationException("COM disconnected");
+        var failed = await controller.ExecuteAsync(new MediaCommandRequest("play"));
+        Assert.False(failed.Succeeded);
+        Assert.Contains("COM disconnected", failed.Reason);
+
+        Assert.Equal(0, notifyCount);
+    }
 }

@@ -87,7 +87,7 @@ HA Windows supports silent remote commands sent via `message`. All remote comman
 
 | Command (`message`) | Policy Tier | Payload (`data.*`) & Behavior |
 |---------------------|-------------|-------------------------------|
-| `command_media` | Standard | Controls the active Windows media session (`data.media_command` or `data.command`: `play_pause`/`toggle`, `play`, `pause`, `stop`, `next`, `previous`) |
+| `command_media` | Standard | Controls Windows media sessions via GSMTC (`data.media_command` or `data.command`: `play_pause`/`toggle`, `play`, `pause`, `stop`, `next`, `previous`, `fast_forward`, `rewind`, `seek`/`position`, `shuffle`, `repeat`, `playback_rate`; optional `data.media_package_name` or `data.source_app_id` app targeting) |
 | `command_volume_level` | Standard | Sets default audio output volume (`data.command` or `data.volume_level`: `0`–`100` percentage or `0.0`–`1.0` fraction) |
 | `command_audio_mute` | Standard | Mutes, unmutes, or toggles default audio output (`data.command`: `true`/`on`/`mute`/`1`, `false`/`off`/`unmute`/`0`, or `toggle`/omitted to toggle) |
 | `command_brightness` | Standard | Sets primary display brightness `0`–`100%` (`data.brightness`, `data.brightness_level`, or `data.command`; alias: `command_screen_brightness_level`) |
@@ -132,3 +132,25 @@ action: notify.mobile_app_my_pc
 data:
   message: command_update_sensors
 ```
+
+### Controlling Specific Media Apps (`command_media`)
+
+Target a specific media app with `media_package_name` (or `source_app_id`, matching full AUMID, executable name, or app suffix) or omit it to control the active Windows media session:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_media
+  data:
+    media_command: seek
+    media_package_name: Spotify
+    position_seconds: 90
+```
+
+Supported extended fields in `data.*`:
+
+- `media_package_name` / `source_app_id`: Optional app selector (for example, `Spotify`, `Spotify.exe`, `MSEdge`, or a full AUMID from `sensor.<device>_media_session`'s `available_sessions` attribute).
+- `position` / `position_seconds` / `position_ms`: Target playback position for `seek` (seconds, or milliseconds with `position_ms`).
+- `shuffle`: `true`, `false`, or `toggle`.
+- `repeat` / `repeat_mode`: `none`, `track`, or `list`.
+- `playback_rate` / `rate`: Playback speed multiplier (for example, `1.5`).
