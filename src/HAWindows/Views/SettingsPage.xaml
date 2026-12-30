@@ -541,6 +541,19 @@
             </ctk:SettingsCard>
 
             <ctk:SettingsCard
+                Header="Allow Remote Media Playback &amp; TTS"
+                Description="Opt in to command_play_media and TTS announcements from Home Assistant (HTTP/HTTPS and Home Assistant URLs only)">
+                <ctk:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE767;" />
+                </ctk:SettingsCard.HeaderIcon>
+                <ToggleSwitch
+                    x:Name="MediaPlaybackRemoteCommandsToggle"
+                    AutomationProperties.AutomationId="MediaPlaybackRemoteCommandsToggle"
+                    AutomationProperties.Name="Allow Remote Media Playback and TTS"
+                    Toggled="MediaPlaybackRemoteCommandsToggle_Toggled" />
+            </ctk:SettingsCard>
+
+            <ctk:SettingsCard
                 Header="Notification History"
                 Description="Review recent notifications and remote commands received on this PC">
                 <ctk:SettingsCard.HeaderIcon>

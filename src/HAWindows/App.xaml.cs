@@ -40,6 +40,7 @@ public partial class App : Application
     public LocationService Location => Session.Location;
     public QuickControlsService QuickControls => Services.GetRequiredService<QuickControlsService>();
     public DynamicLightingService DynamicLighting => Session.DynamicLighting;
+    public IMediaPlaybackService MediaPlayback => Services.GetRequiredService<IMediaPlaybackService>();
 
     public App() : this(null, false, false)
     {

@@ -6,8 +6,6 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
-using Windows.Media.Core;
-using Windows.Media.Playback;
 using Windows.System;
 using WinRT.Interop;
 
@@ -18,7 +16,6 @@ public sealed partial class AssistWindow : Window
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
     private readonly WindowTitleBarThemeHelper _titleBarTheme;
-    private MediaPlayer? _mediaPlayer;
 
     public AssistViewModel ViewModel { get; }
 
@@ -112,16 +109,7 @@ public sealed partial class AssistWindow : Window
         if (!Uri.TryCreate(audioUrl, UriKind.Absolute, out var uri))
             return;
 
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            try
-            {
-                _mediaPlayer ??= new MediaPlayer();
-                _mediaPlayer.Source = MediaSource.CreateFromUri(uri);
-                _mediaPlayer.Play();
-            }
-            catch { }
-        });
+        _ = App.Current.MediaPlayback.PlayDirectUriAsync(uri, title: "Home Assistant Assist");
     }
 
     private async void PromptBox_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -145,8 +133,6 @@ public sealed partial class AssistWindow : Window
         _titleBarTheme.Dispose();
         ViewModel.TtsAudioReady -= OnTtsAudioReady;
         _ = ViewModel.StopVoiceCaptureAsync();
-        try { _mediaPlayer?.Dispose(); } catch { }
-        _mediaPlayer = null;
         App.Current.OnAssistWindowClosed(this);
     }
 

@@ -51,6 +51,7 @@ public sealed partial class SettingsPage : Page
             AppLaunchRemoteCommandsToggle.IsOn = ViewModel.AppLaunchRemoteCommandsEnabled;
             AllowedRemoteLaunchAppsBox.Text = ViewModel.AllowedRemoteLaunchAppsText;
             DynamicLightingToggle.IsOn = ViewModel.DynamicLightingEnabled;
+            MediaPlaybackRemoteCommandsToggle.IsOn = ViewModel.MediaPlaybackRemoteCommandsEnabled;
             PageZoomBox.Value = ViewModel.PageZoomPercent;
             LaunchInFullscreenToggle.IsOn = ViewModel.LaunchInFullscreen;
             KioskLockdownToggle.IsOn = ViewModel.KioskLockdownEnabled;
@@ -237,6 +238,12 @@ public sealed partial class SettingsPage : Page
             App.Current.DynamicLighting.Start();
         else
             App.Current.DynamicLighting.Stop();
+    }
+
+    private async void MediaPlaybackRemoteCommandsToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_syncingControls) return;
+        await ViewModel.SetMediaPlaybackRemoteCommandsEnabledAsync(MediaPlaybackRemoteCommandsToggle.IsOn);
     }
 
     private void OpenNotificationHistoryButton_Click(object sender, RoutedEventArgs e)

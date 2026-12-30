@@ -267,4 +267,242 @@ public class NotificationTests
             try { Directory.Delete(dir, true); } catch { }
         }
     }
+
+    private sealed partial class FakeMediaPlaybackBackend : IMediaPlaybackBackend
+    {
+        public event Action? PlaybackEnded;
+        public event Action<string>? PlaybackFailed;
+
+        public List<string> Events { get; } = new();
+        public Uri? LastPlayedUri { get; private set; }
+        public double? LastVolume { get; private set; }
+        public bool LastLoop { get; private set; }
+        public string? LastTitle { get; private set; }
+        public string? LastTtsText { get; private set; }
+        public string? LastVoice { get; private set; }
+        public bool IsDisposed { get; private set; }
+
+        public Task PlayUriAsync(Uri uri, double? volumeFraction, bool loop, string? title, CancellationToken ct)
+        {
+            LastPlayedUri = uri;
+            LastVolume = volumeFraction;
+            LastLoop = loop;
+            LastTitle = title;
+            Events.Add($"play:{uri.Scheme}");
+            return Task.CompletedTask;
+        }
+
+        public Task SpeakTextAsync(string text, double? volumeFraction, string? voice, CancellationToken ct)
+        {
+            LastTtsText = text;
+            LastVolume = volumeFraction;
+            LastVoice = voice;
+            Events.Add($"tts:{text}");
+            return Task.CompletedTask;
+        }
+
+        public void Pause() => Events.Add("pause");
+        public void Resume() => Events.Add("resume");
+        public void Stop() => Events.Add("stop");
+        public void RaiseEnded() => PlaybackEnded?.Invoke();
+        public void RaiseFailed(string error) => PlaybackFailed?.Invoke(error);
+        public void Dispose() => IsDisposed = true;
+    }
+
+    private sealed class StubHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public HttpRequestMessage? LastRequest { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult(responder(request));
+        }
+    }
+
+    [Fact]
+    public void PayloadParser_ParsesCommandPlayMediaAndTtsPayloads()
+    {
+        using var playDoc = JsonDocument.Parse("""
+        {
+          "message": "command_play_media",
+          "data": {
+            "media_url": "/local/sounds/doorbell.mp3",
+            "volume": 75,
+            "loop": true,
+            "title": "Doorbell"
+          }
+        }
+        """);
+        var play = NotificationPayloadParser.Parse(playDoc.RootElement);
+        Assert.True(play.IsRemoteCommand);
+        Assert.Equal("/local/sounds/doorbell.mp3", play.CommandArg);
+        Assert.NotNull(play.PlayMedia);
+        Assert.Equal("/local/sounds/doorbell.mp3", play.PlayMedia!.MediaUrl);
+        Assert.Null(play.PlayMedia.ControlAction);
+        Assert.Equal(0.75, play.PlayMedia.VolumeFraction!.Value, 3);
+        Assert.True(play.PlayMedia.Loop);
+        Assert.Equal("Doorbell", play.PlayMedia.Title);
+
+        using var stopDoc = JsonDocument.Parse("""
+        {
+          "message": "command_play_media",
+          "data": { "command": "stop" }
+        }
+        """);
+        var stop = NotificationPayloadParser.Parse(stopDoc.RootElement);
+        Assert.True(stop.IsRemoteCommand);
+        Assert.Equal("stop", stop.PlayMedia!.ControlAction);
+        Assert.Null(stop.PlayMedia.MediaUrl);
+
+        using var ttsDoc = JsonDocument.Parse("""
+        {
+          "message": "TTS",
+          "data": {
+            "tts_text": "Front door left open",
+            "volume": 0.6,
+            "voice": "en-US"
+          }
+        }
+        """);
+        var tts = NotificationPayloadParser.Parse(ttsDoc.RootElement);
+        Assert.True(tts.IsRemoteCommand);
+        Assert.Equal("Front door left open", tts.CommandArg);
+        Assert.NotNull(tts.Tts);
+        Assert.Equal("Front door left open", tts.Tts!.Text);
+        Assert.Equal(0.6, tts.Tts.VolumeFraction!.Value, 3);
+        Assert.Equal("en-US", tts.Tts.Voice);
+    }
+
+    [Fact]
+    public void RemoteCommandPolicy_MediaPlayback_RequiresOptInAndValidatesUrls()
+    {
+        var settings = new HAWindows.Models.AppSettings();
+        Assert.False(settings.MediaPlaybackRemoteCommandsEnabled);
+        Assert.Equal(RemoteCommandTier.MediaPlayback, RemoteCommandPolicy.Classify("command_play_media"));
+        Assert.Equal(RemoteCommandTier.MediaPlayback, RemoteCommandPolicy.Classify("TTS"));
+
+        // Blocked by default until opted in
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "https://example.com/chime.mp3", out var optInReason));
+        Assert.Contains("disabled", optInReason);
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "TTS", "Hello", out _));
+
+        // Opt in
+        settings.MediaPlaybackRemoteCommandsEnabled = true;
+
+        // Allowed URLs and control verbs
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "https://example.com/chime.mp3", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "http://192.168.1.10:8123/local/chime.mp3", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "/api/tts_proxy/abc.mp3", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "stop", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "pause", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "resume", out _));
+        Assert.True(RemoteCommandPolicy.IsAllowed(settings, "TTS", "Front door open", out _));
+
+        // Disallowed schemes, traversal, UNC paths, and empty arguments
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "file:///C:/Windows/Media/chimes.wav", out var fileReason));
+        Assert.Contains("disallowed", fileReason);
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "ms-appx:///Assets/sound.wav", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "/local/../../secret.txt", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "//evil.example/a.mp3", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", @"\\server\share\a.mp3", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", @"C:\Windows\Media\chimes.wav", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "TTS", "file:///C:/secret.wav", out _));
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "TTS", "   ", out _));
+
+        // Master RemoteCommandsEnabled=false still blocks even when opted in
+        settings.RemoteCommandsEnabled = false;
+        Assert.False(RemoteCommandPolicy.IsAllowed(settings, "command_play_media", "https://example.com/a.mp3", out _));
+
+        // Volume clamping
+        Assert.Equal(0.0, RemoteCommandPolicy.NormalizeVolumeFraction(-10));
+        Assert.Equal(0.5, RemoteCommandPolicy.NormalizeVolumeFraction(0.5));
+        Assert.Equal(0.8, RemoteCommandPolicy.NormalizeVolumeFraction(80));
+        Assert.Equal(1.0, RemoteCommandPolicy.NormalizeVolumeFraction(250));
+    }
+
+    [Fact]
+    public async Task MediaPlaybackService_PlaysPublicAuthenticatedAndTtsWithStateTransitionsAndCleanup()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"HAWindows.Playback.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var settings = new SettingsService(Path.Combine(dir, "settings.json"));
+            settings.Data.ServerUrl = "https://ha.local:8123";
+            settings.Data.RefreshToken = "test-refresh-token";
+            var tokenHandler = new StubHttpHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"access_token":"test-access-token","token_type":"Bearer","expires_in":1800}""")
+            });
+            using var tokenService = new TokenService(settings, tokenHandler);
+
+            var handler = new StubHttpHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent([0x49, 0x44, 0x33, 0x03]) // minimal MP3 header bytes
+                {
+                    Headers = { ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/mpeg") }
+                }
+            });
+            using var http = new HttpClient(handler);
+            var backend = new FakeMediaPlaybackBackend();
+            var states = new List<MediaPlaybackState>();
+
+            using var service = new MediaPlaybackService(settings, tokenService, backend, http, ownsHttpClient: false, AppLogger.Shared);
+            service.StateChanged += s => states.Add(s);
+
+            // Public HTTP(S) URL plays directly without downloading through HA auth
+            var pubResult = await service.PlayMediaAsync(new PlayMediaCommand("https://cdn.example.com/chime.mp3", null, 0.7, true, "Chime"));
+            Assert.True(pubResult.Succeeded);
+            Assert.Equal(MediaPlaybackState.Playing, service.State);
+            Assert.Equal("https://cdn.example.com/chime.mp3", backend.LastPlayedUri!.AbsoluteUri);
+            Assert.Equal(0.7, backend.LastVolume!.Value, 3);
+            Assert.True(backend.LastLoop);
+            Assert.Null(handler.LastRequest);
+
+            // Pause / Resume / Stop transitions
+            await service.PlayMediaAsync(new PlayMediaCommand(null, "pause", null, false, null));
+            Assert.Equal(MediaPlaybackState.Paused, service.State);
+            await service.PlayMediaAsync(new PlayMediaCommand(null, "resume", null, false, null));
+            Assert.Equal(MediaPlaybackState.Playing, service.State);
+            await service.PlayMediaAsync(new PlayMediaCommand(null, "stop", null, false, null));
+            Assert.Equal(MediaPlaybackState.Stopped, service.State);
+
+            // Authenticated HA-relative URL fetches with Bearer token and plays local cached temp file
+            var haResult = await service.PlayMediaAsync(new PlayMediaCommand("/api/tts_proxy/hello.mp3", null, 120, false, "Alert"));
+            Assert.True(haResult.Succeeded);
+            Assert.NotNull(handler.LastRequest);
+            Assert.Equal("https://ha.local:8123/api/tts_proxy/hello.mp3", handler.LastRequest!.RequestUri!.AbsoluteUri);
+            Assert.Equal("Bearer", handler.LastRequest.Headers.Authorization?.Scheme);
+            Assert.Equal("test-access-token", handler.LastRequest.Headers.Authorization?.Parameter);
+            Assert.True(backend.LastPlayedUri!.IsFile);
+            Assert.True(File.Exists(backend.LastPlayedUri.LocalPath));
+            Assert.Equal(1.0, backend.LastVolume!.Value, 3); // clamped
+
+            // Local TTS synthesis
+            var ttsResult = await service.SpeakTtsAsync(new TtsCommand("Garage door is open", null, 0.85, "en-US"));
+            Assert.True(ttsResult.Succeeded);
+            Assert.Equal("Garage door is open", backend.LastTtsText);
+            Assert.Equal("en-US", backend.LastVoice);
+
+            // Disallowed scheme rejected cleanly
+            var blocked = await service.PlayMediaAsync(new PlayMediaCommand("file:///C:/Windows/Media/chimes.wav", null, null, false, null));
+            Assert.False(blocked.Succeeded);
+
+            // Backend ended / failed callbacks update state
+            backend.RaiseEnded();
+            Assert.Equal(MediaPlaybackState.Idle, service.State);
+            backend.RaiseFailed("codec error");
+            Assert.Equal(MediaPlaybackState.Failed, service.State);
+
+            service.Dispose();
+            Assert.True(backend.IsDisposed);
+            Assert.NotEmpty(states);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+    }
 }
