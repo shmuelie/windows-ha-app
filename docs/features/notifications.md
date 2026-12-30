@@ -85,9 +85,32 @@ HA Windows supports silent remote commands sent via `message`:
 | `command_shutdown` / `command_restart` | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`; **opt-in**) |
 | `command_launch_app` | Launches an executable strictly matching the user's configured allowlist (`data.command`: alias or exact path; **opt-in**) |
 | `command_dynamic_lighting` | Controls Windows 11 Dynamic Lighting (HID LampArray) peripherals (`data.color`, `data.effect`: `solid`/`flash`/`off`/`restore`, `data.brightness`, `data.duration_ms`; **opt-in**) |
+| `command_media` | Controls Windows media sessions via GSMTC (`data.media_command` or `data.command`: `play_pause`/`toggle`, `play`, `pause`, `stop`, `next`, `previous`, `fast_forward`, `rewind`, `seek`/`position`, `shuffle`, `repeat`, `playback_rate`; optional `data.media_package_name` or `data.source_app_id` app targeting) |
 
 ```yaml
 action: notify.mobile_app_my_pc
 data:
   message: command_update_sensors
 ```
+
+### Controlling Specific Media Apps (`command_media`)
+
+Target a specific media app with `media_package_name` (or `source_app_id`, matching full AUMID, executable name, or app suffix) or omit it to control the active Windows media session:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_media
+  data:
+    media_command: seek
+    media_package_name: Spotify
+    position_seconds: 90
+```
+
+Supported extended fields in `data.*`:
+
+- `media_package_name` / `source_app_id`: Optional app selector (for example, `Spotify`, `Spotify.exe`, `MSEdge`, or a full AUMID from `sensor.<device>_media_session`'s `available_sessions` attribute).
+- `position` / `position_seconds` / `position_ms`: Target playback position for `seek` (seconds, or milliseconds with `position_ms`).
+- `shuffle`: `true`, `false`, or `toggle`.
+- `repeat` / `repeat_mode`: `none`, `track`, or `list`.
+- `playback_rate` / `rate`: Playback speed multiplier (for example, `1.5`).

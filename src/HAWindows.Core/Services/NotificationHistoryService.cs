@@ -37,7 +37,8 @@ public sealed record ParsedNotification(
     DynamicLightingCommand? DynamicLighting,
     bool IsClearCommand,
     bool IsRemoteCommand,
-    IReadOnlyList<ParsedNotificationAction> Actions);
+    IReadOnlyList<ParsedNotificationAction> Actions,
+    MediaCommandRequest? MediaCommandRequest = null);
 
 public sealed class NotificationHistoryEntry
 {
@@ -92,6 +93,7 @@ public static class NotificationPayloadParser
         int? volumeLevel = null;
         int? brightnessLevel = null;
         string? mediaCommand = null;
+        MediaCommandRequest? mediaCommandRequest = null;
         DynamicLightingCommand? dynamicLighting = null;
         var priority = NotificationPriority.Default;
         bool isSilent = false;
@@ -118,6 +120,11 @@ public static class NotificationPayloadParser
             }
 
             brightnessLevel = TryParseBrightnessLevel(data);
+            if (string.Equals(message, "command_media", StringComparison.OrdinalIgnoreCase))
+            {
+                mediaCommandRequest = TryParseMediaCommandRequest(data, mediaCommand);
+                mediaCommand ??= mediaCommandRequest?.Action;
+            }
             if (string.Equals(message, "command_dynamic_lighting", StringComparison.OrdinalIgnoreCase))
             {
                 dynamicLighting = DynamicLightingService.ParseCommand(data);
@@ -186,7 +193,103 @@ public static class NotificationPayloadParser
             dynamicLighting,
             isClear,
             isRemoteCommand,
-            actions);
+            actions,
+            mediaCommandRequest);
+    }
+
+    internal static MediaCommandRequest? TryParseMediaCommandRequest(JsonElement data, string? explicitAction)
+    {
+        var targetAppId = GetString(data, "media_package_name") ?? GetString(data, "source_app_id");
+
+        double? positionSeconds =
+            TryGetDouble(data, "position_seconds") ??
+            TryGetDouble(data, "position") ??
+            TryGetDouble(data, "seek");
+        if (positionSeconds == null && TryGetDouble(data, "position_ms") is double posMs)
+        {
+            positionSeconds = posMs / 1000.0;
+        }
+
+        var shuffleMode = GetScalarAsString(data, "shuffle");
+        var repeatMode = GetString(data, "repeat") ?? GetString(data, "repeat_mode");
+        var playbackRate = TryGetDouble(data, "playback_rate") ?? TryGetDouble(data, "rate");
+
+        var action = explicitAction?.Trim();
+        if (string.IsNullOrEmpty(action))
+        {
+            if (positionSeconds.HasValue)
+                action = "seek";
+            else if (shuffleMode != null)
+                action = "shuffle";
+            else if (repeatMode != null)
+                action = "repeat";
+            else if (playbackRate.HasValue)
+                action = "playback_rate";
+        }
+
+        if (string.IsNullOrEmpty(action))
+            return null;
+
+        var normalizedAction = action.ToLowerInvariant();
+        var commandArg = GetScalarAsString(data, "command");
+        var paramFromCommand = !string.Equals(commandArg?.Trim(), normalizedAction, StringComparison.OrdinalIgnoreCase)
+            ? commandArg
+            : null;
+
+        if (normalizedAction is "seek" or "position" && positionSeconds == null)
+        {
+            positionSeconds = TryGetDouble(data, "value") ??
+                (paramFromCommand != null && double.TryParse(paramFromCommand, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cmdPos)
+                    ? cmdPos
+                    : null);
+        }
+        else if (normalizedAction == "shuffle" && shuffleMode == null)
+        {
+            shuffleMode = GetScalarAsString(data, "value") ?? paramFromCommand;
+        }
+        else if (normalizedAction == "repeat" && repeatMode == null)
+        {
+            repeatMode = GetScalarAsString(data, "value") ?? paramFromCommand;
+        }
+        else if (normalizedAction is "playback_rate" or "rate" && playbackRate == null)
+        {
+            playbackRate = TryGetDouble(data, "value") ??
+                (paramFromCommand != null && double.TryParse(paramFromCommand, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var cmdRate)
+                    ? cmdRate
+                    : null);
+        }
+
+        return new MediaCommandRequest(
+            Action: normalizedAction,
+            TargetAppId: string.IsNullOrWhiteSpace(targetAppId) ? null : targetAppId.Trim(),
+            PositionSeconds: positionSeconds,
+            ShuffleMode: shuffleMode,
+            RepeatMode: repeatMode,
+            PlaybackRate: playbackRate);
+    }
+
+    private static double? TryGetDouble(JsonElement obj, string prop)
+    {
+        if (!obj.TryGetProperty(prop, out var val)) return null;
+        if (val.ValueKind == JsonValueKind.Number && val.TryGetDouble(out var d))
+            return d;
+        if (val.ValueKind == JsonValueKind.String &&
+            double.TryParse(val.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            return parsed;
+        return null;
+    }
+
+    private static string? GetScalarAsString(JsonElement obj, string prop)
+    {
+        if (!obj.TryGetProperty(prop, out var val)) return null;
+        return val.ValueKind switch
+        {
+            JsonValueKind.String => val.GetString(),
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            JsonValueKind.Number => val.GetRawText(),
+            _ => null,
+        };
     }
 
     internal static int? TryParseBrightnessLevel(JsonElement data)

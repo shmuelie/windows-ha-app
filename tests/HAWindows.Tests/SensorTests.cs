@@ -352,6 +352,40 @@ public class SensorTests
         Assert.Equal("idle", MediaSessionSensor.MapPlaybackStatus(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed));
         Assert.Equal("video", MediaSessionSensor.MapPlaybackType(Windows.Media.MediaPlaybackType.Video));
         Assert.Null(MediaSessionSensor.MapPlaybackType(Windows.Media.MediaPlaybackType.Unknown));
+        Assert.Equal("none", MediaSessionSensor.MapRepeatMode(Windows.Media.MediaPlaybackAutoRepeatMode.None));
+        Assert.Equal("track", MediaSessionSensor.MapRepeatMode(Windows.Media.MediaPlaybackAutoRepeatMode.Track));
+        Assert.Equal("list", MediaSessionSensor.MapRepeatMode(Windows.Media.MediaPlaybackAutoRepeatMode.List));
+        Assert.Null(MediaSessionSensor.MapRepeatMode(null));
+
+        var enriched = new MediaSessionSensor(() => Task.FromResult<MediaSessionSnapshot?>(new MediaSessionSnapshot(
+            PlaybackStatus: "playing",
+            Title: "Track 1",
+            SourceAppId: "Spotify.exe",
+            SessionsCount: 2,
+            IsShuffleActive: true,
+            RepeatMode: "list",
+            PlaybackRate: 1.25,
+            PositionSeconds: 42.34,
+            DurationSeconds: 210.89,
+            AvailableSessions: ["Spotify.exe", "MSEdge"],
+            SupportedControls: new Dictionary<string, bool> { ["play"] = true, ["seek"] = true })));
+        Assert.Equal("playing", await enriched.GetStateAsync());
+        var enrichedAttrs = await enriched.GetAttributesAsync();
+        Assert.NotNull(enrichedAttrs);
+        Assert.Equal(true, enrichedAttrs!["shuffle"]);
+        Assert.Equal("list", enrichedAttrs["repeat_mode"]);
+        Assert.Equal(1.25, enrichedAttrs["playback_rate"]);
+        Assert.Equal(42.3, enrichedAttrs["position_seconds"]);
+        Assert.Equal(210.9, enrichedAttrs["duration_seconds"]);
+        var sessions = Assert.IsType<List<string>>(enrichedAttrs["available_sessions"]);
+        Assert.Equal(["Spotify.exe", "MSEdge"], sessions);
+        var controls = Assert.IsType<Dictionary<string, bool>>(enrichedAttrs["supported_controls"]);
+        Assert.True(controls["seek"]);
+
+        // Ensure enriched attributes serialize under Native AOT AppJsonContext
+        var serialized = System.Text.Json.JsonSerializer.Serialize(enrichedAttrs, AppJsonContext.Default.DictionaryStringObject);
+        Assert.Contains("available_sessions", serialized);
+        Assert.Contains("supported_controls", serialized);
 
         var live = new MediaSessionSensor();
         var liveState = await live.GetStateAsync();
