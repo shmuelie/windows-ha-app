@@ -78,20 +78,54 @@ data:
 
 ## Device Commands
 
-HA Windows supports silent remote commands sent via `message`:
+HA Windows supports silent remote commands sent via `message`. All remote commands require **Enable Remote Commands** (`RemoteCommandsEnabled`, enabled by default) in **Settings → Notifications & Remote Commands**, and higher-risk commands are gated behind separate opt-in tiers enforced by `RemoteCommandPolicy`:
 
-| Command | Behavior |
-|---------|----------|
-| `command_screen_on` | Signals Windows to keep the display and system awake (`SetThreadExecutionState`) |
-| `command_audio_mute` | Mutes, unmutes, or toggles default audio output (`data.command`: `true`/`false`/`toggle`) |
-| `command_brightness` | Sets primary display brightness (`0`–`100%`) via `data.brightness` or `data.command` (alias: `command_screen_brightness_level`) |
-| `command_app_lock` | Locks the Windows workstation (`LockWorkStation`) |
-| `command_update_sensors` | Immediately refreshes and pushes all enabled sensor states |
-| `command_display_off` | Turns displays off (`SC_MONITORPOWER`; **opt-in** under *Power & Display Off Commands*) |
-| `command_sleep` / `command_hibernate` | Suspends or hibernates Windows (**opt-in** under *Power & Display Off Commands*) |
-| `command_shutdown` / `command_restart` | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`; **opt-in**) |
-| `command_launch_app` | Launches an executable strictly matching the user's configured allowlist (`data.command`: alias or exact path; **opt-in**) |
-| `command_dynamic_lighting` | Controls Windows 11 Dynamic Lighting (HID LampArray) peripherals (`data.color`, `data.effect`: `solid`/`flash`/`off`/`restore`, `data.brightness`, `data.duration_ms`; **opt-in**) |
+- **Standard** — Allowed when **Enable Remote Commands** is enabled.
+- **Power & Session (opt-in)** — Also requires **Power & Display Off Commands** (`PowerRemoteCommandsEnabled`, disabled by default).
+- **App Launch (opt-in)** — Also requires **Allowlisted App Launch Commands** (`AppLaunchRemoteCommandsEnabled`, disabled by default) and an exact alias or executable path match in the configured allowlist.
+- **Dynamic Lighting (opt-in)** — Also requires **Windows Dynamic Lighting** (`DynamicLightingEnabled`, disabled by default).
+
+| Command (`message`) | Policy Tier | Payload (`data.*`) & Behavior |
+|---------------------|-------------|-------------------------------|
+| `command_media` | Standard | Controls the active Windows media session (`data.media_command` or `data.command`: `play_pause`/`toggle`, `play`, `pause`, `stop`, `next`, `previous`) |
+| `command_volume_level` | Standard | Sets default audio output volume (`data.command` or `data.volume_level`: `0`–`100` percentage or `0.0`–`1.0` fraction) |
+| `command_audio_mute` | Standard | Mutes, unmutes, or toggles default audio output (`data.command`: `true`/`on`/`mute`/`1`, `false`/`off`/`unmute`/`0`, or `toggle`/omitted to toggle) |
+| `command_brightness` | Standard | Sets primary display brightness `0`–`100%` (`data.brightness`, `data.brightness_level`, or `data.command`; alias: `command_screen_brightness_level`) |
+| `command_webview` | Standard | Brings the window to the front and navigates to a relative HA dashboard path (`/...`) or launches an external `http(s)://` URL (`data.command`) |
+| `command_screen_on` | Standard | Signals Windows to wake and keep the display and system active (`SetThreadExecutionState`) |
+| `command_keep_screen_on` | Standard | Continuously keeps the display and system awake (`data.command`: `on`/`true` to enable, `off`/`false` to release) |
+| `request_location_update` | Standard | Triggers an immediate one-shot Windows Geolocation update (`update_location` webhook) |
+| `command_update_sensors` | Standard | Immediately refreshes and pushes all enabled sensor states |
+| `command_app_lock` | Standard | Locks the Windows workstation (`LockWorkStation`) |
+| `command_display_off` | Power & Session (opt-in) | Turns displays off (`SC_MONITORPOWER`) |
+| `command_sleep` / `command_hibernate` | Power & Session (opt-in) | Suspends or hibernates Windows |
+| `command_shutdown` / `command_restart` | Power & Session (opt-in) | Initiates shutdown or restart with optional `data.command` delay in seconds (`0`–`300`, default `10`) |
+| `command_launch_app` | App Launch (opt-in) | Launches an executable strictly matching the configured allowlist (`data.command`: alias or exact path) |
+| `command_dynamic_lighting` | Dynamic Lighting (opt-in) | Controls Windows 11 Dynamic Lighting (HID LampArray) peripherals (`data.color`, `data.effect`: `solid`/`flash`/`off`/`restore`, `data.brightness`, `data.duration_ms`) |
+
+### Remote Command Examples
+
+Control media playback (`play_pause`, `play`, `pause`, `stop`, `next`, `previous`):
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_media
+  data:
+    media_command: play_pause
+```
+
+Set the Windows system volume to 35%:
+
+```yaml
+action: notify.mobile_app_my_pc
+data:
+  message: command_volume_level
+  data:
+    command: 35
+```
+
+Trigger an immediate sensor refresh:
 
 ```yaml
 action: notify.mobile_app_my_pc
