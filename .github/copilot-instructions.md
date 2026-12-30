@@ -87,6 +87,7 @@ To add a new sensor: create a class implementing `ISensor` in `HAWindows.Core/Se
 - **Private fields**: `_camelCase`. Sensor properties are interface-driven (readonly getters).
 - **Windows APIs**: Sensors and services use a mix of WinRT APIs (`Battery`, `Radio`, `Geolocator`, `NetworkInformation`, `MediaDevice`), Win32 P/Invoke (`GlobalMemoryStatusEx`, `EnumDisplaySettingsW`, `EnumDisplayDevicesW`, `GetForegroundWindow`, `OpenInputDesktop`, DPAPI `CryptProtectData`), Windows Registry (CPU/BIOS info, privacy ConsentStore, Personalize theme), performance counters, and `[GeneratedComInterface]` COM interop (`IAudioEndpointVolume`). No `System.Management`/WMI is used (removed for Native AOT compatibility).
 - **XAML**: Card-style layouts with `CardBackgroundFillColorDefaultBrush`, `ToggleSwitch` for boolean settings, `ContentDialog` for confirmations (always set `XamlRoot = this.XamlRoot`).
+- **Changelog**: Update `CHANGELOG.md` under `## [Unreleased]` as part of every PR that introduces user-facing features, fixes, or notable internal changes, using Keep a Changelog subsections (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`) and referencing the PR/issue number. Append `<!-- internal -->` to internal-only entries (refactors, CI, ADRs) so `scripts/New-StoreReleaseNotes.ps1` excludes them from Microsoft Store release notes.
 
 ## Home Assistant API Reference
 

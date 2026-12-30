@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 10 new Windows sensors (40 total): Pending Reboot, Power Plan, Energy Saver, Now Playing / Media Session, Human Presence, Ambient Light, Display Brightness, Night Light, Display HDR, and Dynamic Lighting Devices (#116, #117, #118, #119, #121).
+- Risk-tiered remote commands for display brightness, audio mute, power and session actions, and allowlisted app launching with opt-in Settings controls (#119, #120).
+  Adds `command_brightness` / `command_screen_brightness_level`, `command_audio_mute`, `command_display_off`, `command_sleep`, `command_hibernate`, `command_shutdown`, `command_restart`, and `command_launch_app` under `RemoteCommandPolicy`.
+- Opt-in Windows Dynamic Lighting integration for solid, flash, off, and restore effects on connected peripherals (#121).
+  Supports `command_dynamic_lighting` via HID `LampArray` discovery.
+- Expanded Windows media playback controls with per-app targeting, extended transport actions, and richer Now Playing sensor details (#153).
+  Adds `command_media` targeting (`media_package_name` / `source_app_id`), fast-forward, rewind, seek, shuffle, repeat, and playback rate via GSMTC.
+- Opt-in remote media playback and Windows text-to-speech announcements that work even while minimized to the system tray (#155).
+  Adds `command_play_media` and `TTS` dispatch via `IMediaPlaybackService` using WinRT `MediaPlayer` and `SpeechSynthesizer`.
+- Windows taskbar badge for unread notifications and connection errors, with a toggle in Settings (#122).
+- Windows Restart Manager support so settings are saved on shutdown and the app restores its visible or tray state after Windows updates (#123).
+- Windows Kiosk Mode support for Assigned Access and Shell Launcher v2 (#124).
+  Adds `--kiosk`, persistent kiosk lockdown, WebView2 lockdown, DSC v3 kiosk settings, and a deployment guide.
+- Windows Share Target integration to open Home Assistant links, start Assist prompts, or send shared text and files to Home Assistant (#126).
+  Fires `hawindows_share` events via `windows.shareTarget` activation.
+- Windows App Actions and Command Palette extension for quick access to Dashboard, Assist, Settings, and pinned Quick Controls (#127).
+- Windows High Contrast theme support and expanded localization readiness across all windows (#128).
+
+### Changed
+- Documented all remote notification commands and policy tiers, and added theme-aware app screenshots to the documentation site (#151, #152). <!-- internal -->
+- Split shared and desktop libraries (`HAWindows.Dsc`, `HAWindows.Platform.Desktop`, `HAWindows.Sensors.Desktop`, `HAWindows.WebView`) with shared DI registration and `AppSessionCoordinator` (#135, #137, #138, #139, #140). <!-- internal -->
+- Added ADRs for Background Tasks / low-memory tray mode / WNS exploration and opt-in DLNA `media_player` support (#125, #155). <!-- internal -->
+- Reduced MSIX CI and release artifact retention and added automatic cleanup for closed PR Actions caches (#148). <!-- internal -->
+
+### Fixed
+- Hid stray keyboard accelerator tooltips on window content (#115).
+- Fixed Settings window pages shifting right and clipping inside scrollable views (#149).
+- Fixed Start Minimized on Windows startup and startup activation races that could unexpectedly show the main window (#150).
+
 ## [1.2.0] - 2026-12-26
 
 ### Added
