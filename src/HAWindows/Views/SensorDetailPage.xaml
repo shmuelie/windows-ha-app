@@ -9,8 +9,12 @@
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
-    <ScrollViewer Padding="24,16,24,36">
-        <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Stretch">
+    <ScrollViewer
+        HorizontalScrollMode="Disabled"
+        HorizontalScrollBarVisibility="Disabled"
+        Padding="24,16,24,36">
+        <Grid HorizontalAlignment="Stretch">
+            <StackPanel Spacing="16" MaxWidth="820" HorizontalAlignment="Stretch">
             <BreadcrumbBar
                 x:Name="DetailBreadcrumbBar"
                 AutomationProperties.Name="Navigation breadcrumb"
@@ -135,6 +139,7 @@
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
             </Border>
-        </StackPanel>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

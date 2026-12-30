@@ -46,7 +46,8 @@
         HorizontalScrollMode="Disabled"
         HorizontalScrollBarVisibility="Disabled"
         Padding="24,24,24,48">
-        <StackPanel Spacing="6" MaxWidth="820" HorizontalAlignment="Stretch">
+        <Grid HorizontalAlignment="Stretch">
+            <StackPanel Spacing="6" MaxWidth="820" HorizontalAlignment="Stretch">
 
             <TextBlock
                 x:Uid="Settings_Title"
@@ -786,7 +787,8 @@
                     </ctk:SettingsCard>
                 </ctk:SettingsExpander.Items>
             </ctk:SettingsExpander>
-        </StackPanel>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
     </Grid>
 </Page>

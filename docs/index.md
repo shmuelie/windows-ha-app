@@ -22,6 +22,16 @@ A native [Home Assistant](https://www.home-assistant.io/) companion application 
   </a>
 </div>
 
+<figure class="app-screenshot">
+  <a class="screenshot-dark" href="../store/screenshots/01-dashboard.png">
+    <img src="../store/screenshots/01-dashboard.png" alt="Embedded Home Assistant dashboard in a native Fluent dark-mode Windows 11 window." width="1920" height="1080">
+  </a>
+  <a class="screenshot-light" href="../store/screenshots/02-dashboard-light.png">
+    <img src="../store/screenshots/02-dashboard-light.png" alt="Embedded Home Assistant dashboard adapting cleanly to Windows 11 Fluent light mode." width="1920" height="1080">
+  </a>
+  <figcaption>Embedded Home Assistant dashboard adapting cleanly to Windows 11 Fluent dark and light themes.</figcaption>
+</figure>
+
 ## Highlights
 
 - **Embedded Dashboard**: Full-bleed Home Assistant frontend in Microsoft Edge WebView2 with native OAuth2 authentication, `externalAppV2` / `externalBus` integration, Home Assistant theme sync, and **Settings → Companion app** launching a dedicated native settings window.
@@ -30,6 +40,35 @@ A native [Home Assistant](https://www.home-assistant.io/) companion application 
 - **Optional Location Tracking**: Periodic GPS updates via the Windows Geolocation API for zone-based automations.
 - **System Tray & Deep Linking**: Runs quietly in the Windows notification area, supports single-instance activation, optional Windows startup, and `hawindows://` protocol links.
 - **Privacy & Security by Design**: Zero developer or third-party telemetry; OAuth2 tokens and webhook secrets are encrypted at rest with Windows DPAPI (`CurrentUser` scope).
+
+## Screenshots
+
+<div class="screenshot-grid">
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/03-sensors.png">
+      <img src="../store/screenshots/03-sensors.png" alt="Live readings and individual toggles for 24 Windows device, hardware, network, and audio sensors." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Live readings and individual toggles for Windows device, hardware, network, and audio sensors.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/05-notifications.png">
+      <img src="../store/screenshots/05-notifications.png" alt="Real-time actionable Windows toast notifications delivered directly over Home Assistant WebSocket." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Real-time actionable Windows toast notifications delivered directly over Home Assistant WebSocket.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/06-system-tray.png">
+      <img src="../store/screenshots/06-system-tray.png" alt="System tray background mode with quick actions to restore the dashboard, open settings, or exit." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>System tray background mode with quick actions to restore the dashboard, open settings, or exit.</figcaption>
+  </figure>
+  <figure class="app-screenshot">
+    <a href="../store/screenshots/07-settings-connection.png">
+      <img src="../store/screenshots/07-settings-connection.png" alt="Fluent Settings page showing server connection details, app theme, tray behavior, and Windows startup controls." width="1920" height="1080" loading="lazy">
+    </a>
+    <figcaption>Fluent Settings page showing server connection details, app theme, tray behavior, and Windows startup controls.</figcaption>
+  </figure>
+</div>
 
 ## Quick Links
 

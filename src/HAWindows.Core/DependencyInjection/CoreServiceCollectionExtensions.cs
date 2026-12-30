@@ -93,6 +93,10 @@ public static class CoreServiceCollectionExtensions
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<AppLogger>()));
 
+        services.TryAddSingleton<IMediaSessionController>(sp => new MediaSessionController(
+            sp.GetRequiredService<AppLogger>(),
+            () => sp.GetRequiredService<SensorManager>().NotifyExternalEvent("MediaCommand")));
+
         services.TryAddSingleton<IMediaPlaybackService>(sp => new MediaPlaybackService(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<TokenService>(),
