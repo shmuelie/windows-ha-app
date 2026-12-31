@@ -79,6 +79,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool NotificationsEnabled { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTestNotificationStatus))]
+    public partial string TestNotificationStatusMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool TestNotificationSucceeded { get; set; }
+
+    public bool HasTestNotificationStatus => !string.IsNullOrEmpty(TestNotificationStatusMessage);
+
+    [ObservableProperty]
     public partial bool TaskbarBadgeEnabled { get; set; } = true;
 
     [ObservableProperty]
@@ -704,35 +713,55 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SendTestNotification()
     {
-        _notifications.ShowSimpleNotification(
+        var result = _notifications.ShowSimpleNotification(
             "HA Windows",
             "Test notification from Home Assistant Windows companion app!");
+
+        TestNotificationSucceeded = result.Succeeded;
+        if (result.Succeeded)
+        {
+            TestNotificationStatusMessage = NotificationsEnabled
+                ? "Test notification sent to Windows."
+                : "Test notification sent to Windows. Note: Push notifications from Home Assistant are currently turned off above.";
+        }
+        else
+        {
+            var reason = string.IsNullOrWhiteSpace(result.ErrorMessage)
+                ? "Windows notifications are unavailable. Check hawindows.log for details."
+                : result.ErrorMessage;
+            TestNotificationStatusMessage = $"Could not send test notification: {reason}";
+        }
     }
 
     [RelayCommand]
     private async Task SendLocationNowAsync()
     {
+        string title;
+        string message;
         try
         {
             var sent = await _location.SendSingleLocationAsync();
             if (sent)
             {
-                _notifications.ShowSimpleNotification(
-                    "Location Sent",
-                    "Your current location has been sent to Home Assistant.");
+                title = "Location Sent";
+                message = "Your current location has been sent to Home Assistant.";
             }
             else
             {
-                _notifications.ShowSimpleNotification(
-                    "Location Unavailable",
-                    "Could not send location. Check Windows location permissions and server registration.");
+                title = "Location Unavailable";
+                message = "Could not send location. Check Windows location permissions and server registration.";
             }
         }
         catch (Exception ex)
         {
-            _notifications.ShowSimpleNotification(
-                "Location Error",
-                $"Failed to send location: {ex.Message}");
+            title = "Location Error";
+            message = $"Failed to send location: {ex.Message}";
+        }
+
+        var delivered = _notifications.ShowSimpleNotification(title, message);
+        if (!delivered.Succeeded)
+        {
+            await _dialogs.ShowMessageAsync(title, message);
         }
     }
 

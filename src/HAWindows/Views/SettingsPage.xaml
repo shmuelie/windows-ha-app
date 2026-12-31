@@ -582,6 +582,14 @@
                     Click="TestNotificationButton_Click" />
             </ctk:SettingsCard>
 
+            <InfoBar
+                x:Name="TestNotificationStatusBar"
+                AutomationProperties.AutomationId="TestNotificationStatusBar"
+                AutomationProperties.LiveSetting="Polite"
+                IsOpen="False"
+                IsClosable="True"
+                Margin="0,2,0,0" />
+
             <!-- Assist (#76) -->
             <TextBlock
                 Text="Home Assistant Assist"

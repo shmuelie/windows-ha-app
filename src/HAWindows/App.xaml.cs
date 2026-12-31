@@ -263,6 +263,14 @@ public partial class App : Application
             _ = MainWindow.HandleShareOperationAsync(pendingShareOp);
         }
 
+        if (activationArgs.Kind == ExtendedActivationKind.ToastNotification &&
+            activationArgs.Data is Windows.ApplicationModel.Activation.IToastNotificationActivatedEventArgs initialToastArgs)
+        {
+            Notifications.HandleToastActivatedArgs(
+                initialToastArgs.Argument,
+                NotificationService.ExtractUserInput(initialToastArgs.UserInput));
+        }
+
         Notifications.FlushPendingNavigation();
     }
 
@@ -401,6 +409,15 @@ public partial class App : Application
             args.Data is Microsoft.Windows.AppNotifications.AppNotificationActivatedEventArgs notifArgs)
         {
             Notifications?.HandleActivatedArgs(notifArgs);
+            return;
+        }
+
+        if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.ToastNotification &&
+            args.Data is Windows.ApplicationModel.Activation.IToastNotificationActivatedEventArgs toastArgs)
+        {
+            Notifications?.HandleToastActivatedArgs(
+                toastArgs.Argument,
+                NotificationService.ExtractUserInput(toastArgs.UserInput));
             return;
         }
 

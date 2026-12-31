@@ -49,9 +49,11 @@ public interface ITroubleshootingPlatformService
     Task<bool> ForceReRegisterAndSyncAsync();
 }
 
+public sealed record NotificationDeliveryResult(bool Succeeded, string? ErrorMessage = null);
+
 public interface IAppNotificationService
 {
-    void ShowSimpleNotification(string title, string message);
+    NotificationDeliveryResult ShowSimpleNotification(string title, string message);
 }
 
 public interface IThemeService

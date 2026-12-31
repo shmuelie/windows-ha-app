@@ -149,7 +149,7 @@ public class SecurityTests
         Assert.True(scope.Settings.Data.AppLockEnabled);
     }
 
-    private sealed class StubNotificationService : IAppNotificationService { public void ShowSimpleNotification(string title, string message) { } }
+    private sealed class StubNotificationService : IAppNotificationService { public NotificationDeliveryResult ShowSimpleNotification(string title, string message) => new(true); }
     private sealed class StubStartupTaskService : IStartupTaskService { public Task<AppStartupTaskState> GetStateAsync() => Task.FromResult(AppStartupTaskState.Disabled); public Task<AppStartupTaskState> SetEnabledAsync(bool enabled) => Task.FromResult(AppStartupTaskState.Disabled); }
     private sealed class StubDialogService : IDialogService { public Task ShowMessageAsync(string title, string content, string closeButtonText = "OK") => Task.CompletedTask; public Task<bool> ConfirmAsync(string title, string content, string primaryButtonText, string closeButtonText = "Cancel") => Task.FromResult(true); }
     private sealed class StubNavigationService : INavigationService { public void NavigateToDashboard() { } public void NavigateToSensors() { } public void NavigateToSettings() { } public void NavigateToTroubleshooting() { } public void NavigateToSetup() { } public void NavigateToAddServer() { } public Task SwitchServerAsync(string serverId) => Task.CompletedTask; public Task RemoveServerAsync(string serverId) => Task.CompletedTask; public Task DisconnectAsync() => Task.CompletedTask; }
