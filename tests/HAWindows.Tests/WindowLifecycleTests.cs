@@ -354,9 +354,28 @@ public class WindowLifecycleTests : IDisposable
         Assert.DoesNotContain(trayIcon.Elements(), e => e.Name.LocalName.EndsWith(".ContextFlyout", StringComparison.Ordinal));
         Assert.False(string.IsNullOrWhiteSpace(trayIcon.Attribute("RightClickCommand")?.Value));
 
-        var trayFlyout = doc.Descendants().Single(e =>
-            e.Name.LocalName == "MenuFlyout" &&
-            string.Equals(e.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value, "TrayMenuFlyout", StringComparison.Ordinal));
-        Assert.Equal("False", trayFlyout.Attribute("ShouldConstrainToRootBounds")?.Value);
+        // The tray MenuFlyout must NOT be declared in MainWindow.xaml (which associates it with
+        // MainWindow's XamlRoot and throws ArgumentException when shown by TrayContextMenuHost's Window).
+        Assert.DoesNotContain(doc.Descendants(), e => e.Name.LocalName == "MenuFlyout");
+
+        var reswPath = Path.Combine(dir.FullName, "src", "HAWindows", "Strings", "en-US", "Resources.resw");
+        var reswDoc = XDocument.Load(reswPath);
+        var resourceKeys = reswDoc.Descendants("data")
+            .Select(e => e.Attribute("name")?.Value)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var expectedKey in new[]
+        {
+            "Tray_Show.Text",
+            "Tray_Dashboard.Text",
+            "Tray_Assist.Text",
+            "Tray_Sensors.Text",
+            "Tray_Settings.Text",
+            "Tray_Exit.Text",
+        })
+        {
+            Assert.Contains(expectedKey, resourceKeys);
+        }
     }
 }

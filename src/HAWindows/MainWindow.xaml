@@ -15,41 +15,6 @@
         x:Name="RootGrid"
         ActualThemeChanged="RootGrid_ActualThemeChanged"
         KeyboardAcceleratorPlacementMode="Hidden">
-        <Grid.Resources>
-            <MenuFlyout x:Key="TrayMenuFlyoutResource" x:Name="TrayMenuFlyout" ShouldConstrainToRootBounds="False">
-                <MenuFlyoutItem x:Uid="Tray_Show" Text="Show" Command="{x:Bind ShowWindowCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE8A7;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem x:Uid="Tray_Dashboard" Text="Dashboard" Command="{x:Bind NavigateDashboardCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE80F;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem x:Uid="Tray_Assist" Text="Assist" Command="{x:Bind OpenAssistCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE720;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem x:Uid="Tray_Sensors" Text="Sensors" Command="{x:Bind NavigateSensorsCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE957;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem x:Uid="Tray_Settings" Text="Settings" Command="{x:Bind NavigateSettingsCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem x:Uid="Tray_Exit" Text="Exit" Command="{x:Bind ExitCommand}">
-                    <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE7E8;" />
-                    </MenuFlyoutItem.Icon>
-                </MenuFlyoutItem>
-            </MenuFlyout>
-        </Grid.Resources>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F5" Invoked="ReloadAccelerator_Invoked" />
             <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="ReloadAccelerator_Invoked" />
