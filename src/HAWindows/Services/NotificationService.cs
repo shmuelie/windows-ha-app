@@ -2,51 +2,238 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using HAWindows.Helpers;
 using HAWindows.Models;
 using HAWindows.Sensors;
 using HAWindows.ViewModels;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
+using Windows.Data.Xml.Dom;
+using Windows.Foundation.Collections;
+using Windows.UI.Notifications;
 
 namespace HAWindows.Services;
 
 /// <summary>
 /// Handles displaying Windows toast notifications from Home Assistant push messages.
+/// Uses the inbox WinRT ToastNotificationManager on packaged MSIX installs so self-contained
+/// deployments work on clean Windows 11 machines without the Windows App Runtime framework.
 /// </summary>
 public sealed partial class NotificationService : INotificationHandler, IAppNotificationService
 {
     private static readonly HttpClient ImageClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private const int MaxCachedImages = 20;
+    private const int MaxTrackedToasts = 50;
+
     private readonly SemaphoreSlim _deliveryLock = new(1, 1);
+    private readonly object _activeToastsLock = new();
+    private readonly LinkedList<ToastNotification> _activeToasts = new();
+    private readonly ToastNotifier? _winRtNotifier;
+    private readonly bool _useAppNotificationFallback;
     private readonly bool _isSupported;
+    private readonly string? _initFailureReason;
     private string? _pendingUrl;
 
     public NotificationService()
     {
         try
         {
-            _isSupported = AppNotificationManager.IsSupported();
-            if (_isSupported)
+            _winRtNotifier = ToastNotificationManager.CreateToastNotifier();
+            _isSupported = true;
+            var setting = _winRtNotifier.Setting;
+            AppLogger.Shared.Info("Notifications", $"Initialized WinRT ToastNotificationManager (setting={setting}).");
+            if (setting != NotificationSetting.Enabled)
+            {
+                AppLogger.Shared.Warning("Notifications", DescribeNotificationSetting(setting));
+            }
+            return;
+        }
+        catch (Exception winRtEx)
+        {
+            AppLogger.Shared.Warning(
+                "Notifications",
+                $"WinRT ToastNotificationManager unavailable ({winRtEx.Message}); attempting AppNotificationManager fallback.");
+        }
+
+        try
+        {
+            if (AppNotificationManager.IsSupported())
             {
                 // Register for notification activation (must happen before GetActivatedEventArgs)
                 AppNotificationManager.Default.NotificationInvoked += OnNotificationInvoked;
                 AppNotificationManager.Default.Register();
+                _useAppNotificationFallback = true;
+                _isSupported = true;
+                AppLogger.Shared.Info("Notifications", "Initialized AppNotificationManager fallback backend.");
+            }
+            else
+            {
+                _initFailureReason = "Windows notifications are unsupported on this system (both WinRT ToastNotificationManager and AppNotificationManager are unavailable).";
+                AppLogger.Shared.Warning("Notifications", _initFailureReason);
             }
         }
         catch (Exception ex)
         {
             _isSupported = false;
-            System.Diagnostics.Debug.WriteLine($"AppNotificationManager unavailable: {ex.Message}");
+            _initFailureReason = $"Failed to initialize Windows notifications: {ex.Message}";
+            AppLogger.Shared.Error("Notifications", "AppNotificationManager fallback unavailable", ex);
         }
+    }
+
+    private static string DescribeNotificationSetting(NotificationSetting setting) => setting switch
+    {
+        NotificationSetting.DisabledForApplication =>
+            "Notifications are disabled for HA Windows in Windows Settings (System → Notifications).",
+        NotificationSetting.DisabledForUser =>
+            "Notifications are disabled for your Windows account in Windows Settings (System → Notifications).",
+        NotificationSetting.DisabledByGroupPolicy =>
+            "Windows notifications are disabled by your organization's group policy.",
+        NotificationSetting.DisabledByManifest =>
+            "Windows notifications are disabled by the app package manifest.",
+        _ => "Windows notifications are currently unavailable.",
+    };
+
+    private static Uri? ResolveAppLogoUri()
+    {
+        var logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppLogo.png");
+        return File.Exists(logoPath) ? new Uri(logoPath) : null;
     }
 
     private static void TryApplyAppLogo(AppNotificationBuilder builder)
     {
-        var logoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "AppLogo.png");
-        if (File.Exists(logoPath))
+        var logoUri = ResolveAppLogoUri();
+        if (logoUri != null)
         {
-            try { builder.SetAppLogoOverride(new Uri(logoPath), AppNotificationImageCrop.Default); }
+            try { builder.SetAppLogoOverride(logoUri, AppNotificationImageCrop.Default); }
             catch { }
+        }
+    }
+
+    private void TrackToast(ToastNotification toast)
+    {
+        toast.Activated += OnWinRtToastActivated;
+        toast.Dismissed += OnWinRtToastDismissed;
+        toast.Failed += OnWinRtToastFailed;
+
+        lock (_activeToastsLock)
+        {
+            _activeToasts.AddLast(toast);
+            while (_activeToasts.Count > MaxTrackedToasts && _activeToasts.First is { } oldest)
+            {
+                DetachToastHandlers(oldest.Value);
+                _activeToasts.RemoveFirst();
+            }
+        }
+    }
+
+    private void UntrackToast(ToastNotification toast)
+    {
+        DetachToastHandlers(toast);
+        lock (_activeToastsLock)
+        {
+            _activeToasts.Remove(toast);
+        }
+    }
+
+    private void DetachToastHandlers(ToastNotification toast)
+    {
+        toast.Activated -= OnWinRtToastActivated;
+        toast.Dismissed -= OnWinRtToastDismissed;
+        toast.Failed -= OnWinRtToastFailed;
+    }
+
+    private void OnWinRtToastActivated(ToastNotification sender, object args)
+    {
+        UntrackToast(sender);
+        try
+        {
+            if (args is ToastActivatedEventArgs toastArgs)
+            {
+                HandleToastActivatedArgs(toastArgs.Arguments, ExtractUserInput(toastArgs.UserInput));
+            }
+            else
+            {
+                HandleActivatedPayload(ParsedToastActivation.Empty);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Error("Notifications", "Failed to handle Windows toast activation", ex);
+        }
+    }
+
+    private void OnWinRtToastDismissed(ToastNotification sender, ToastDismissedEventArgs args)
+    {
+        UntrackToast(sender);
+    }
+
+    private void OnWinRtToastFailed(ToastNotification sender, ToastFailedEventArgs args)
+    {
+        UntrackToast(sender);
+        AppLogger.Shared.Error(
+            "Notifications",
+            $"Windows toast notification failed to display (0x{args.ErrorCode.HResult:X8}).",
+            args.ErrorCode);
+    }
+
+    public static IReadOnlyDictionary<string, string>? ExtractUserInput(ValueSet? inputSet)
+    {
+        if (inputSet == null || inputSet.Count == 0)
+            return null;
+
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kvp in inputSet)
+        {
+            if (kvp.Value != null)
+            {
+                result[kvp.Key] = kvp.Value.ToString() ?? string.Empty;
+            }
+        }
+        return result.Count > 0 ? result : null;
+    }
+
+    private NotificationDeliveryResult TryShowWinRtToast(string xmlPayload, string? tag = null, string? group = null)
+    {
+        if (_winRtNotifier == null)
+        {
+            var reason = _initFailureReason ?? "WinRT ToastNotificationManager is not initialized.";
+            return new NotificationDeliveryResult(false, reason);
+        }
+
+        var setting = _winRtNotifier.Setting;
+        if (setting != NotificationSetting.Enabled)
+        {
+            var reason = DescribeNotificationSetting(setting);
+            AppLogger.Shared.Warning("Notifications", reason);
+            return new NotificationDeliveryResult(false, reason);
+        }
+
+        ToastNotification? toast = null;
+        try
+        {
+            var doc = new XmlDocument();
+            doc.LoadXml(xmlPayload);
+
+            toast = new ToastNotification(doc);
+            var normalizedTag = ToastNotificationXmlBuilder.NormalizeTagOrGroup(tag);
+            if (normalizedTag != null)
+                toast.Tag = normalizedTag;
+
+            var normalizedGroup = ToastNotificationXmlBuilder.NormalizeTagOrGroup(group);
+            if (normalizedGroup != null)
+                toast.Group = normalizedGroup;
+
+            TrackToast(toast);
+            _winRtNotifier.Show(toast);
+            return new NotificationDeliveryResult(true);
+        }
+        catch (Exception ex)
+        {
+            if (toast != null)
+                UntrackToast(toast);
+
+            AppLogger.Shared.Error("Notifications", "Failed to show WinRT toast notification", ex);
+            return new NotificationDeliveryResult(false, ex.Message);
         }
     }
 
@@ -127,8 +314,11 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                 return;
             }
 
-            if (!_isSupported || !App.Current.Settings.Data.NotificationsEnabled)
+            if (!App.Current.Settings.Data.NotificationsEnabled)
+            {
+                AppLogger.Shared.Debug("Notifications", "Suppressed incoming push notification because push notifications are disabled in settings.");
                 return;
+            }
 
             await App.Current.NotificationHistory.RecordAsync(new NotificationHistoryEntry
             {
@@ -141,6 +331,56 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
                 Priority = parsed.Priority.ToString().ToLowerInvariant(),
             });
 
+            Uri? resolvedImageUri = null;
+            if (!string.IsNullOrEmpty(parsed.ImageUrl))
+            {
+                resolvedImageUri = await ResolveNotificationImageUriAsync(parsed.ImageUrl);
+            }
+
+            NotificationDeliveryResult delivery;
+            if (_winRtNotifier != null)
+            {
+                var xml = ToastNotificationXmlBuilder.Build(parsed, ResolveAppLogoUri(), resolvedImageUri);
+                delivery = TryShowWinRtToast(xml, parsed.Tag, parsed.Group);
+            }
+            else if (_useAppNotificationFallback)
+            {
+                delivery = TryShowAppNotificationFallback(parsed, resolvedImageUri);
+            }
+            else
+            {
+                delivery = new NotificationDeliveryResult(false, _initFailureReason ?? "Windows notifications are unavailable.");
+            }
+
+            if (delivery.Succeeded)
+            {
+                if (!parsed.IsSilent)
+                {
+                    App.Current.NotificationHistory.IncrementUnread();
+                }
+
+                if (!string.IsNullOrEmpty(parsed.ConfirmId))
+                {
+                    _ = ConfirmNotificationAsync(parsed.ConfirmId);
+                }
+            }
+            else
+            {
+                AppLogger.Shared.Warning(
+                    "Notifications",
+                    $"Push notification '{parsed.Title}' was recorded in history but could not be displayed by Windows: {delivery.ErrorMessage}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Error("Notifications", "Failed to show notification", ex);
+        }
+    }
+
+    private static NotificationDeliveryResult TryShowAppNotificationFallback(ParsedNotification parsed, Uri? resolvedImageUri)
+    {
+        try
+        {
             var builder = new AppNotificationBuilder()
                 .AddText(parsed.Title);
 
@@ -150,7 +390,6 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             builder.AddText(parsed.Message);
             TryApplyAppLogo(builder);
 
-            // Priority / Scenario
             switch (parsed.Priority)
             {
                 case NotificationPriority.Alarm:
@@ -170,72 +409,60 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             if (parsed.IsSticky)
                 builder.SetDuration(AppNotificationDuration.Long);
 
-            // Actions (including inline REPLY text box and URI buttons)
             bool addedReplyBox = false;
-            foreach (var action in parsed.Actions)
+            foreach (var action in parsed.Actions.Take(ToastNotificationXmlBuilder.MaxToastActions))
             {
                 if (action.IsReply)
                 {
                     if (!addedReplyBox)
                     {
-                        builder.AddTextBox("reply_text", action.ReplyPlaceholder ?? "Type a reply...", action.Title);
+                        builder.AddTextBox(ToastActivationArguments.ReplyTextInputId, action.ReplyPlaceholder ?? "Type a reply...", action.Title);
                         addedReplyBox = true;
                     }
                     builder.AddButton(new AppNotificationButton(action.Title)
-                        .SetInputId("reply_text")
-                        .AddArgument("action", action.Action));
+                        .SetInputId(ToastActivationArguments.ReplyTextInputId)
+                        .AddArgument(ToastActivationArguments.ActionKey, action.Action));
                 }
                 else if (string.Equals(action.Action, "URI", StringComparison.OrdinalIgnoreCase) &&
                          !string.IsNullOrWhiteSpace(action.Uri))
                 {
                     builder.AddButton(new AppNotificationButton(action.Title)
-                        .AddArgument("url", action.Uri));
+                        .AddArgument(ToastActivationArguments.UrlKey, action.Uri));
                 }
                 else
                 {
                     builder.AddButton(new AppNotificationButton(action.Title)
-                        .AddArgument("action", action.Action));
+                        .AddArgument(ToastActivationArguments.ActionKey, action.Action));
                 }
             }
 
-            // Image
-            if (!string.IsNullOrEmpty(parsed.ImageUrl))
+            if (resolvedImageUri != null)
             {
-                var resolvedImageUri = await ResolveNotificationImageUriAsync(parsed.ImageUrl);
-                if (resolvedImageUri != null)
-                {
-                    try { builder.SetInlineImage(resolvedImageUri); }
-                    catch { }
-                }
+                try { builder.SetInlineImage(resolvedImageUri); }
+                catch { }
             }
 
-            if (!string.IsNullOrEmpty(parsed.Group))
-                builder.SetGroup(parsed.Group);
+            var normalizedGroup = ToastNotificationXmlBuilder.NormalizeTagOrGroup(parsed.Group);
+            if (normalizedGroup != null)
+                builder.SetGroup(normalizedGroup);
 
-            if (!string.IsNullOrEmpty(parsed.Tag))
-                builder.SetTag(parsed.Tag);
+            var normalizedTag = ToastNotificationXmlBuilder.NormalizeTagOrGroup(parsed.Tag);
+            if (normalizedTag != null)
+                builder.SetTag(normalizedTag);
 
             if (!string.IsNullOrEmpty(parsed.ClickUrl))
-                builder.AddArgument("url", parsed.ClickUrl);
+                builder.AddArgument(ToastActivationArguments.UrlKey, parsed.ClickUrl);
 
             if (!string.IsNullOrEmpty(parsed.ConfirmId))
-                builder.AddArgument("confirm_id", parsed.ConfirmId);
+                builder.AddArgument(ToastActivationArguments.ConfirmIdKey, parsed.ConfirmId);
 
-            var notification = builder.BuildNotification();
-            AppNotificationManager.Default.Show(notification);
-            if (!parsed.IsSilent)
-            {
-                App.Current.NotificationHistory.IncrementUnread();
-            }
-
-            if (!string.IsNullOrEmpty(parsed.ConfirmId))
-            {
-                _ = ConfirmNotificationAsync(parsed.ConfirmId);
-            }
+            AppNotificationManager.Default.Show(builder.BuildNotification());
+            return new NotificationDeliveryResult(true);
         }
         catch (Exception ex)
         {
-            App.Current.Logger.Error("Notifications", "Failed to show notification", ex);
+            AppLogger.Shared.Error("Notifications", "Failed to show fallback AppNotification", ex);
+            return new NotificationDeliveryResult(false, ex.Message);
         }
     }
 
@@ -329,22 +556,41 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
         catch { }
     }
 
-    public void ShowSimpleNotification(string title, string message)
+    public NotificationDeliveryResult ShowSimpleNotification(string title, string message)
     {
-        if (!_isSupported) return;
-        try
+        if (!_isSupported)
         {
-            var builder = new AppNotificationBuilder()
-                .AddText(title)
-                .AddText(message);
-            TryApplyAppLogo(builder);
+            var reason = _initFailureReason ?? "Windows notifications are unavailable.";
+            AppLogger.Shared.Warning("Notifications", $"Cannot show simple notification '{title}': {reason}");
+            return new NotificationDeliveryResult(false, reason);
+        }
 
-            AppNotificationManager.Default.Show(builder.BuildNotification());
-        }
-        catch (Exception ex)
+        if (_winRtNotifier != null)
         {
-            System.Diagnostics.Debug.WriteLine($"Failed to show simple notification: {ex.Message}");
+            var xml = ToastNotificationXmlBuilder.BuildSimple(title, message, ResolveAppLogoUri());
+            return TryShowWinRtToast(xml);
         }
+
+        if (_useAppNotificationFallback)
+        {
+            try
+            {
+                var builder = new AppNotificationBuilder()
+                    .AddText(title)
+                    .AddText(message);
+                TryApplyAppLogo(builder);
+
+                AppNotificationManager.Default.Show(builder.BuildNotification());
+                return new NotificationDeliveryResult(true);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Shared.Error("Notifications", $"Failed to show simple notification '{title}'", ex);
+                return new NotificationDeliveryResult(false, ex.Message);
+            }
+        }
+
+        return new NotificationDeliveryResult(false, _initFailureReason ?? "Windows notifications are unavailable.");
     }
 
     public void ClearNotification(string tag, string? group = null)
@@ -355,24 +601,58 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
     public async Task ClearNotificationAsync(string tag, string? group = null)
     {
         if (!_isSupported) return;
+        var normalizedTag = ToastNotificationXmlBuilder.NormalizeTagOrGroup(tag);
+        if (normalizedTag == null) return;
+        var normalizedGroup = ToastNotificationXmlBuilder.NormalizeTagOrGroup(group);
+
         try
         {
-            if (!string.IsNullOrEmpty(group))
-                await AppNotificationManager.Default.RemoveByTagAndGroupAsync(tag, group);
-            else
-                await AppNotificationManager.Default.RemoveByTagAsync(tag);
+            if (_winRtNotifier != null)
+            {
+                if (normalizedGroup != null)
+                    ToastNotificationManager.History.Remove(normalizedTag, normalizedGroup);
+                else
+                    ToastNotificationManager.History.Remove(normalizedTag);
+                return;
+            }
+
+            if (_useAppNotificationFallback)
+            {
+                if (normalizedGroup != null)
+                    await AppNotificationManager.Default.RemoveByTagAndGroupAsync(normalizedTag, normalizedGroup);
+                else
+                    await AppNotificationManager.Default.RemoveByTagAsync(normalizedTag);
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Warning("Notifications", $"Failed to clear notification tag '{normalizedTag}': {ex.Message}");
+        }
     }
 
     public async Task ClearNotificationGroupAsync(string group)
     {
         if (!_isSupported) return;
+        var normalizedGroup = ToastNotificationXmlBuilder.NormalizeTagOrGroup(group);
+        if (normalizedGroup == null) return;
+
         try
         {
-            await AppNotificationManager.Default.RemoveByGroupAsync(group);
+            if (_winRtNotifier != null)
+            {
+                ToastNotificationManager.History.RemoveGroup(normalizedGroup);
+                return;
+            }
+
+            if (_useAppNotificationFallback)
+            {
+                await AppNotificationManager.Default.RemoveByGroupAsync(normalizedGroup);
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Warning("Notifications", $"Failed to clear notification group '{normalizedGroup}': {ex.Message}");
+        }
     }
 
     public void ClearAllNotifications()
@@ -385,9 +665,21 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
         if (!_isSupported) return;
         try
         {
-            await AppNotificationManager.Default.RemoveAllAsync();
+            if (_winRtNotifier != null)
+            {
+                ToastNotificationManager.History.Clear();
+                return;
+            }
+
+            if (_useAppNotificationFallback)
+            {
+                await AppNotificationManager.Default.RemoveAllAsync();
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Warning("Notifications", $"Failed to clear all notifications: {ex.Message}");
+        }
     }
 
     private async Task ConfirmNotificationAsync(string confirmId)
@@ -397,7 +689,10 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
             var webSocket = App.Current.WebSocket;
             await webSocket.ConfirmNotificationAsync(confirmId);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            AppLogger.Shared.Warning("Notifications", $"Failed to confirm push notification '{confirmId}': {ex.Message}");
+        }
     }
 
     private void OnNotificationInvoked(AppNotificationManager sender, AppNotificationActivatedEventArgs args)
@@ -407,26 +702,34 @@ public sealed partial class NotificationService : INotificationHandler, IAppNoti
 
     public void HandleActivatedArgs(AppNotificationActivatedEventArgs args)
     {
+        var parsed = ToastActivationArguments.FromDictionary(args.Arguments, args.UserInput);
+        HandleActivatedPayload(parsed);
+    }
+
+    public void HandleToastActivatedArgs(string? rawArguments, IReadOnlyDictionary<string, string>? userInput = null)
+    {
+        var parsed = ToastActivationArguments.Parse(rawArguments, userInput);
+        HandleActivatedPayload(parsed);
+    }
+
+    private void HandleActivatedPayload(ParsedToastActivation parsed)
+    {
         App.Current.NotificationHistory.MarkAllRead();
 
         // Handle click-to-navigate URL
-        if (args.Arguments.TryGetValue("url", out var url) && !string.IsNullOrEmpty(url))
+        if (!string.IsNullOrEmpty(parsed.Url))
         {
-            NavigateNotificationUrl(url);
+            NavigateNotificationUrl(parsed.Url);
         }
 
         // Handle action buttons (including inline REPLY text)
-        if (args.Arguments.TryGetValue("action", out var action) && !string.IsNullOrEmpty(action))
+        if (!string.IsNullOrEmpty(parsed.Action))
         {
-            string? replyText = null;
-            if (args.UserInput != null && args.UserInput.TryGetValue("reply_text", out var input))
-                replyText = input;
-
-            _ = HandleNotificationActionAsync(action, replyText);
+            _ = HandleNotificationActionAsync(parsed.Action, parsed.ReplyText);
         }
 
         // If no action or URL, just bring window to front
-        if (!args.Arguments.ContainsKey("action") && !args.Arguments.ContainsKey("url"))
+        if (!parsed.HasActionOrUrl)
         {
             App.Current.MainWindow?.DispatcherQueue.TryEnqueue(() =>
             {

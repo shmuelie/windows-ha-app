@@ -66,7 +66,13 @@ public class ViewModelTests
     private sealed class FakeNotificationService : IAppNotificationService
     {
         public List<(string Title, string Message)> Sent { get; } = new();
-        public void ShowSimpleNotification(string title, string message) => Sent.Add((title, message));
+        public NotificationDeliveryResult NextResult { get; set; } = new(true);
+
+        public NotificationDeliveryResult ShowSimpleNotification(string title, string message)
+        {
+            Sent.Add((title, message));
+            return NextResult;
+        }
     }
 
     private sealed class FakeThemeService : IThemeService
@@ -187,6 +193,14 @@ public class ViewModelTests
 
         vm.SendTestNotificationCommand.Execute(null);
         Assert.Single(notifications.Sent);
+        Assert.True(vm.TestNotificationSucceeded);
+        Assert.True(vm.HasTestNotificationStatus);
+        Assert.Contains("Test notification sent", vm.TestNotificationStatusMessage);
+
+        notifications.NextResult = new NotificationDeliveryResult(false, "Notifications are disabled for HA Windows in Windows Settings.");
+        vm.SendTestNotificationCommand.Execute(null);
+        Assert.False(vm.TestNotificationSucceeded);
+        Assert.Contains("Windows Settings", vm.TestNotificationStatusMessage);
 
         await vm.DisconnectCommand.ExecuteAsync(null);
         Assert.Contains("disconnect", nav.Events);

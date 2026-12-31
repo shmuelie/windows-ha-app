@@ -67,7 +67,7 @@ public class AppSessionCoordinatorTests : IDisposable
 
     private sealed class StubAppNotificationService : IAppNotificationService
     {
-        public void ShowSimpleNotification(string title, string message) { }
+        public NotificationDeliveryResult ShowSimpleNotification(string title, string message) => new(true);
     }
 
     private sealed class StubTroubleshootingPlatformService : ITroubleshootingPlatformService

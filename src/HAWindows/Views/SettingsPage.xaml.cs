@@ -382,6 +382,14 @@ public sealed partial class SettingsPage : Page
     private void TestNotificationButton_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.SendTestNotificationCommand.Execute(null);
+        TestNotificationStatusBar.Title = ViewModel.TestNotificationSucceeded
+            ? "Test Notification Sent"
+            : "Test Notification Failed";
+        TestNotificationStatusBar.Message = ViewModel.TestNotificationStatusMessage;
+        TestNotificationStatusBar.Severity = ViewModel.TestNotificationSucceeded
+            ? InfoBarSeverity.Success
+            : InfoBarSeverity.Warning;
+        TestNotificationStatusBar.IsOpen = ViewModel.HasTestNotificationStatus;
     }
 
     private async void SendLocationButton_Click(object sender, RoutedEventArgs e)

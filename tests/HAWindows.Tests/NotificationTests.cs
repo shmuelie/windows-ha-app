@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Xml.Linq;
+using HAWindows.Helpers;
 using HAWindows.Services;
 using HAWindows.ViewModels;
 using Xunit;
@@ -735,5 +737,111 @@ public class NotificationTests
         Assert.Contains("COM disconnected", failed.Reason);
 
         Assert.Equal(0, notifyCount);
+    }
+
+    [Fact]
+    public void ToastNotificationXmlBuilder_BuildsRichToastWithActionsReplyPriorityAndEscaping()
+    {
+        var json = """
+        {
+          "title": "Front Door & Porch <Cam>",
+          "message": "Visitor detected & bell pressed",
+          "hass_confirm_id": "conf-42",
+          "data": {
+            "subtitle": "Driveway",
+            "tag": "door-tag",
+            "group": "security",
+            "priority": "urgent",
+            "silent": true,
+            "persistent": true,
+            "url": "/lovelace/cameras?cam=front&live=1",
+            "actions": [
+              { "action": "UNLOCK", "title": "Unlock" },
+              { "action": "REPLY", "title": "Reply", "reply_placeholder": "Say hi..." },
+              { "action": "URI", "title": "Open View", "uri": "/lovelace/security" }
+            ]
+          }
+        }
+        """;
+
+        using var doc = JsonDocument.Parse(json);
+        var parsed = NotificationPayloadParser.Parse(doc.RootElement);
+        var xmlText = ToastNotificationXmlBuilder.Build(
+            parsed,
+            new Uri("file:///C:/app/Assets/AppLogo.png"),
+            new Uri("file:///C:/temp/snapshot.jpg"));
+
+        var xdoc = XDocument.Parse(xmlText);
+        var toast = xdoc.Root!;
+        Assert.Equal("toast", toast.Name.LocalName);
+        Assert.Equal("urgent", toast.Attribute("scenario")?.Value);
+        Assert.Equal("long", toast.Attribute("duration")?.Value);
+
+        var launchParsed = ToastActivationArguments.Parse(toast.Attribute("launch")?.Value);
+        Assert.Equal("/lovelace/cameras?cam=front&live=1", launchParsed.Url);
+        Assert.Equal("conf-42", launchParsed.ConfirmId);
+
+        var binding = toast.Element("visual")!.Element("binding")!;
+        Assert.Equal("ToastGeneric", binding.Attribute("template")?.Value);
+        var texts = binding.Elements("text").Select(e => e.Value).ToList();
+        Assert.Equal(["Front Door & Porch <Cam>", "Driveway", "Visitor detected & bell pressed"], texts);
+
+        var images = binding.Elements("image").ToList();
+        Assert.Equal(2, images.Count);
+        Assert.Equal("appLogoOverride", images[0].Attribute("placement")?.Value);
+        Assert.Equal("file:///C:/app/Assets/AppLogo.png", images[0].Attribute("src")?.Value);
+        Assert.Null(images[1].Attribute("placement"));
+        Assert.Equal("file:///C:/temp/snapshot.jpg", images[1].Attribute("src")?.Value);
+
+        // Windows Toast XML requires <input> before <action> elements
+        var actionsElem = toast.Element("actions")!;
+        var actionChildren = actionsElem.Elements().ToList();
+        Assert.Equal("input", actionChildren[0].Name.LocalName);
+        Assert.Equal(ToastActivationArguments.ReplyTextInputId, actionChildren[0].Attribute("id")?.Value);
+        Assert.Equal("Say hi...", actionChildren[0].Attribute("placeHolderContent")?.Value);
+
+        var buttons = actionsElem.Elements("action").ToList();
+        Assert.Equal(3, buttons.Count);
+        Assert.Equal("UNLOCK", ToastActivationArguments.Parse(buttons[0].Attribute("arguments")?.Value).Action);
+        Assert.Equal(ToastActivationArguments.ReplyTextInputId, buttons[1].Attribute("hint-inputId")?.Value);
+        Assert.Equal("REPLY", ToastActivationArguments.Parse(buttons[1].Attribute("arguments")?.Value).Action);
+        Assert.Equal("/lovelace/security", ToastActivationArguments.Parse(buttons[2].Attribute("arguments")?.Value).Url);
+
+        var audio = toast.Element("audio")!;
+        Assert.Equal("true", audio.Attribute("silent")?.Value);
+    }
+
+    [Fact]
+    public void ToastNotificationXmlBuilder_SimpleAndTagNormalization()
+    {
+        var xml = ToastNotificationXmlBuilder.BuildSimple("HA Windows", "Test <toast> & check");
+        var xdoc = XDocument.Parse(xml);
+        var texts = xdoc.Root!.Element("visual")!.Element("binding")!.Elements("text").Select(e => e.Value).ToList();
+        Assert.Equal(["HA Windows", "Test <toast> & check"], texts);
+        Assert.Null(xdoc.Root.Attribute("launch"));
+        Assert.Null(xdoc.Root.Element("actions"));
+
+        Assert.Null(ToastNotificationXmlBuilder.NormalizeTagOrGroup("   "));
+        var longTag = new string('a', 100);
+        Assert.Equal(ToastNotificationXmlBuilder.MaxTagOrGroupLength, ToastNotificationXmlBuilder.NormalizeTagOrGroup(longTag)!.Length);
+    }
+
+    [Fact]
+    public void ToastActivationArguments_RoundTripsAndReadsUserInput()
+    {
+        var encoded = ToastActivationArguments.Encode(
+            action: "REPLY",
+            url: "/lovelace/default?a=1&b=2",
+            confirmId: "cid-9");
+
+        var parsed = ToastActivationArguments.Parse(
+            encoded,
+            new Dictionary<string, string> { [ToastActivationArguments.ReplyTextInputId] = "On my way" });
+
+        Assert.Equal("REPLY", parsed.Action);
+        Assert.Equal("/lovelace/default?a=1&b=2", parsed.Url);
+        Assert.Equal("cid-9", parsed.ConfirmId);
+        Assert.Equal("On my way", parsed.ReplyText);
+        Assert.True(parsed.HasActionOrUrl);
     }
 }
