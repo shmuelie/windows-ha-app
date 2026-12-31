@@ -20,6 +20,7 @@ public sealed partial class MainWindow : Window
     private readonly IntPtr _hWnd;
     private readonly AppWindow _appWindow;
     private readonly WindowTitleBarThemeHelper _titleBarTheme;
+    private readonly TrayContextMenuHost _trayMenuHost = new();
     private GlobalHotkeyManager? _hotkeyManager;
     private ApplicationRestartManager? _restartManager;
     private bool _isExiting;
@@ -40,6 +41,7 @@ public sealed partial class MainWindow : Window
     }
 
     public ICommand ShowWindowCommand { get; }
+    public ICommand ShowTrayContextMenuCommand { get; }
     public ICommand NavigateDashboardCommand { get; }
     public ICommand OpenAssistCommand { get; }
     public ICommand NavigateSensorsCommand { get; }
@@ -49,6 +51,7 @@ public sealed partial class MainWindow : Window
     public MainWindow(bool startHidden = false)
     {
         ShowWindowCommand = new RelayCommand(BringToFront);
+        ShowTrayContextMenuCommand = new RelayCommand(ShowTrayContextMenu);
         NavigateDashboardCommand = new RelayCommand(() => NavigateTo("dashboard"));
         OpenAssistCommand = new RelayCommand(() => OpenAssist());
         NavigateSensorsCommand = new RelayCommand(() => NavigateTo("sensors"));
@@ -275,9 +278,24 @@ public sealed partial class MainWindow : Window
         var requested = ResolveElementTheme(theme);
         RootGrid.RequestedTheme = requested;
         TrayIcon.RequestedTheme = requested;
+        _trayMenuHost.ApplyRequestedTheme(requested);
         ApplyTitleBarTheme();
         App.Current.SettingsWindow?.ApplyRequestedTheme(requested);
         App.Current.AssistWindow?.ApplyRequestedTheme(requested);
+    }
+
+    private void ShowTrayContextMenu()
+    {
+        if (_cleanedUp)
+            return;
+
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_cleanedUp)
+            {
+                _trayMenuHost.Show(TrayMenuFlyout);
+            }
+        });
     }
 
     private void RootGrid_ActualThemeChanged(FrameworkElement sender, object args)
@@ -496,8 +514,8 @@ public sealed partial class MainWindow : Window
             {
                 Text = action.DisplayName,
                 Icon = new FontIcon { Glyph = "\uE945" },
+                Command = new RelayCommand(() => _ = App.Current.QuickControls.ExecuteByIdAsync(actionId)),
             };
-            item.Click += (_, _) => _ = App.Current.QuickControls.ExecuteByIdAsync(actionId);
             TrayMenuFlyout.Items.Insert(insertIndex++, item);
             _dynamicTrayQuickItems.Add(item);
         }
@@ -954,6 +972,7 @@ public sealed partial class MainWindow : Window
         catch { }
 
         App.Current.Session.ShutdownSynchronousBestEffort();
+        try { _trayMenuHost.Dispose(); } catch { }
         try { TrayIcon.Dispose(); } catch { }
     }
 
@@ -1027,6 +1046,7 @@ public sealed partial class MainWindow : Window
         _titleBarTheme.Dispose();
         App.Current.Webhook.RegistrationExpired -= OnRegistrationExpired;
         ClearDashboardCache();
+        _trayMenuHost.Dispose();
         TrayIcon.Dispose();
         await App.Current.Session.ShutdownAsync();
         App.Current.WebSocket?.Dispose();
