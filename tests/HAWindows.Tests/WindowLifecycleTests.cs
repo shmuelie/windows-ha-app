@@ -313,4 +313,50 @@ public class WindowLifecycleTests : IDisposable
 
         Assert.Equal(expectedSuppress, actual);
     }
+
+    [Fact]
+    public void ResolveTrayMenuAnchor_ClampsTaskbarCursorToWorkAreaAndSetsVerticalDirection()
+    {
+        var primary = new RectInt(0, 0, 1920, 1040);
+        var secondaryTopBar = new RectInt(1920, 40, 2560, 1400);
+        var monitors = new[] { primary, secondaryTopBar };
+
+        // Bottom taskbar on primary monitor: cursor is below workArea.Bottom
+        var bottom = WindowBoundsHelper.ResolveTrayMenuAnchor(1820, 1062, monitors);
+        Assert.Equal(new TrayMenuAnchor(1820, 1039, PreferOpenAbove: true), bottom);
+
+        // Top taskbar on secondary monitor: cursor is above workArea.Y
+        var top = WindowBoundsHelper.ResolveTrayMenuAnchor(4300, 18, monitors);
+        Assert.Equal(new TrayMenuAnchor(4300, 40, PreferOpenAbove: false), top);
+
+        // Tray overflow flyout already inside primary work area (lower half)
+        var overflow = WindowBoundsHelper.ResolveTrayMenuAnchor(1760, 960, monitors);
+        Assert.Equal(new TrayMenuAnchor(1760, 960, PreferOpenAbove: true), overflow);
+
+        // Empty monitor list falls back cleanly
+        var fallback = WindowBoundsHelper.ResolveTrayMenuAnchor(500, 600, []);
+        Assert.Equal(new TrayMenuAnchor(500, 600, PreferOpenAbove: true), fallback);
+    }
+
+    [Fact]
+    public void MainWindowXaml_TrayContextMenu_UsesUnconstrainedWinUiFlyoutInsteadOfSecondWindow()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "HAWindows.slnx")))
+            dir = dir.Parent;
+
+        Assert.NotNull(dir);
+        var mainWindowXaml = Path.Combine(dir!.FullName, "src", "HAWindows", "MainWindow.xaml");
+        var doc = XDocument.Load(mainWindowXaml);
+
+        var trayIcon = doc.Descendants().Single(e => e.Name.LocalName == "TaskbarIcon");
+        Assert.Null(trayIcon.Attribute("ContextMenuMode"));
+        Assert.DoesNotContain(trayIcon.Elements(), e => e.Name.LocalName.EndsWith(".ContextFlyout", StringComparison.Ordinal));
+        Assert.False(string.IsNullOrWhiteSpace(trayIcon.Attribute("RightClickCommand")?.Value));
+
+        var trayFlyout = doc.Descendants().Single(e =>
+            e.Name.LocalName == "MenuFlyout" &&
+            string.Equals(e.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value, "TrayMenuFlyout", StringComparison.Ordinal));
+        Assert.Equal("False", trayFlyout.Attribute("ShouldConstrainToRootBounds")?.Value);
+    }
 }

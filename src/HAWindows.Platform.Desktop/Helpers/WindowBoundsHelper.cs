@@ -12,6 +12,8 @@ public readonly record struct RectInt(int X, int Y, int Width, int Height)
     public int Bottom => Y + Height;
 }
 
+public readonly record struct TrayMenuAnchor(int X, int Y, bool PreferOpenAbove);
+
 /// <summary>
 /// Persisted window bounds validation and Win32 monitor work-area enumeration.
 /// Uses Win32 EnumDisplayMonitors/GetMonitorInfoW instead of DisplayArea.FindAll()
@@ -22,6 +24,52 @@ public static unsafe partial class WindowBoundsHelper
     public const int MinWidth = 480;
     public const int MinHeight = 360;
     private const uint MONITORINFOF_PRIMARY = 0x00000001;
+
+    /// <summary>
+    /// Resolves the screen-pixel anchor point and preferred vertical direction for a system tray
+    /// context menu by clamping the cursor position into the nearest monitor's work area.
+    /// </summary>
+    public static TrayMenuAnchor ResolveTrayMenuAnchor(
+        int cursorX,
+        int cursorY,
+        IReadOnlyList<RectInt> monitorWorkAreas)
+    {
+        if (monitorWorkAreas is null || monitorWorkAreas.Count == 0)
+        {
+            return new TrayMenuAnchor(cursorX, cursorY, PreferOpenAbove: true);
+        }
+
+        RectInt? bestWorkArea = null;
+        long bestDistanceSq = long.MaxValue;
+
+        foreach (var wa in monitorWorkAreas)
+        {
+            if (wa.Width <= 0 || wa.Height <= 0)
+                continue;
+
+            int clampedX = Math.Clamp(cursorX, wa.X, wa.Right - 1);
+            int clampedY = Math.Clamp(cursorY, wa.Y, wa.Bottom - 1);
+            long dx = (long)cursorX - clampedX;
+            long dy = (long)cursorY - clampedY;
+            long distSq = (dx * dx) + (dy * dy);
+
+            if (distSq < bestDistanceSq)
+            {
+                bestDistanceSq = distSq;
+                bestWorkArea = wa;
+            }
+        }
+
+        if (bestWorkArea is not { } target)
+        {
+            return new TrayMenuAnchor(cursorX, cursorY, PreferOpenAbove: true);
+        }
+
+        int anchorX = Math.Clamp(cursorX, target.X, target.Right - 1);
+        int anchorY = Math.Clamp(cursorY, target.Y, target.Bottom - 1);
+        bool preferOpenAbove = cursorY >= target.Y + (target.Height / 2);
+        return new TrayMenuAnchor(anchorX, anchorY, preferOpenAbove);
+    }
 
     /// <summary>
     /// Validates and clamps saved window bounds against currently active monitor work areas.

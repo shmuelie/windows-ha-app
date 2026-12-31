@@ -65,6 +65,9 @@
   <data name="Tray_Dashboard.Text" xml:space="preserve">
     <value>Dashboard</value>
   </data>
+  <data name="Tray_Assist.Text" xml:space="preserve">
+    <value>Assist</value>
+  </data>
   <data name="Tray_Sensors.Text" xml:space="preserve">
     <value>Sensors</value>
   </data>
