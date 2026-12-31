@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using HAWindows.Helpers;
+using HAWindows.Services;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -134,8 +135,11 @@ internal sealed partial class TrayContextMenuHost : IDisposable
 
     private void ShowFlyoutNow(MenuFlyout flyout, FlyoutPlacementMode placement)
     {
-        if (_disposed || _anchor == null)
+        if (_disposed || _anchor == null || _anchor.XamlRoot == null)
+        {
+            HideHostWindow();
             return;
+        }
 
         if (_activeFlyout != null && !ReferenceEquals(_activeFlyout, flyout))
         {
@@ -154,11 +158,24 @@ internal sealed partial class TrayContextMenuHost : IDisposable
         flyout.Placement = placement;
 
         _activeFlyout = flyout;
-        flyout.ShowAt(_anchor, new FlyoutShowOptions
+        try
         {
-            Placement = placement,
-            ShowMode = FlyoutShowMode.Standard,
-        });
+            flyout.ShowAt(_anchor, new FlyoutShowOptions
+            {
+                Placement = placement,
+                ShowMode = FlyoutShowMode.Standard,
+            });
+        }
+        catch (Exception ex)
+        {
+            flyout.Closed -= OnFlyoutClosed;
+            if (ReferenceEquals(_activeFlyout, flyout))
+            {
+                _activeFlyout = null;
+            }
+            AppLogger.Shared.Error("TrayMenu", "Failed to display system tray context menu.", ex);
+            HideHostWindow();
+        }
     }
 
     private void OnFlyoutClosed(object? sender, object e)

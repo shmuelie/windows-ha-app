@@ -21,6 +21,7 @@ public sealed partial class MainWindow : Window
     private readonly AppWindow _appWindow;
     private readonly WindowTitleBarThemeHelper _titleBarTheme;
     private readonly TrayContextMenuHost _trayMenuHost = new();
+    private readonly MenuFlyout _trayMenuFlyout;
     private GlobalHotkeyManager? _hotkeyManager;
     private ApplicationRestartManager? _restartManager;
     private bool _isExiting;
@@ -59,6 +60,7 @@ public sealed partial class MainWindow : Window
         ExitCommand = new RelayCommand(ExitApp);
 
         this.InitializeComponent();
+        _trayMenuFlyout = CreateTrayMenuFlyout();
 
         Title = "HA Windows";
         ExtendsContentIntoTitleBar = true;
@@ -284,6 +286,31 @@ public sealed partial class MainWindow : Window
         App.Current.AssistWindow?.ApplyRequestedTheme(requested);
     }
 
+    private MenuFlyout CreateTrayMenuFlyout()
+    {
+        // Built detached from MainWindow's XAML tree so its sole XamlRoot belongs to TrayContextMenuHost's window.
+        var flyout = new MenuFlyout
+        {
+            ShouldConstrainToRootBounds = false,
+        };
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Show/Text", "Show", "\uE8A7", ShowWindowCommand));
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Dashboard/Text", "Dashboard", "\uE80F", NavigateDashboardCommand));
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Assist/Text", "Assist", "\uE720", OpenAssistCommand));
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Sensors/Text", "Sensors", "\uE957", NavigateSensorsCommand));
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Settings/Text", "Settings", "\uE713", NavigateSettingsCommand));
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(CreateTrayMenuItem("Tray_Exit/Text", "Exit", "\uE7E8", ExitCommand));
+        return flyout;
+    }
+
+    private static MenuFlyoutItem CreateTrayMenuItem(string resourceKey, string fallbackText, string glyph, ICommand command) =>
+        new()
+        {
+            Text = ResourceStrings.Get(resourceKey, fallbackText),
+            Icon = new FontIcon { Glyph = glyph },
+            Command = command,
+        };
+
     private void ShowTrayContextMenu()
     {
         if (_cleanedUp)
@@ -293,7 +320,7 @@ public sealed partial class MainWindow : Window
         {
             if (!_cleanedUp)
             {
-                _trayMenuHost.Show(TrayMenuFlyout);
+                _trayMenuHost.Show(_trayMenuFlyout);
             }
         });
     }
@@ -490,7 +517,7 @@ public sealed partial class MainWindow : Window
     {
         foreach (var existing in _dynamicTrayQuickItems)
         {
-            TrayMenuFlyout.Items.Remove(existing);
+            _trayMenuFlyout.Items.Remove(existing);
         }
         _dynamicTrayQuickItems.Clear();
 
@@ -501,10 +528,10 @@ public sealed partial class MainWindow : Window
         if (trayActions.Count == 0)
             return;
 
-        // Insert right before the separator + Exit item at the end of TrayMenuFlyout
-        int insertIndex = Math.Max(0, TrayMenuFlyout.Items.Count - 2);
+        // Insert right before the separator + Exit item at the end of _trayMenuFlyout
+        int insertIndex = Math.Max(0, _trayMenuFlyout.Items.Count - 2);
         var sep = new MenuFlyoutSeparator();
-        TrayMenuFlyout.Items.Insert(insertIndex++, sep);
+        _trayMenuFlyout.Items.Insert(insertIndex++, sep);
         _dynamicTrayQuickItems.Add(sep);
 
         foreach (var action in trayActions.Take(10))
@@ -516,7 +543,7 @@ public sealed partial class MainWindow : Window
                 Icon = new FontIcon { Glyph = "\uE945" },
                 Command = new RelayCommand(() => _ = App.Current.QuickControls.ExecuteByIdAsync(actionId)),
             };
-            TrayMenuFlyout.Items.Insert(insertIndex++, item);
+            _trayMenuFlyout.Items.Insert(insertIndex++, item);
             _dynamicTrayQuickItems.Add(item);
         }
     }

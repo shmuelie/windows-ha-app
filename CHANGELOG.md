@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reduced MSIX CI and release artifact retention and added automatic cleanup for closed PR Actions caches (#148). <!-- internal -->
 
 ### Fixed
+- Fixed a crash when right-clicking the system tray icon caused by the tray `MenuFlyout` being associated with `MainWindow`'s `XamlRoot` instead of `TrayContextMenuHost`'s window (#170).
 - Hid stray keyboard accelerator tooltips on window content (#115).
 - Fixed Settings window pages shifting right and clipping inside scrollable views (#149).
 - Fixed Start Minimized on Windows startup and startup activation races that could unexpectedly show the main window (#150).
