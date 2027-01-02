@@ -4,8 +4,9 @@ HA Windows incorporates or depends on the following third-party open-source
 and platform components.
 
 ================================================================================
-1. CommunityToolkit.Mvvm (8.4.0)
+1. CommunityToolkit.Mvvm (8.4.2) & CommunityToolkit.WinUI (8.2.251219)
    https://github.com/CommunityToolkit/dotnet
+   https://github.com/CommunityToolkit/Windows
    License: MIT License
    Copyright (c) .NET Foundation and Contributors
 
@@ -19,7 +20,7 @@ and platform components.
    License: MIT License
    Copyright (c) Microsoft Corporation
 
-4. System.Diagnostics.PerformanceCounter (11.0.1) & .NET Runtime
+4. System.Diagnostics.PerformanceCounter (11.0.1), Microsoft.Extensions.DependencyInjection (11.0.1) & .NET Runtime
    https://github.com/dotnet/runtime
    License: MIT License
    Copyright (c) .NET Foundation and Contributors
@@ -38,6 +39,11 @@ and platform components.
    https://github.com/shmuelie/Shmuelie.Dsc
    License: MIT License
    Copyright (c) Shmueli Englard
+
+8. Microsoft.CommandPalette.Extensions (0.12.260812002)
+   https://github.com/microsoft/PowerToys
+   License: MIT License
+   Copyright (c) Microsoft Corporation
 ================================================================================
 
 MIT License text (applies to MIT-licensed components listed above):
