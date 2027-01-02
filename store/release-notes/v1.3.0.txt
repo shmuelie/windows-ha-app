@@ -1,0 +1,14 @@
+Home Assistant App for Windows v1.3.0
+
+What's New:
+- 10 new Windows sensors (40 total): Pending Reboot, Power Plan, Energy Saver, Now Playing, Human Presence, Ambient Light, Display Brightness, Night Light, Display HDR, and Dynamic Lighting Devices.
+- Opt-in risk-tiered remote commands for display brightness, audio mute, power and session actions, and allowlisted app launching.
+- Opt-in Windows Dynamic Lighting integration for solid, flash, off, and restore effects on connected peripherals.
+- Expanded per-app media transport controls, background remote media playback, and spoken text-to-speech announcements while minimized to the system tray.
+- Windows taskbar badge for unread notifications and connection errors, plus Windows Restart Manager support to restore state after Windows updates.
+- Windows Kiosk Mode for Assigned Access and Shell Launcher v2, Windows Share Target integration, Windows App Actions, Command Palette extension, and High Contrast theme support.
+
+Bug Fixes:
+- Fixed a system tray right-click crash and prevented tray menu label clipping while keeping dynamic Quick Actions up to date.
+- Improved packaged toast notification delivery on clean Windows 11 installations.
+- Fixed Settings page layout shifting/clipping, stray keyboard accelerator tooltips, and Start Minimized startup races.

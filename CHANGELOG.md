@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
 ### Added
 - 10 new Windows sensors (40 total): Pending Reboot, Power Plan, Energy Saver, Now Playing / Media Session, Human Presence, Ambient Light, Display Brightness, Night Light, Display HDR, and Dynamic Lighting Devices (#116, #117, #118, #119, #121).
 - Risk-tiered remote commands for display brightness, audio mute, power and session actions, and allowlisted app launching with opt-in Settings controls (#119, #120).
@@ -27,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Windows High Contrast theme support and expanded localization readiness across all windows (#128).
 
 ### Changed
+- Replaced Microsoft Store screenshots with live Windows 11 captures and regenerated the Store overview trailer (#172). <!-- internal -->
 - Documented all remote notification commands and policy tiers, and added theme-aware app screenshots to the documentation site (#151, #152). <!-- internal -->
 - Split shared and desktop libraries (`HAWindows.Dsc`, `HAWindows.Platform.Desktop`, `HAWindows.Sensors.Desktop`, `HAWindows.WebView`) with shared DI registration and `AppSessionCoordinator` (#135, #137, #138, #139, #140). <!-- internal -->
 - Added ADRs for Background Tasks / low-memory tray mode / WNS exploration and opt-in DLNA `media_player` support (#125, #155). <!-- internal -->
@@ -34,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fixed a crash when right-clicking the system tray icon caused by the tray `MenuFlyout` being associated with `MainWindow`'s `XamlRoot` instead of `TrayContextMenuHost`'s window (#170).
+- Hosted the system tray context menu in an unconstrained popup to prevent menu label clipping and keep dynamic Quick Actions up to date (#166, #169).
+- Switched packaged toast notifications to the inbox Windows notification API so notifications deliver reliably on clean Windows 11 installations (#167, #168).
 - Hid stray keyboard accelerator tooltips on window content (#115).
 - Fixed Settings window pages shifting right and clipping inside scrollable views (#149).
 - Fixed Start Minimized on Windows startup and startup activation races that could unexpectedly show the main window (#150).
