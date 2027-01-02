@@ -58,12 +58,12 @@
       "title": "Home Assistant App for Windows",
       "shortTitle": "HA Windows",
       "sortTitle": "Home Assistant App for Windows",
-      "shortDescription": "Native Windows 11 companion app for Home Assistant with embedded dashboard, 30 Windows sensors, Assist text & voice, Quick Controls & Widgets, and WebSocket push notifications.",
-      "description": "Home Assistant App for Windows is an open-source, native companion application for your Home Assistant smart home.\n\nConnect directly to one or more self-hosted Home Assistant servers (or Home Assistant Cloud / Nabu Casa remote URLs) using OAuth2 and bring the full companion experience to Windows 10 and Windows 11.\n\nEMBEDDED DASHBOARD & DISPLAY CONTROLS\nBrowse and control your Home Assistant dashboards edge-to-edge in a fast, native Fluent window with automatic local/remote URL switching, Companion App Settings integration, persistent zoom, F11 fullscreen/kiosk mode, Keep Screen On, and Remember Last Page.\n\n30 WINDOWS DEVICE, SYSTEM & PRIVACY SENSORS\nExpose your PC's status to Home Assistant automations with event-driven updates, category grouping, and individually toggleable sensors:\n- Power & Battery: battery level, charging state, AC/battery power source\n- Hardware & System: CPU usage, memory usage & available RAM, storage free space, uptime, process count, current user, app version\n- Connectivity & Peripherals: network type, Wi-Fi SSID & signal strength, Bluetooth radio state & connected devices, display count/resolution, audio input/output devices, volume & mute state\n- Activity & Privacy: active foreground window, screen lock state, user active/idle state, Focus Assist, Windows light/dark theme, and microphone/camera in-use status\n\nASSIST, QUICK CONTROLS & WINDOWS 11 WIDGETS\nInvoke Home Assistant Assist from anywhere with a global hotkey for text or voice commands, and pin favorite Home Assistant entities to the System Tray, Taskbar Jump List, and Windows 11 Widgets Board directly from Home Assistant.\n\nREAL-TIME PUSH NOTIFICATIONS\nReceive instant Home Assistant alerts as native Windows toast notifications over WebSocket with no third-party cloud push relay required. Supports inline replies, action buttons, image attachments, priority/silent/persistent options, notification history, and optional remote commands.\n\nPRIVACY & SECURITY FIRST\nZero developer or third-party telemetry, analytics, or crash uploads. Supports per-server client TLS certificates, strict Windows certificate trust, optional Windows Hello App Lock, and local Windows encryption at rest for saved OAuth2 tokens and webhook credentials.",
+      "shortDescription": "Native Windows 11 companion app for Home Assistant with embedded dashboard, 40 Windows sensors, Assist text & voice, Quick Controls & Widgets, and WebSocket push notifications.",
+      "description": "Home Assistant App for Windows is an open-source, native companion application for your Home Assistant smart home.\n\nConnect directly to one or more self-hosted Home Assistant servers (or Home Assistant Cloud / Nabu Casa remote URLs) using OAuth2 and bring the full companion experience to Windows 10 and Windows 11.\n\nEMBEDDED DASHBOARD & DISPLAY CONTROLS\nBrowse and control your Home Assistant dashboards edge-to-edge in a fast, native Fluent window with automatic local/remote URL switching, Companion App Settings integration, persistent zoom, F11 fullscreen/kiosk mode, Keep Screen On, and Remember Last Page.\n\n40 WINDOWS DEVICE, SYSTEM & PRIVACY SENSORS\nExpose your PC's status to Home Assistant automations with event-driven updates, category grouping, and individually toggleable sensors:\n- Power & Battery: battery level, charging state, AC/battery power source\n- Hardware & System: CPU usage, memory usage & available RAM, storage free space, uptime, process count, current user, app version\n- Connectivity & Peripherals: network type, Wi-Fi SSID & signal strength, Bluetooth radio state & connected devices, display count/resolution, audio input/output devices, volume & mute state\n- Activity & Privacy: active foreground window, screen lock state, user active/idle state, Focus Assist, Windows light/dark theme, and microphone/camera in-use status\n\nASSIST, QUICK CONTROLS & WINDOWS 11 WIDGETS\nInvoke Home Assistant Assist from anywhere with a global hotkey for text or voice commands, and pin favorite Home Assistant entities to the System Tray, Taskbar Jump List, and Windows 11 Widgets Board directly from Home Assistant.\n\nREAL-TIME PUSH NOTIFICATIONS\nReceive instant Home Assistant alerts as native Windows toast notifications over WebSocket with no third-party cloud push relay required. Supports inline replies, action buttons, image attachments, priority/silent/persistent options, notification history, and optional remote commands.\n\nPRIVACY & SECURITY FIRST\nZero developer or third-party telemetry, analytics, or crash uploads. Supports per-server client TLS certificates, strict Windows certificate trust, optional Windows Hello App Lock, and local Windows encryption at rest for saved OAuth2 tokens and webhook credentials.",
       "features": [
         "Fast, native Fluent Windows 11 interface with light, dark, and Follow Home Assistant themes for x64 and ARM64 PCs",
         "Full-bleed Home Assistant dashboard with local network discovery, multi-server profiles, and automatic local/remote URL switching",
-        "30 individually toggleable Windows device, hardware, network, audio, display, activity, and privacy sensors with event-driven updates",
+        "40 individually toggleable Windows device, hardware, network, audio, display, activity, and privacy sensors with event-driven updates",
         "Home Assistant Assist popup with text and voice input, spoken responses, and configurable global keyboard shortcut",
         "Quick Entity Controls pinned to the System Tray, Taskbar Jump List, and Windows 11 Widgets Board",
         "Real-time WebSocket push notifications with inline replies, toast action buttons, images, notification history, and optional remote commands",
@@ -138,7 +138,7 @@
         {
           "file": "store/screenshots/03-sensors.png",
           "imageType": "Screenshot",
-          "description": "Live readings and individual toggles for 24 Windows device, hardware, network, and audio sensors."
+          "description": "Live readings and individual toggles for 40 Windows device, hardware, network, and audio sensors."
         },
         {
           "file": "store/screenshots/04-sensors-privacy-filter.png",
@@ -153,7 +153,7 @@
         {
           "file": "store/screenshots/06-system-tray.png",
           "imageType": "Screenshot",
-          "description": "System tray background mode with quick actions to restore the dashboard, open settings, or exit."
+          "description": "System tray background mode with quick actions to restore the dashboard, launch Assist, manage sensors, open settings, or exit."
         },
         {
           "file": "store/screenshots/07-settings-connection.png",
@@ -163,7 +163,7 @@
         {
           "file": "store/screenshots/08-settings-location-notifications.png",
           "imageType": "Screenshot",
-          "description": "Configure sensor update intervals, opt-in GPS tracking with Home Wi-Fi detection, push notifications, and About links."
+          "description": "Configure push notifications, taskbar badge status, remote notification commands, Dynamic Lighting, notification history, and Assist."
         },
         {
           "file": "store/screenshots/09-setup-connect.png",
@@ -176,7 +176,7 @@
           "title": "Home Assistant App for Windows Overview",
           "videoFile": "store/trailers/01-ha-windows-overview.mp4",
           "thumbnailFile": "store/trailers/01-ha-windows-overview-thumbnail.png",
-          "thumbnailDescription": "Overview trailer showcasing the embedded Home Assistant dashboard, 24 Windows sensors, WebSocket toast notifications, and Fluent settings.",
+          "thumbnailDescription": "Overview trailer showcasing the embedded Home Assistant dashboard, 40 Windows sensors, WebSocket toast notifications, and Fluent settings.",
           "closedCaptionsFile": "store/trailers/01-ha-windows-overview.en-US.vtt"
         }
       ]

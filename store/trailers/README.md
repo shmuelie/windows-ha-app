@@ -6,7 +6,7 @@ Product trailers in this directory conform to the Partner Center Submission API 
 
 | Trailer | Thumbnail | Captions | Description |
 |---------|-----------|----------|-------------|
-| `01-ha-windows-overview.mp4` | `01-ha-windows-overview-thumbnail.png` | `01-ha-windows-overview.en-US.vtt` | ~28-second walkthrough covering embedded dark/light dashboards, 24 Windows sensors, privacy filtering, WebSocket toast notifications, system tray mode, settings, and OAuth2 setup. |
+| `01-ha-windows-overview.mp4` | `01-ha-windows-overview-thumbnail.png` | `01-ha-windows-overview.en-US.vtt` | ~28-second walkthrough covering embedded dark/light dashboards, 40 Windows sensors, privacy filtering, WebSocket toast notifications, system tray mode, settings, and OAuth2 setup. |
 
 ## Partner Center Encoding Profile
 

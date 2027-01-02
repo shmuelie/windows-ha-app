@@ -27,7 +27,7 @@ $slides = @(
     @{ Path = (Join-Path $assetsDir 'super-hero-1920x1080.png'); Duration = 3.0; Caption = 'Home Assistant App for Windows -- a native Windows 11 companion for your smart home.' },
     @{ Path = (Join-Path $screenshotsDir '01-dashboard.png'); Duration = 4.0; Caption = 'Control lights, climate, energy, and security from an embedded Home Assistant dashboard.' },
     @{ Path = (Join-Path $screenshotsDir '02-dashboard-light.png'); Duration = 3.5; Caption = 'Adapts seamlessly to Windows 11 Fluent dark and light themes.' },
-    @{ Path = (Join-Path $screenshotsDir '03-sensors.png'); Duration = 4.0; Caption = 'Expose 24 individually toggleable Windows battery, hardware, network, display, and audio sensors.' },
+    @{ Path = (Join-Path $screenshotsDir '03-sensors.png'); Duration = 4.0; Caption = 'Expose 40 individually toggleable Windows battery, hardware, network, display, and audio sensors.' },
     @{ Path = (Join-Path $screenshotsDir '04-sensors-privacy-filter.png'); Duration = 3.5; Caption = 'Filter live sensors and report microphone, camera, and active-window state to automations.' },
     @{ Path = (Join-Path $screenshotsDir '05-notifications.png'); Duration = 4.0; Caption = 'Receive real-time actionable Windows toast notifications over Home Assistant WebSocket.' },
     @{ Path = (Join-Path $screenshotsDir '06-system-tray.png'); Duration = 3.0; Caption = 'Keep sensors and alerts running quietly in the Windows system tray.' },
